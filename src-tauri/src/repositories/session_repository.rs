@@ -1,10 +1,13 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use sqlx::{FromRow, SqlitePool};
+use uuid::Uuid;
 
 use crate::{
     domain::{
         agent::AgentKind,
-        session::{Session, SessionId, SessionStatus},
+        session::{Session, SessionId, SessionStatus, StatusChange},
         worktree::Worktree,
     },
     error::AppError,
@@ -30,6 +33,13 @@ struct SessionRow {
     updated_at: DateTime<Utc>,
 }
 
+#[derive(FromRow)]
+struct StatusChangeRow {
+    session_id: String,
+    status: String,
+    changed_at: DateTime<Utc>,
+}
+
 impl SessionRepository {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
@@ -37,6 +47,7 @@ impl SessionRepository {
 
     pub async fn insert(&self, session: &Session) -> Result<(), AppError> {
         let worktree = session.worktree.as_ref();
+        let mut transaction = self.pool.begin().await?;
         sqlx::query(
             "INSERT INTO sessions
                 (id, agent, claude_session_id, repo_path, status, created_at, updated_at,
@@ -54,8 +65,17 @@ impl SessionRepository {
         .bind(worktree.map(|worktree| &worktree.branch))
         .bind(worktree.map(|worktree| &worktree.base_branch))
         .bind(&session.prompt)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await?;
+        sqlx::query(
+            "INSERT INTO status_changes (session_id, status, changed_at) VALUES (?1, ?2, ?3)",
+        )
+        .bind(session.id.to_string())
+        .bind(session.status.as_str())
+        .bind(session.created_at)
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
         Ok(())
     }
 
@@ -73,29 +93,85 @@ impl SessionRepository {
         .collect()
     }
 
-    pub async fn update_status(
+    /// Status history of every session, oldest first.
+    pub async fn status_changes(&self) -> Result<HashMap<SessionId, Vec<StatusChange>>, AppError> {
+        let rows = sqlx::query_as::<_, StatusChangeRow>(
+            "SELECT session_id, status, changed_at FROM status_changes ORDER BY id",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let mut changes: HashMap<_, Vec<_>> = HashMap::new();
+        for row in rows {
+            let id = row.session_id.parse().map_err(|_| invalid("session_id"))?;
+            changes.entry(id).or_default().push(StatusChange {
+                status: SessionStatus::parse(&row.status).ok_or_else(|| invalid("status"))?,
+                at: row.changed_at,
+            });
+        }
+        Ok(changes)
+    }
+
+    /// Does nothing if the session has already stopped: a late notice does not reopen it.
+    pub async fn change_status(
         &self,
         id: SessionId,
-        status: SessionStatus,
+        StatusChange { status, at }: StatusChange,
     ) -> Result<(), AppError> {
-        sqlx::query("UPDATE sessions SET status = ?2, updated_at = ?3 WHERE id = ?1")
+        let mut transaction = self.pool.begin().await?;
+        let updated = sqlx::query(
+            "UPDATE sessions SET status = ?2, updated_at = ?3
+             WHERE id = ?1 AND status <> 'Stopped'",
+        )
+        .bind(id.to_string())
+        .bind(status.as_str())
+        .bind(at)
+        .execute(&mut *transaction)
+        .await?;
+        if updated.rows_affected() > 0 {
+            sqlx::query(
+                "INSERT INTO status_changes (session_id, status, changed_at) VALUES (?1, ?2, ?3)",
+            )
             .bind(id.to_string())
             .bind(status.as_str())
-            .bind(Utc::now())
+            .bind(at)
+            .execute(&mut *transaction)
+            .await?;
+        }
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    pub async fn change_conversation(
+        &self,
+        id: SessionId,
+        claude_session_id: Uuid,
+    ) -> Result<(), AppError> {
+        sqlx::query("UPDATE sessions SET claude_session_id = ?2 WHERE id = ?1")
+            .bind(id.to_string())
+            .bind(claude_session_id.to_string())
             .execute(&self.pool)
             .await?;
         Ok(())
     }
 
-    /// For app startup: the processes of these sessions no longer exist.
-    pub async fn stop_interrupted(&self) -> Result<(), AppError> {
+    /// For when the app opens or closes: no process outlives it.
+    pub async fn stop_all(&self) -> Result<(), AppError> {
+        let now = Utc::now();
+        let mut transaction = self.pool.begin().await?;
         sqlx::query(
-            "UPDATE sessions SET status = 'Stopped', updated_at = ?1
-             WHERE status IN ('Starting', 'Working', 'NeedsYou')",
+            "INSERT INTO status_changes (session_id, status, changed_at)
+             SELECT id, 'Stopped', ?1 FROM sessions WHERE status <> 'Stopped'",
         )
-        .bind(Utc::now())
-        .execute(&self.pool)
+        .bind(now)
+        .execute(&mut *transaction)
         .await?;
+        sqlx::query(
+            "UPDATE sessions SET status = 'Stopped', updated_at = ?1 WHERE status <> 'Stopped'",
+        )
+        .bind(now)
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
         Ok(())
     }
 
@@ -113,7 +189,6 @@ impl TryFrom<SessionRow> for Session {
     type Error = AppError;
 
     fn try_from(row: SessionRow) -> Result<Self, AppError> {
-        let invalid = |column: &str| AppError::Database(format!("invalid value in `{column}`"));
         let worktree = match (row.worktree_path, row.branch, row.base_branch) {
             (Some(path), Some(branch), Some(base_branch)) => Some(Worktree {
                 path,
@@ -138,4 +213,8 @@ impl TryFrom<SessionRow> for Session {
             updated_at: row.updated_at,
         })
     }
+}
+
+fn invalid(column: &str) -> AppError {
+    AppError::Database(format!("invalid value in `{column}`"))
 }
