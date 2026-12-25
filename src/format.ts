@@ -21,6 +21,16 @@ export function formatMoment(iso: string) {
     : `${time}, ${dayFormat.format(date)}`;
 }
 
+/** When a project was last opened. */
+export function openedSentence(iso: string, now: number) {
+  const date = new Date(iso);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === new Date(now).toDateString()) return text.openedAt(formatTime(date));
+  if (date.toDateString() === yesterday.toDateString()) return text.openedYesterday;
+  return text.openedOn(dayFormat.format(date));
+}
+
 /** `null` for less than a minute. */
 export function formatDuration(milliseconds: number) {
   const minutes = Math.floor(milliseconds / 60_000);
