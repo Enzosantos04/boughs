@@ -12,5 +12,5 @@ export function isShortcut(event: KeyboardEvent, key: string) {
 }
 
 export const shortcutLabels = isMac
-  ? { newSession: "⌘N", openFolder: "⌘O", up: "⌘↑" }
-  : { newSession: "Ctrl+Shift+N", openFolder: "Ctrl+Shift+O", up: "Ctrl+Shift+↑" };
+  ? { newSession: "⌘N", openFolder: "⌘O", up: "⌘↑", settings: "⌘," }
+  : { newSession: "Ctrl+Shift+N", openFolder: "Ctrl+Shift+O", up: "Ctrl+Shift+↑", settings: "Ctrl+Shift+," };
