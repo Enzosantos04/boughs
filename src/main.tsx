@@ -1,10 +1,17 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import "@xterm/xterm/css/xterm.css";
 import "./styles/variables.css";
 import "./styles/global.css";
+
+// The default only notices a hidden window, not switching to another app and back.
+focusManager.setEventListener((setFocused) => {
+  const onFocus = () => setFocused();
+  window.addEventListener("focus", onFocus);
+  return () => window.removeEventListener("focus", onFocus);
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
