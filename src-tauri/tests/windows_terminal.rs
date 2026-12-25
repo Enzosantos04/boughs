@@ -39,18 +39,20 @@ async fn read_until(events: &mut Receiver<SessionEvent>, expected: &str) {
     assert_eq!(found, Ok(true), "no {expected:?} in {text:?}");
 }
 
-async fn exit_code(events: &mut Receiver<SessionEvent>) -> Option<u32> {
+/// Everything until the end. The exit may be reported before the last output.
+async fn read_to_end(events: &mut Receiver<SessionEvent>) -> (String, Option<u32>) {
+    let (mut text, mut exit) = (String::new(), None);
     timeout(LIMIT, async {
-        loop {
-            match events.recv().await {
-                Some(SessionEvent::Exited { code }) => return code,
-                Some(SessionEvent::Output(_)) => {}
-                None => panic!("ended without reporting the exit"),
+        while let Some(event) = events.recv().await {
+            match event {
+                SessionEvent::Output(bytes) => text.push_str(&String::from_utf8_lossy(&bytes)),
+                SessionEvent::Exited { code } => exit = Some(code),
             }
         }
     })
     .await
-    .expect("timed out")
+    .expect("timed out");
+    (text, exit.expect("ended without reporting the exit"))
 }
 
 #[tokio::test]
@@ -61,8 +63,9 @@ async fn reads_writes_and_reports_exit() {
     handle.write(CURSOR_ANSWER.to_vec()).unwrap();
     read_until(&mut events, "ready").await;
     handle.write(b"hello\r".to_vec()).unwrap();
-    read_until(&mut events, "got:hello").await;
-    assert_eq!(exit_code(&mut events).await, Some(7));
+    let (text, code) = read_to_end(&mut events).await;
+    assert!(text.contains("got:hello"), "{text:?}");
+    assert_eq!(code, Some(7));
 }
 
 #[tokio::test]
@@ -72,5 +75,5 @@ async fn stops_the_process() {
     handle.write(CURSOR_ANSWER.to_vec()).unwrap();
     read_until(&mut events, "ready").await;
     handle.stop().unwrap();
-    exit_code(&mut events).await;
+    read_to_end(&mut events).await;
 }
