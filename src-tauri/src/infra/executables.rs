@@ -1,4 +1,4 @@
-//! Localiza os executáveis externos. Todas as funções bloqueiam.
+//! Locates external executables. Every function here blocks.
 
 use std::{
     ffi::OsString,
@@ -8,13 +8,13 @@ use std::{
 
 use crate::error::AppError;
 
-/// Primeira versão com o hook `Interrupt`.
+/// First version with the `Interrupt` hook.
 const MIN_CLAUDE: [u32; 3] = [2, 1, 335];
 
 #[derive(Debug, Clone)]
 pub struct ClaudeExecutable {
     pub program: PathBuf,
-    /// PATH repassado ao Claude, para ele achar git, node e afins.
+    /// PATH handed to Claude, so it can find git, node and the like.
     pub search_path: OsString,
 }
 
@@ -50,7 +50,7 @@ fn check_version(program: &Path, search_path: &OsString) -> Result<(), AppError>
     Ok(())
 }
 
-/// Lê o começo de "2.1.358 (Claude Code)".
+/// Parses the start of "2.1.358 (Claude Code)".
 fn parse_version(text: &str) -> Option<[u32; 3]> {
     let mut parts = text.split_whitespace().next()?.split('.');
     let mut next = || parts.next()?.parse().ok();
@@ -61,7 +61,7 @@ fn format_version(version: [u32; 3]) -> String {
     version.map(|part| part.to_string()).join(".")
 }
 
-/// Junta o PATH do shell do usuário, o do processo e as pastas de instalação comuns.
+/// Merges the user's shell PATH, the process PATH and common install folders.
 fn search_path() -> OsString {
     let mut dirs: Vec<PathBuf> = Vec::new();
     let sources = [shell_path(), std::env::var_os("PATH")];
@@ -89,7 +89,7 @@ fn common_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Um app aberto pelo Finder ou por um menu do Linux não herda o PATH do shell.
+/// An app opened from Finder or a Linux menu does not inherit the shell PATH.
 #[cfg(unix)]
 fn shell_path() -> Option<OsString> {
     use std::{
@@ -113,8 +113,8 @@ fn shell_path() -> Option<OsString> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    // SAFETY: `setsid` pode ser chamada entre fork e exec. Ela impede que o
-    // shell interativo tome o terminal de onde o app foi aberto.
+    // SAFETY: `setsid` may be called between fork and exec. It keeps the
+    // interactive shell from taking over the terminal the app was opened from.
     unsafe {
         command.pre_exec(|| {
             libc::setsid();
@@ -130,7 +130,7 @@ fn shell_path() -> Option<OsString> {
         let _ = stdout.read_to_end(&mut output);
         let _ = sender.send(output);
     });
-    // Um shell com inicialização travada não pode travar o app.
+    // A shell that hangs on startup must not hang the app.
     let output = receiver.recv_timeout(Duration::from_secs(5)).ok();
     if output.is_none() {
         let _ = child.kill();
@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn parses_claude_version() {
         assert_eq!(parse_version("2.1.358 (Claude Code)"), Some([2, 1, 358]));
-        assert_eq!(parse_version("erro"), None);
+        assert_eq!(parse_version("error"), None);
         assert_eq!(parse_version(""), None);
     }
 
@@ -186,7 +186,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn reads_path_from_shell() {
-        let path = shell_path().expect("o shell deveria informar o PATH");
+        let path = shell_path().expect("the shell should report PATH");
         assert!(std::env::split_paths(&path).any(|dir| dir == Path::new("/usr/bin")));
     }
 }
