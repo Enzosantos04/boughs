@@ -3,6 +3,7 @@ import type { SessionStatus } from "../../api/sessions";
 import { Button } from "../../components/Button/Button";
 import { DiffPanel } from "../../components/DiffPanel/DiffPanel";
 import { NewSessionDialog } from "../../components/NewSessionDialog/NewSessionDialog";
+import { RemovedNotice } from "../../components/RemovedNotice/RemovedNotice";
 import { SessionPanel } from "../../components/SessionPanel/SessionPanel";
 import { Timeline } from "../../components/Timeline/Timeline";
 import { ProjectMenu } from "../../components/TopBar/ProjectMenu";
@@ -10,6 +11,8 @@ import { TopBar } from "../../components/TopBar/TopBar";
 import { useActiveSession } from "../../context/ActiveSessionContext";
 import { useOpenProject } from "../../hooks/useOpenProject";
 import { useProject } from "../../hooks/useProject";
+import { useRemoveSession } from "../../hooks/useRemoveSession";
+import { useRestoreSession } from "../../hooks/useRestoreSession";
 import { useResumeSession } from "../../hooks/useResumeSession";
 import { useSessions } from "../../hooks/useSessions";
 import { useShortcut } from "../../hooks/useShortcut";
@@ -34,13 +37,21 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
   const { data: project, error: projectError } = useProject(projectPath);
   const openProject = useOpenProject();
   const resumeSession = useResumeSession();
+  const removeSession = useRemoveSession();
+  const restoreSession = useRestoreSession();
   const [composing, setComposing] = useState(false);
 
   // Rust lists the newest first.
   const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
   const unmerged = sessions.filter(({ mergedAt }) => !mergedAt);
   const active = sessions.find(({ id }) => id === activeSessionId);
-  const error = sessionsError ?? resumeSession.error ?? openProject.error ?? projectError;
+  const error =
+    sessionsError ??
+    resumeSession.error ??
+    removeSession.error ??
+    restoreSession.error ??
+    openProject.error ??
+    projectError;
 
   useShortcut("n", () => setComposing(true));
   useShortcut("ArrowUp", () => setActiveSessionId(null));
@@ -96,7 +107,12 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
             (activeDiff ? (
               <DiffPanel key={active.id} session={active} initialPath={activeDiff.path} />
             ) : (
-              <SessionPanel key={active.id} session={active} />
+              <SessionPanel
+                key={active.id}
+                session={active}
+                removing={removeSession.isPending}
+                onRemove={() => removeSession.mutate(active)}
+              />
             ))}
         </Timeline>
         {sessions.length === 0 && !composing && (
@@ -110,6 +126,17 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
         <span className={styles.working}>{text.legendWorking}</span>
         <span className={styles.idle}>{text.legendIdle}</span>
       </footer>
+      {removeSession.isSuccess && (
+        <RemovedNotice
+          key={removeSession.variables.id}
+          session={removeSession.variables}
+          onUndo={() => {
+            restoreSession.mutate(removeSession.variables.id);
+            removeSession.reset();
+          }}
+          onExpire={removeSession.reset}
+        />
+      )}
       {composing && (
         <NewSessionDialog
           projectPath={projectPath}
