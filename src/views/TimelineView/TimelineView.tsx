@@ -19,19 +19,20 @@ import { useRestoreSession } from "../../hooks/useRestoreSession";
 import { useResumeSession } from "../../hooks/useResumeSession";
 import { useSessions } from "../../hooks/useSessions";
 import { useShortcut } from "../../hooks/useShortcut";
-import { text } from "../../i18n/en";
+import { errorMessage } from "../../format";
+import { text } from "../../i18n";
 import { shortcutLabels } from "../../platform";
 import styles from "./TimelineView.module.css";
 
 /** With more sessions than this, the top bar sums them up. */
 const SUMMARY_FROM = 6;
 const SUMMARY: [SessionStatus, (count: number) => string][] = [
-  ["NeedsYou", text.needsYouCount],
-  ["Failed", text.failedCount],
-  ["Starting", text.startingCount],
-  ["Working", text.workingCount],
-  ["Done", text.finishedCount],
-  ["Stopped", text.endedCount],
+  ["NeedsYou", (count) => text.needsYouCount(count)],
+  ["Failed", (count) => text.failedCount(count)],
+  ["Starting", (count) => text.startingCount(count)],
+  ["Working", (count) => text.workingCount(count)],
+  ["Done", (count) => text.finishedCount(count)],
+  ["Stopped", (count) => text.endedCount(count)],
 ];
 
 export function TimelineView({ projectPath }: { projectPath: string }) {
@@ -98,7 +99,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
       </TopBar>
       {error && (
         <p role="alert" className={styles.error}>
-          {String(error)}
+          {errorMessage(error)}
         </p>
       )}
       <main className={styles.main}>
