@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { SessionStatus } from "../../api/sessions";
 import { Button } from "../../components/Button/Button";
 import { NewSessionDialog } from "../../components/NewSessionDialog/NewSessionDialog";
 import { SessionPanel } from "../../components/SessionPanel/SessionPanel";
@@ -16,6 +17,14 @@ import styles from "./TimelineView.module.css";
 
 /** With more sessions than this, the top bar sums them up. */
 const SUMMARY_FROM = 6;
+const SUMMARY: [SessionStatus, (count: number) => string][] = [
+  ["NeedsYou", text.needsYouCount],
+  ["Failed", text.failedCount],
+  ["Starting", text.startingCount],
+  ["Working", text.workingCount],
+  ["Done", text.finishedCount],
+  ["Stopped", text.endedCount],
+];
 
 export function TimelineView({ projectPath }: { projectPath: string }) {
   const { activeSessionId, setActiveSessionId } = useActiveSession();
@@ -27,7 +36,6 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
   // Rust lists the newest first.
   const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
   const active = sessions.find(({ id }) => id === activeSessionId);
-  const ended = sessions.filter(({ endedAt }) => endedAt).length;
   const error = sessionsError ?? openProject.error ?? projectError;
 
   useShortcut("n", () => setComposing(true));
@@ -43,8 +51,16 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
         />
         {sessions.length >= SUMMARY_FROM && (
           <span className={styles.summary}>
-            <span>{text.runningCount(sessions.length - ended)}</span>
-            <span>{text.endedCount(ended)}</span>
+            {SUMMARY.map(([status, label]) => {
+              const count = sessions.filter((session) => session.status === status).length;
+              return (
+                count > 0 && (
+                  <span key={status} data-status={status}>
+                    {label(count)}
+                  </span>
+                )
+              );
+            })}
           </span>
         )}
         <Button className={styles.newSession} onClick={() => setComposing(true)}>
@@ -77,6 +93,10 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
           </div>
         )}
       </main>
+      <footer className={styles.legend}>
+        <span className={styles.working}>{text.legendWorking}</span>
+        <span className={styles.idle}>{text.legendIdle}</span>
+      </footer>
       {composing && (
         <NewSessionDialog
           projectPath={projectPath}
