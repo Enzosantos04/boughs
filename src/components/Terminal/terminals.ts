@@ -1,4 +1,5 @@
 import { FitAddon } from "@xterm/addon-fit";
+import { SerializeAddon } from "@xterm/addon-serialize";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { resizeSession, writeSession } from "../../api/sessions";
 
@@ -11,6 +12,8 @@ export interface TerminalInstance {
   fit: FitAddon;
   /** Element xterm was opened in. It moves around the page together with xterm. */
   host: HTMLDivElement;
+  /** Call when the process has exited, to bring back the last screen of the conversation. */
+  end: () => void;
 }
 
 const terminals = new Map<string, TerminalInstance>();
@@ -38,7 +41,7 @@ export function createTerminal(): TerminalInstance {
 
   const host = document.createElement("div");
   host.style.height = "100%";
-  return { xterm, fit, host };
+  return { xterm, fit, host, end: keepLastScreen(xterm) };
 }
 
 export function registerTerminal(sessionId: string, terminal: TerminalInstance) {
@@ -67,6 +70,49 @@ export function getTerminal(sessionId: string) {
 export function disposeTerminal(sessionId: string) {
   terminals.get(sessionId)?.xterm.dispose();
   terminals.delete(sessionId);
+}
+
+/** What the serializer writes between the normal screen and the alternate one. */
+const ALTERNATE_SCREEN = "\x1b[?1049h\x1b[H";
+const LAST_ROW = "\x1b[999;1H";
+const HIDE_CURSOR = "\x1b[?25l";
+
+/**
+ * Claude Code draws on the alternate screen, which vanishes when it exits. This
+ * keeps a copy and puts it back above what was printed after it.
+ */
+function keepLastScreen(xterm: Xterm) {
+  const serializer = new SerializeAddon();
+  xterm.loadAddon(serializer);
+  let lastScreen: string | null = null;
+  let ended = false;
+
+  function restore() {
+    if (!ended || lastScreen === null) return;
+    const after = serializer.serialize({ excludeAltBuffer: true, excludeModes: true });
+    const screen = lastScreen;
+    lastScreen = null;
+    xterm.reset();
+    xterm.write(`${screen}\x1b[0m${LAST_ROW}\r\n${after}${HIDE_CURSOR}`);
+  }
+
+  xterm.parser.registerCsiHandler({ prefix: "?", final: "l" }, (params) => {
+    if (params.includes(1049) && xterm.buffer.active.type === "alternate") {
+      lastScreen = serializer.serialize({ excludeModes: true }).split(ALTERNATE_SCREEN).at(-1)!;
+      // The exit may be reported before the last output. This runs after the current chunk.
+      xterm.write("", restore);
+    }
+    return false;
+  });
+  // It only left for a while, such as to open an editor.
+  xterm.buffer.onBufferChange(({ type }) => {
+    if (type === "alternate") lastScreen = null;
+  });
+
+  return () => {
+    ended = true;
+    xterm.write("", restore);
+  };
 }
 
 /** One call at a time, so keys arrive in the order they were typed. */
