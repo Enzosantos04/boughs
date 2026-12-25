@@ -4,15 +4,6 @@
   flex-direction: column;
 }
 
-.titleBar {
-  height: 24px;
-  flex-shrink: 0;
-}
-
-.titleBar[data-overlay] {
-  height: 44px;
-}
-
 .main {
   min-height: 0;
   flex: 1;
