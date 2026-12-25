@@ -6,15 +6,19 @@ import { TitleBar } from "../../components/TitleBar/TitleBar";
 import { useFolderDrop } from "../../hooks/useFolderDrop";
 import { useOpenProject } from "../../hooks/useOpenProject";
 import { useAppVersion, usePrograms } from "../../hooks/usePrograms";
-import { useProjects } from "../../hooks/useProjects";
+import { useNow } from "../../hooks/useNow";
+import { useProjects, useSuggestedProjects } from "../../hooks/useProjects";
 import { useShortcut } from "../../hooks/useShortcut";
-import { text } from "../../i18n/en";
+import { daysAgo, errorMessage, folderName } from "../../format";
+import { text } from "../../i18n";
 import { shortcutLabels } from "../../platform";
 import styles from "./FirstRunView.module.css";
 import { TimelineExample } from "./TimelineExample";
 
 export function FirstRunView() {
   const { error: projectsError } = useProjects();
+  const { data: suggestions = [], isPending: isLoadingSuggestions } = useSuggestedProjects();
+  const now = useNow();
   const { data: programs } = usePrograms();
   const { data: version } = useAppVersion();
   const { mutate: openProject, isPending, error: openError } = useOpenProject();
@@ -40,10 +44,17 @@ export function FirstRunView() {
               {programs && <ProgramCheck name="Git" program={programs.git} />}
             </ul>
           </section>
-          <section className={styles.choose}>
-            <div className={styles.drop} data-over={isOver || undefined}>
-              <h2 className={styles.dropTitle}>{text.dragProject}</h2>
-              <p className={styles.muted}>{text.mustBeRepository}</p>
+          {/* The list changes the drop area, so both appear together. */}
+          <section className={styles.choose} data-loading={isLoadingSuggestions || undefined}>
+            <div
+              className={styles.drop}
+              data-over={isOver || undefined}
+              data-small={suggestions.length > 0 || undefined}
+            >
+              <div>
+                <h2 className={styles.dropTitle}>{text.dragProject}</h2>
+                <p className={styles.muted}>{text.mustBeRepository}</p>
+              </div>
               <Button
                 className={styles.chooseFolder}
                 variant="primary"
@@ -56,8 +67,33 @@ export function FirstRunView() {
             </div>
             {error && (
               <p role="alert" className={styles.error}>
-                {String(error)}
+                {errorMessage(error)}
               </p>
+            )}
+            {suggestions.length > 0 && (
+              <>
+                <h2 className={styles.suggestionsTitle}>{text.usedClaude}</h2>
+                <ul className={styles.suggestions}>
+                  {suggestions.map(({ path, shortPath, usedAt }) => (
+                    <li key={path}>
+                      <button
+                        type="button"
+                        className={styles.suggestion}
+                        title={path}
+                        disabled={isPending}
+                        onClick={() => openProject(path)}
+                      >
+                        <span className={styles.name}>{folderName(path)}</span>
+                        <span className={styles.path}>{shortPath}</span>
+                        <span className={styles.muted}>{daysAgo(usedAt, now)}</span>
+                        <svg width="6" height="10" viewBox="0 0 6 10" aria-hidden>
+                          <path d="M1 1l4 4-4 4" />
+                        </svg>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </section>
         </div>
@@ -75,7 +111,7 @@ function ProgramCheck({ name, program: { version, error } }: { name: string; pro
         <path d={error ? "M2 2l7 7M9 2l-7 7" : "M1 6l3 3 6-7"} />
       </svg>
       <span className={styles.programName}>{name}</span>
-      <span className={styles.result}>{error ?? version ?? text.found}</span>
+      <span className={styles.result}>{error ? errorMessage(error) : (version ?? text.found)}</span>
     </li>
   );
 }
