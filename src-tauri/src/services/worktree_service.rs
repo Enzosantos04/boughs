@@ -39,6 +39,11 @@ impl WorktreeService {
         }
     }
 
+    /// Fails if git is not installed.
+    pub async fn check_git(&self) -> Result<(), AppError> {
+        self.git().await.map(drop)
+    }
+
     /// The repository that contains `folder`, if sessions can start from it.
     pub async fn project(&self, folder: String) -> Result<Project, AppError> {
         let git = self.git().await?;
