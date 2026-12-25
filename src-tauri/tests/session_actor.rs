@@ -27,7 +27,7 @@ const LIMIT: Duration = Duration::from_secs(20);
 
 async fn service(dir: &TempDir) -> SessionService {
     let pool = database::open(&dir.path().join("boughs.db")).await.unwrap();
-    let worktrees = WorktreeService::new(dir.path().join("worktrees"));
+    let worktrees = WorktreeService::new(dir.path().join("worktrees")).into();
     SessionService::start(SessionRepository::new(pool), worktrees)
         .await
         .unwrap()
