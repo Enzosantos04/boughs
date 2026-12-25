@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { listProjects } from "../api/projects";
+import { listProjects, listSuggestedProjects } from "../api/projects";
 
 export const projectsKey = ["projects"] as const;
 
@@ -10,4 +10,8 @@ export function useProjects() {
     queryFn: listProjects,
     refetchOnWindowFocus: "always",
   });
+}
+
+export function useSuggestedProjects() {
+  return useQuery({ queryKey: ["suggested-projects"], queryFn: listSuggestedProjects });
 }
