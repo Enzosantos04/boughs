@@ -26,6 +26,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Sessões isoladas.** Cada sessão tem o seu worktree e a sua branch, criados a partir do último commit da branch atual.
 - **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
 - **Status ao vivo.** O Claude Code avisa o Boughs quando está trabalhando, esperando você ou quando terminou. O traço grosso mostra que ele está trabalhando, e uma sessão que precisa de você ganha destaque.
+- **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
@@ -119,7 +120,7 @@ Alguns detalhes importantes:
 - [x] Status ao vivo: trabalhando, esperando você, terminou
 - [ ] Tela inicial com todos os projetos
 - [ ] Diff e merge
-- [ ] Retomar sessões depois de reabrir o app
+- [x] Retomar sessões, mesmo depois de reabrir o app
 - [ ] Configurações e interface em português
 - [ ] Codex e OpenCode
 
