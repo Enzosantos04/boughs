@@ -2,6 +2,11 @@
 
 O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code em paralelo, cada uma isolada no seu git worktree.
 
+## Idioma
+
+- **Código:** tudo em inglês, incluindo nomes, comentários, testes, mensagens internas e commits.
+- **Divulgação:** em português do Brasil e em inglês.
+
 ## Escopo da v1
 
 **Entra**
