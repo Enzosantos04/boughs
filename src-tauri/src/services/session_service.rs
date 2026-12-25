@@ -154,7 +154,11 @@ impl SessionService {
         let claude = self.claude().await?;
 
         // Without a prompt there is no conversation to go back to, so it starts over.
-        let (conversation, status) = if repository.has_been(id, SessionStatus::Working).await? {
+        // The history does not tell if the hooks are off or did not exist yet.
+        let conversation_id = session.claude_session_id;
+        let has_conversation = repository.has_been(id, SessionStatus::Working).await?
+            || blocking(move || Ok(claude::has_conversation(conversation_id))).await?;
+        let (conversation, status) = if has_conversation {
             (Conversation::Resumed, SessionStatus::Done)
         } else {
             (Conversation::New, SessionStatus::Starting)
@@ -303,12 +307,22 @@ impl SessionService {
         self.handle(id)?.stop()
     }
 
-    /// Takes the session off the list. Does not delete the worktree, the branch or the Claude conversation.
+    /// Takes the session off the list. Does not delete the worktree, the branch
+    /// or the Claude conversation, so it can be restored.
     pub async fn remove(&self, id: SessionId) -> Result<(), AppError> {
         if self.shared.running().contains_key(&id) {
             return Err(AppError::SessionRunning);
         }
-        if self.shared.repository.delete(id).await? {
+        if self.shared.repository.remove(id, Utc::now()).await? {
+            Ok(())
+        } else {
+            Err(AppError::SessionNotFound)
+        }
+    }
+
+    /// Undoes `remove`.
+    pub async fn restore(&self, id: SessionId) -> Result<(), AppError> {
+        if self.shared.repository.restore(id).await? {
             Ok(())
         } else {
             Err(AppError::SessionNotFound)
