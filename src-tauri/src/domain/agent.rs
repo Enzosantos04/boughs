@@ -31,7 +31,7 @@ impl AgentKind {
         Self::ALL.into_iter().find(|agent| agent.as_str() == text)
     }
 
-    /// A v1 só roda o Claude Code.
+    /// v1 only runs Claude Code.
     pub fn is_supported(self) -> bool {
         matches!(self, Self::Claude)
     }
