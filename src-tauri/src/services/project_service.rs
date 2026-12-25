@@ -1,13 +1,21 @@
-use std::sync::Arc;
+use std::{
+    env,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 
 use crate::{
-    domain::project::{Project, RecentProject},
+    domain::project::{Project, RecentProject, SuggestedProject},
     error::AppError,
+    infra::{claude, git},
     repositories::project_repository::ProjectRepository,
-    services::worktree_service::WorktreeService,
+    services::{blocking, worktree_service::WorktreeService},
 };
+
+/// As many as fit in the first run screen.
+const MAX_SUGGESTIONS: usize = 3;
 
 pub struct ProjectService {
     repository: ProjectRepository,
@@ -22,9 +30,9 @@ impl ProjectService {
         }
     }
 
-    /// Fails if git is not installed.
-    pub async fn check_git(&self) -> Result<(), AppError> {
-        self.worktrees.check_git().await
+    /// Where git is. Fails if it is not installed.
+    pub async fn git_program(&self) -> Result<PathBuf, AppError> {
+        self.worktrees.git_program().await
     }
 
     /// The repository that contains `folder`, if sessions can start from it.
@@ -39,6 +47,21 @@ impl ProjectService {
             .mark_opened(&project.path, Utc::now())
             .await?;
         Ok(project)
+    }
+
+    /// Repositories where the user has run Claude Code, the last one first.
+    pub async fn suggestions(&self) -> Result<Vec<SuggestedProject>, AppError> {
+        blocking(|| {
+            let temporary = [env::temp_dir(), "/tmp".into(), "/private/tmp".into()];
+            // On macOS, it is a link to a folder with another name.
+            let temporary: Vec<_> = temporary
+                .into_iter()
+                .flat_map(|dir| [dir.canonicalize().ok(), Some(dir)])
+                .flatten()
+                .collect();
+            Ok(suggest(claude::recent_folders(), &temporary))
+        })
+        .await
     }
 
     /// Most recently opened first.
@@ -59,5 +82,70 @@ impl ProjectService {
                 opened_at,
             })
             .collect())
+    }
+}
+
+/// `folders` has the last used first.
+fn suggest(folders: Vec<(PathBuf, DateTime<Utc>)>, temporary: &[PathBuf]) -> Vec<SuggestedProject> {
+    let mut projects: Vec<SuggestedProject> = Vec::new();
+    for (folder, used_at) in folders {
+        if temporary.iter().any(|dir| folder.starts_with(dir)) {
+            continue;
+        }
+        let Some(path) = git::main_repository(&folder).and_then(Path::to_str) else {
+            continue;
+        };
+        // Claude Code may have been used in more than one folder of it.
+        if projects.iter().all(|project| project.path != path) {
+            let path = path.to_string();
+            projects.push(SuggestedProject { path, used_at });
+        }
+        if projects.len() == MAX_SUGGESTIONS {
+            break;
+        }
+    }
+    projects
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn suggests_only_repositories() {
+        let code = tempfile::TempDir::new().unwrap();
+        let folder = |path: &str| {
+            let folder = code.path().join(path);
+            fs::create_dir_all(&folder).unwrap();
+            folder
+        };
+        for repository in ["a/.git", "b/.git", "c/.git", "d/.git", "tmp/x/.git"] {
+            folder(repository);
+        }
+        fs::write(
+            folder("worktree").join(".git"),
+            "gitdir: /a/.git/worktrees/w",
+        )
+        .unwrap();
+        let used = [
+            folder("worktree"),
+            folder("plain"),
+            code.path().join("gone"),
+            folder("tmp/x"),
+            folder("b/src/inner"),
+            folder("a"),
+            folder("b"),
+            folder("c"),
+            folder("d"),
+        ];
+        let used = used.into_iter().map(|path| (path, Utc::now())).collect();
+        let projects = suggest(used, &[code.path().join("tmp")]);
+        let paths: Vec<_> = projects
+            .iter()
+            .map(|project| Path::new(&project.path))
+            .collect();
+        assert_eq!(paths, ["b", "a", "c"].map(|name| code.path().join(name)));
     }
 }
