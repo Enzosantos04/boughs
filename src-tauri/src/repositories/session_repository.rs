@@ -20,12 +20,14 @@ struct SessionRow {
     id: String,
     agent: String,
     claude_session_id: String,
+    prompt: Option<String>,
     repo_path: String,
     worktree_path: Option<String>,
     branch: Option<String>,
     base_branch: Option<String>,
     status: String,
     created_at: DateTime<Utc>,
+    updated_at: DateTime<Utc>,
 }
 
 impl SessionRepository {
@@ -38,8 +40,8 @@ impl SessionRepository {
         sqlx::query(
             "INSERT INTO sessions
                 (id, agent, claude_session_id, repo_path, status, created_at, updated_at,
-                 worktree_path, branch, base_branch)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?8, ?9)",
+                 worktree_path, branch, base_branch, prompt)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         )
         .bind(session.id.to_string())
         .bind(session.agent.as_str())
@@ -47,9 +49,11 @@ impl SessionRepository {
         .bind(&session.repo_path)
         .bind(session.status.as_str())
         .bind(session.created_at)
+        .bind(session.updated_at)
         .bind(worktree.map(|worktree| &worktree.path))
         .bind(worktree.map(|worktree| &worktree.branch))
         .bind(worktree.map(|worktree| &worktree.base_branch))
+        .bind(&session.prompt)
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -59,7 +63,7 @@ impl SessionRepository {
     pub async fn list(&self) -> Result<Vec<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
-                    status, created_at
+                    prompt, status, created_at, updated_at
              FROM sessions ORDER BY created_at DESC, rowid DESC",
         )
         .fetch_all(&self.pool)
@@ -126,10 +130,12 @@ impl TryFrom<SessionRow> for Session {
                 .claude_session_id
                 .parse()
                 .map_err(|_| invalid("claude_session_id"))?,
+            prompt: row.prompt,
             repo_path: row.repo_path,
             worktree,
             status: SessionStatus::parse(&row.status).ok_or_else(|| invalid("status"))?,
             created_at: row.created_at,
+            updated_at: row.updated_at,
         })
     }
 }
