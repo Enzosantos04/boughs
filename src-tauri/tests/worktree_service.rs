@@ -29,8 +29,8 @@ async fn isolates_sessions_of_the_same_repository() {
     fs::write(repo.path().join("file.txt"), "not committed").unwrap();
 
     let (first, second) = tokio::join!(
-        service.create(text(repo.path())),
-        service.create(text(repo.path()))
+        service.create(text(repo.path()), None),
+        service.create(text(repo.path()), None)
     );
     let ((root, first), (_, second)) = (first.unwrap(), second.unwrap());
 
@@ -58,16 +58,20 @@ async fn uses_the_repository_root_and_the_current_branch() {
     let inner = repo.path().join("inner");
     fs::create_dir(&inner).unwrap();
 
-    let (root, worktree) = service(&data).create(text(&inner)).await.unwrap();
+    let (root, worktree) = service(&data)
+        .create(text(&inner), Some("Fix the bug"))
+        .await
+        .unwrap();
     assert_eq!(Path::new(&root), repo.path().canonicalize().unwrap());
     assert_eq!(worktree.base_branch, "feature/ação");
+    assert!(worktree.branch.starts_with("boughs/fix-the-bug-"));
 }
 
 #[tokio::test]
 async fn discards_the_folder_and_the_branch() {
     let (repo, data) = (repository(), TempDir::new().unwrap());
     let service = service(&data);
-    let (root, worktree) = service.create(text(repo.path())).await.unwrap();
+    let (root, worktree) = service.create(text(repo.path()), None).await.unwrap();
     service.discard(root, worktree).await.unwrap();
     assert!(is_empty(&data));
     assert_eq!(git(repo.path(), &["branch", "--list", "boughs/*"]), "");
@@ -84,7 +88,7 @@ async fn leaves_nothing_behind_when_a_hook_fails() {
     let hooks = text(hook.parent().unwrap());
     git(repo.path(), &["config", "core.hooksPath", &hooks]);
 
-    let result = service(&data).create(text(repo.path())).await;
+    let result = service(&data).create(text(repo.path()), None).await;
     assert!(matches!(&result, Err(AppError::Git(message)) if message.contains("broken hook")));
     assert!(is_empty(&data));
     assert_eq!(git(repo.path(), &["branch", "--list", "boughs/*"]), "");
@@ -96,17 +100,17 @@ async fn rejects_folders_it_cannot_branch_from() {
     let service = service(&data);
 
     let plain = TempDir::new().unwrap();
-    let result = service.create(text(plain.path())).await;
+    let result = service.create(text(plain.path()), None).await;
     assert!(matches!(result, Err(AppError::NotARepository(_))));
 
     let empty = TempDir::new().unwrap();
     git(empty.path(), &["init", "--quiet"]);
-    let result = service.create(text(empty.path())).await;
+    let result = service.create(text(empty.path()), None).await;
     assert!(matches!(result, Err(AppError::EmptyRepository)));
 
     let detached = repository();
     git(detached.path(), &["switch", "--quiet", "--detach"]);
-    let result = service.create(text(detached.path())).await;
+    let result = service.create(text(detached.path()), None).await;
     assert!(matches!(result, Err(AppError::DetachedHead)));
 
     assert!(is_empty(&data));
