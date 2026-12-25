@@ -3,13 +3,13 @@ import { Terminal as Xterm } from "@xterm/xterm";
 import { resizeSession, writeSession } from "../../api/sessions";
 
 /**
- * Os terminais vivem fora do React: continuam recebendo saída e mantêm o
- * histórico mesmo quando não estão na tela.
+ * Terminals live outside React: they keep receiving output and keep their
+ * scrollback even when they are not on screen.
  */
 export interface TerminalInstance {
   xterm: Xterm;
   fit: FitAddon;
-  /** Elemento onde o xterm foi aberto. Muda de lugar na página junto com ele. */
+  /** Element xterm was opened in. It moves around the page together with xterm. */
   host: HTMLDivElement;
 }
 
@@ -49,7 +49,7 @@ export function registerTerminal(sessionId: string, terminal: TerminalInstance) 
   xterm.onResize(({ cols, rows }) => {
     resizeSession(sessionId, { cols, rows }).catch(ignoreClosedSession);
   });
-  // O xterm envia o mesmo código para Enter e Shift+Enter; o Claude entende Esc+Enter como nova linha.
+  // xterm sends the same code for Enter and Shift+Enter; Claude reads Esc+Enter as a new line.
   xterm.attachCustomKeyEventHandler((event) => {
     if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return true;
     event.preventDefault();
@@ -69,7 +69,7 @@ export function disposeTerminal(sessionId: string) {
   terminals.delete(sessionId);
 }
 
-/** Uma chamada por vez, para as teclas chegarem na ordem em que foram digitadas. */
+/** One call at a time, so keys arrive in the order they were typed. */
 function createWriter(sessionId: string) {
   let pending = "";
   let sending = false;
@@ -87,7 +87,7 @@ function createWriter(sessionId: string) {
   };
 }
 
-/** Digitar ou redimensionar depois que o processo terminou não é um erro para o usuário. */
+/** Typing or resizing after the process has exited is not an error for the user. */
 function ignoreClosedSession(error: unknown) {
-  console.debug("sessão encerrada:", error);
+  console.debug("session closed:", error);
 }
