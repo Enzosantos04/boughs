@@ -6,14 +6,15 @@ import { Footer } from "../../components/Footer/Footer";
 import { Legend } from "../../components/Legend/Legend";
 import { createScale } from "../../components/Timeline/layout";
 import { TitleBar } from "../../components/TitleBar/TitleBar";
-import { formatTime } from "../../format";
+import { errorMessage, formatTime } from "../../format";
 import { useFolderDrop } from "../../hooks/useFolderDrop";
 import { useNow } from "../../hooks/useNow";
 import { useOpenProject } from "../../hooks/useOpenProject";
 import { useSessions } from "../../hooks/useSessions";
+import { useSettings } from "../../hooks/useSettings";
 import { useShortcut } from "../../hooks/useShortcut";
 import { useSize } from "../../hooks/useSize";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import { shortcutLabels } from "../../platform";
 import styles from "./HomeView.module.css";
 import { ProjectRow } from "./ProjectRow";
@@ -26,6 +27,7 @@ export function HomeView({ projects }: { projects: RecentProject[] }) {
   const now = useNow();
   const { data: sessions = [], error: sessionsError } = useSessions();
   const { mutate: openProject, isPending, error: openError } = useOpenProject();
+  const { timelineRange: range } = useSettings();
   const [chosenPath, setChosenPath] = useState<string | null>(null);
   const [rowsRef, size] = useSize<HTMLDivElement>();
   const listRef = useRef<HTMLUListElement>(null);
@@ -43,7 +45,7 @@ export function HomeView({ projects }: { projects: RecentProject[] }) {
   const selectedPath =
     projects.find(({ path }) => path === chosenPath)?.path ?? rows[0].project.path;
   const nowX = size && Math.round(size.width - Math.min(275, Math.max(210, size.width * 0.267)));
-  const scale = nowX && createScale({ sessions, now, left: CHART_LEFT, nowX });
+  const scale = nowX && createScale({ range, now, left: CHART_LEFT, nowX });
   const error = openError ?? sessionsError;
 
   function moveFocus(step: number) {
@@ -73,7 +75,7 @@ export function HomeView({ projects }: { projects: RecentProject[] }) {
         </header>
         {error && (
           <p role="alert" className={styles.error}>
-            {String(error)}
+            {errorMessage(error)}
           </p>
         )}
         <div ref={rowsRef}>
