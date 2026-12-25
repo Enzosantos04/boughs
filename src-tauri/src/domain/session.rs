@@ -60,6 +60,11 @@ impl StatusChange {
 }
 
 impl SessionStatus {
+    /// Whether the agent may still be changing files.
+    pub fn is_busy(self) -> bool {
+        matches!(self, Self::Starting | Self::Working | Self::NeedsYou)
+    }
+
     const ALL: [Self; 6] = [
         Self::Starting,
         Self::Working,
@@ -100,6 +105,8 @@ pub struct Session {
     pub created_at: DateTime<Utc>,
     /// Last status change.
     pub updated_at: DateTime<Utc>,
+    /// `None` if it was resumed after the merge.
+    pub merged_at: Option<DateTime<Utc>>,
 }
 
 impl Session {
@@ -120,6 +127,7 @@ impl Session {
             status: SessionStatus::Starting,
             created_at: now,
             updated_at: now,
+            merged_at: None,
         }
     }
 
