@@ -80,12 +80,12 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// Newest first.
+    /// Newest first, without the removed ones.
     pub async fn list(&self) -> Result<Vec<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
                     prompt, status, created_at, updated_at, merged_at
-             FROM sessions ORDER BY created_at DESC, rowid DESC",
+             FROM sessions WHERE removed_at IS NULL ORDER BY created_at DESC, rowid DESC",
         )
         .fetch_all(&self.pool)
         .await?
@@ -94,11 +94,12 @@ impl SessionRepository {
         .collect()
     }
 
+    /// `None` if it does not exist or was removed.
     pub async fn find(&self, id: SessionId) -> Result<Option<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
                     prompt, status, created_at, updated_at, merged_at
-             FROM sessions WHERE id = ?1",
+             FROM sessions WHERE id = ?1 AND removed_at IS NULL",
         )
         .bind(id.to_string())
         .fetch_optional(&self.pool)
@@ -230,7 +231,30 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// Returns `false` if the session did not exist.
+    /// Takes the session off the list, but keeps it to be restored. Returns
+    /// `false` if it was not there.
+    pub async fn remove(&self, id: SessionId, at: DateTime<Utc>) -> Result<bool, AppError> {
+        let result =
+            sqlx::query("UPDATE sessions SET removed_at = ?2 WHERE id = ?1 AND removed_at IS NULL")
+                .bind(id.to_string())
+                .bind(at)
+                .execute(&self.pool)
+                .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// Returns `false` if the session was not removed.
+    pub async fn restore(&self, id: SessionId) -> Result<bool, AppError> {
+        let result = sqlx::query(
+            "UPDATE sessions SET removed_at = NULL WHERE id = ?1 AND removed_at IS NOT NULL",
+        )
+        .bind(id.to_string())
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// For a session that could not be opened. Returns `false` if it did not exist.
     pub async fn delete(&self, id: SessionId) -> Result<bool, AppError> {
         let result = sqlx::query("DELETE FROM sessions WHERE id = ?1")
             .bind(id.to_string())
