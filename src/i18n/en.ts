@@ -74,9 +74,12 @@ export const text = {
   basedOn: "Based on",
   folder: "Folder",
   endSession: "End session",
+  resume: "Resume",
+  resuming: "Resuming…",
+  canResume: "You can resume this conversation.",
   remove: "Remove from list",
   removeHint: "Removing keeps the branch and its folder.",
-  terminalGone: "This session has ended, and its terminal was not kept.",
+  terminalGone: "This session has ended. Resume it to see the conversation again.",
 
   chooseProject: "Choose a project folder",
   chooseProjectHint:
