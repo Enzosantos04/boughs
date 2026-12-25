@@ -1,0 +1,38 @@
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.icon {
+  width: 14px;
+  height: 14px;
+}
+
+.limit {
+  display: flex;
+  gap: 5px;
+}
+
+.percent {
+  color: var(--color-text);
+}
+
+.track {
+  stroke: var(--color-line-ended);
+  stroke-width: 2;
+}
+
+.used {
+  stroke: var(--color-text);
+  stroke-linecap: round;
+}
