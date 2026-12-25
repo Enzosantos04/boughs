@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { stopSession } from "../api/sessions";
 
-/** A lista se atualiza quando o Rust avisa que o processo terminou. */
+/** The list refreshes when Rust reports that the process has exited. */
 export function useStopSession() {
   return useMutation({ mutationFn: stopSession });
 }
