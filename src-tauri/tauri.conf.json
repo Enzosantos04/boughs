@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "my-ade",
         "backgroundColor": "#16181d",
         "width": 1100,

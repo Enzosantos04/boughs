@@ -10,6 +10,8 @@ pub enum AppError {
     SessionNotFound,
     #[error("A sessão já foi encerrada")]
     SessionClosed,
+    #[error("Encerre a sessão antes de remover")]
+    SessionRunning,
     #[error("Não encontrei o `{0}`. Instale e tente de novo.")]
     ExecutableNotFound(&'static str),
     #[error(
@@ -20,8 +22,16 @@ pub enum AppError {
     ClaudeVersion(String),
     #[error("Falha no terminal: {0}")]
     Pty(String),
+    #[error("Falha no banco de dados: {0}")]
+    Database(String),
     #[error("Erro interno: {0}")]
     Internal(String),
+}
+
+impl From<sqlx::Error> for AppError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error.to_string())
+    }
 }
 
 /// O React recebe só a mensagem, pronta para mostrar.

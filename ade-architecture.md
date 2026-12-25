@@ -72,7 +72,7 @@ src-tauri/src/
   lib.rs                      monta as dependências e inicia o Tauri
   error.rs                    AppError
   controllers/
-    session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar
+    session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
     diff_controller.rs        ver diff, fazer merge
     dto.rs
@@ -197,10 +197,6 @@ CREATE TABLE sessions (
     agent             TEXT NOT NULL,
     claude_session_id TEXT NOT NULL,
     repo_path         TEXT NOT NULL,
-    worktree_path     TEXT NOT NULL UNIQUE,
-    branch            TEXT NOT NULL,
-    base_branch       TEXT NOT NULL,
-    prompt            TEXT NOT NULL,
     status            TEXT NOT NULL CHECK (status IN (
         'Starting', 'Working', 'NeedsYou', 'Done', 'Failed', 'Stopped'
     )),
@@ -212,8 +208,9 @@ CREATE TABLE sessions (
 - `id`: UUID gerado pela ADE.
 - `agent`: qual agente roda na sessão. Na v1, sempre `claude`.
 - `claude_session_id`: UUID gerado pela ADE e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, a ADE atualiza o valor.
-- `base_branch`: usada no diff e no merge.
 - `created_at` e `updated_at`: ISO 8601, em UTC.
+
+A etapa 3 acrescenta, em outra migration, `worktree_path` (único), `branch` e `base_branch`, usada no diff e no merge. O `prompt` entra quando a tela de nova sessão tiver esse campo.
 
 ### O que não vai para o banco
 
@@ -224,7 +221,7 @@ CREATE TABLE sessions (
 
 ### Ao abrir o app
 
-Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
+Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga a pasta nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
 
 ## Em aberto
 
@@ -233,7 +230,7 @@ Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, po
 ## Ordem de implementação
 
 1. Um `claude` rodando em um PTY dentro da janela (feito)
-2. Várias sessões, com SQLite
+2. Várias sessões, com SQLite (feito)
 3. Um worktree por sessão
 4. Status por hooks
 5. Diff e merge

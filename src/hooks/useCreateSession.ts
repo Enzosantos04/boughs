@@ -7,7 +7,7 @@ import { sessionsKey } from "./useSessions";
 
 interface NewSession {
   agent: AgentKind;
-  cwd: string;
+  repoPath: string;
 }
 
 export function useCreateSession() {
@@ -15,12 +15,12 @@ export function useCreateSession() {
   const { setActiveSessionId } = useActiveSession();
 
   return useMutation({
-    mutationFn: async ({ agent, cwd }: NewSession) => {
+    mutationFn: async ({ agent, repoPath }: NewSession) => {
       const terminal = createTerminal();
       try {
         const session = await createSession({
           agent,
-          cwd,
+          repoPath,
           size: { cols: terminal.xterm.cols, rows: terminal.xterm.rows },
           onOutput: (bytes) => terminal.xterm.write(bytes),
           onExit: () => void queryClient.invalidateQueries({ queryKey: sessionsKey }),

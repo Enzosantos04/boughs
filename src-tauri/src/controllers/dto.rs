@@ -28,8 +28,9 @@ impl From<AgentKind> for AgentDto {
 pub struct SessionDto {
     id: SessionId,
     agent: AgentDto,
-    cwd: String,
+    repo_path: String,
     status: SessionStatus,
+    created_at: String,
 }
 
 impl From<Session> for SessionDto {
@@ -37,8 +38,9 @@ impl From<Session> for SessionDto {
         Self {
             id: session.id,
             agent: session.agent.into(),
-            cwd: session.cwd.to_string_lossy().into_owned(),
+            repo_path: session.repo_path,
             status: session.status,
+            created_at: session.created_at.to_rfc3339(),
         }
     }
 }

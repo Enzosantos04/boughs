@@ -3,16 +3,29 @@
 use std::time::{Duration, Instant};
 
 use my_ade_lib::{
-    domain::{agent::AgentKind, event::SessionEvent, session::TerminalSize},
+    domain::{
+        agent::AgentKind,
+        event::SessionEvent,
+        session::{SessionStatus, TerminalSize},
+    },
     error::AppError,
-    infra::{pty, session_actor},
+    infra::{database, pty, session_actor},
+    repositories::session_repository::SessionRepository,
     services::session_service::SessionService,
 };
 use portable_pty::CommandBuilder;
+use tempfile::TempDir;
 use tokio::{sync::mpsc::Receiver, time::timeout};
 
 const SIZE: TerminalSize = TerminalSize { cols: 80, rows: 24 };
 const LIMIT: Duration = Duration::from_secs(20);
+
+async fn service(dir: &TempDir) -> SessionService {
+    let pool = database::open(&dir.path().join("ade.db")).await.unwrap();
+    SessionService::start(SessionRepository::new(pool))
+        .await
+        .unwrap()
+}
 
 fn shell(script: &str) -> pty::PtyProcess {
     let mut command = CommandBuilder::new("/bin/sh");
@@ -83,24 +96,39 @@ async fn stop_kills_process_that_ignores_hangup() {
 
 #[tokio::test]
 async fn rejects_unsupported_agent() {
-    let service = SessionService::default();
-    let result = service
-        .create(AgentKind::Codex, std::env::temp_dir(), SIZE)
-        .await;
+    let dir = TempDir::new().unwrap();
+    let service = service(&dir).await;
+    let result = service.create(AgentKind::Codex, "/tmp".into(), SIZE).await;
     assert!(matches!(result, Err(AppError::AgentUnavailable("Codex"))));
-    assert!(service.list().is_empty());
+    assert!(service.list().await.unwrap().is_empty());
 }
 
 /// Abre o Claude Code de verdade, sem enviar prompt:
-/// `cargo test -- --ignored --nocapture`
+/// `cargo test -- --ignored`
 #[tokio::test]
 #[ignore = "precisa do Claude Code instalado"]
-async fn opens_and_stops_real_claude() {
-    let service = SessionService::default();
-    let cwd = std::env::temp_dir();
-    let (session, mut events) = service.create(AgentKind::Claude, cwd, SIZE).await.unwrap();
-    let text = read_until(&mut events, "laude").await;
-    println!("{text:?}");
-    service.stop(session.id).unwrap();
-    println!("saída: {:?}", exit_code(&mut events).await);
+async fn runs_two_real_claudes_side_by_side() {
+    let dir = TempDir::new().unwrap();
+    let service = service(&dir).await;
+    let path = dir.path().to_string_lossy().into_owned();
+    let claude = AgentKind::Claude;
+    let (first, mut first_events) = service.create(claude, path.clone(), SIZE).await.unwrap();
+    let (second, mut second_events) = service.create(claude, path, SIZE).await.unwrap();
+    read_until(&mut first_events, "folder?").await;
+    read_until(&mut second_events, "folder?").await;
+    assert!(matches!(
+        service.remove(first.id).await,
+        Err(AppError::SessionRunning)
+    ));
+
+    service.stop(first.id).unwrap();
+    exit_code(&mut first_events).await;
+    let sessions = service.list().await.unwrap();
+    assert_eq!(sessions[0].id, second.id);
+    assert_eq!(sessions[0].status, SessionStatus::Starting);
+    assert_eq!(sessions[1].status, SessionStatus::Stopped);
+    service.remove(first.id).await.unwrap();
+
+    service.stop(second.id).unwrap();
+    exit_code(&mut second_events).await;
 }

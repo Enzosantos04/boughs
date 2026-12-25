@@ -11,39 +11,39 @@ export function NewSessionView() {
   const { data: agents = [], error: agentsError } = useAgents();
   const createSession = useCreateSession();
   const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null);
-  const [cwd, setCwd] = useState<string | null>(null);
+  const [repoPath, setRepoPath] = useState<string | null>(null);
 
   const agent = chosenAgent ?? agents.find(({ supported }) => supported)?.kind ?? null;
   const error = createSession.error ?? agentsError;
 
   async function chooseFolder() {
     const folder = await pickFolder();
-    if (folder) setCwd(folder);
+    if (folder) setRepoPath(folder);
   }
 
   function start(event: FormEvent) {
     event.preventDefault();
-    if (agent && cwd) createSession.mutate({ agent, cwd });
+    if (agent && repoPath) createSession.mutate({ agent, repoPath });
   }
 
   return (
-    <main className={styles.view}>
+    <div className={styles.view}>
       <form className={styles.form} onSubmit={start}>
         <h1 className={styles.title}>Nova sessão</h1>
         <AgentPicker agents={agents} value={agent} onChange={setChosenAgent} />
         <div>
           <p className={styles.label}>Pasta</p>
           <div className={styles.folder}>
-            <span className={styles.path} title={cwd ?? undefined}>
-              {cwd ?? "Nenhuma pasta escolhida"}
+            <span className={styles.path} title={repoPath ?? undefined}>
+              {repoPath ?? "Nenhuma pasta escolhida"}
             </span>
-            <Button onClick={chooseFolder}>{cwd ? "Trocar" : "Escolher"}</Button>
+            <Button onClick={chooseFolder}>{repoPath ? "Trocar" : "Escolher"}</Button>
           </div>
         </div>
         <Button
           type="submit"
           variant="primary"
-          disabled={!agent || !cwd || createSession.isPending}
+          disabled={!agent || !repoPath || createSession.isPending}
         >
           {createSession.isPending ? "Iniciando…" : "Iniciar sessão"}
         </Button>
@@ -53,6 +53,6 @@ export function NewSessionView() {
           </p>
         )}
       </form>
-    </main>
+    </div>
   );
 }

@@ -7,8 +7,10 @@ export type SessionStatus = "Starting" | "Stopped";
 export interface Session {
   id: string;
   agent: Agent;
-  cwd: string;
+  repoPath: string;
   status: SessionStatus;
+  /** ISO 8601, em UTC. */
+  createdAt: string;
 }
 
 export interface SessionExit {
@@ -22,16 +24,16 @@ export interface TerminalSize {
 
 interface CreateSessionInput {
   agent: AgentKind;
-  cwd: string;
+  repoPath: string;
   size: TerminalSize;
   onOutput: (bytes: Uint8Array) => void;
   onExit: (exit: SessionExit) => void;
 }
 
-export function createSession({ agent, cwd, size, onOutput, onExit }: CreateSessionInput) {
+export function createSession({ agent, repoPath, size, onOutput, onExit }: CreateSessionInput) {
   const output = new Channel<ArrayBuffer>((buffer) => onOutput(new Uint8Array(buffer)));
   const exit = new Channel<SessionExit>(onExit);
-  return invoke<Session>("create_session", { agent, cwd, size, output, exit });
+  return invoke<Session>("create_session", { agent, repoPath, size, output, exit });
 }
 
 export function listSessions() {
@@ -48,4 +50,8 @@ export function resizeSession(id: string, size: TerminalSize) {
 
 export function stopSession(id: string) {
   return invoke<void>("stop_session", { id });
+}
+
+export function removeSession(id: string) {
+  return invoke<void>("remove_session", { id });
 }

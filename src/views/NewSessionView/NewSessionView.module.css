@@ -1,6 +1,7 @@
 .view {
   display: flex;
-  height: 100%;
+  min-height: 0;
+  flex: 1;
   padding: var(--space-3);
   overflow: auto;
 }

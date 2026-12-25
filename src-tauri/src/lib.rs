@@ -2,16 +2,20 @@ pub mod controllers;
 pub mod domain;
 pub mod error;
 pub mod infra;
+pub mod repositories;
 pub mod services;
 
 use controllers::{agent_controller, session_controller};
+use error::AppError;
+use infra::database;
+use repositories::session_repository::SessionRepository;
 use services::session_service::SessionService;
-use tauri::{Manager, webview::PageLoadEvent};
+use tauri::{App, Manager, WebviewWindowBuilder, webview::PageLoadEvent};
 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(SessionService::default())
+        .setup(setup)
         .on_page_load(|webview, payload| {
             // Recarregar a página perde os terminais; sem isto, os processos ficariam órfãos.
             if payload.event() == PageLoadEvent::Started {
@@ -25,7 +29,24 @@ pub fn run() {
             session_controller::write_session,
             session_controller::resize_session,
             session_controller::stop_session,
+            session_controller::remove_session,
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar o Tauri");
+}
+
+fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    let path = app.path().app_data_dir()?.join("ade.db");
+    let sessions = tauri::async_runtime::block_on(async {
+        let pool = database::open(&path).await?;
+        SessionService::start(SessionRepository::new(pool)).await
+    })
+    .map_err(|error: AppError| error.to_string())?;
+    app.manage(sessions);
+
+    // A janela tem `create: false` no tauri.conf.json: só abre com o estado pronto.
+    for window in &app.config().app.windows {
+        WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
+    }
+    Ok(())
 }

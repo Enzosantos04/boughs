@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::Path;
 
 use tauri::{
     State,
@@ -16,16 +16,17 @@ use crate::{
 pub async fn create_session(
     service: State<'_, SessionService>,
     agent: AgentKind,
-    cwd: PathBuf,
+    repo_path: String,
     size: TerminalSizeDto,
     output: Channel<InvokeResponseBody>,
     exit: Channel<SessionExitDto>,
 ) -> Result<SessionDto, AppError> {
-    if !cwd.is_absolute() || !cwd.is_dir() {
-        return Err(AppError::InvalidDirectory(cwd.display().to_string()));
+    let path = Path::new(&repo_path);
+    if !path.is_absolute() || !path.is_dir() {
+        return Err(AppError::InvalidDirectory(repo_path));
     }
 
-    let (session, mut events) = service.create(agent, cwd, size.into()).await?;
+    let (session, mut events) = service.create(agent, repo_path, size.into()).await?;
     tauri::async_runtime::spawn(async move {
         while let Some(event) = events.recv().await {
             let sent = match event {
@@ -41,8 +42,11 @@ pub async fn create_session(
 }
 
 #[tauri::command]
-pub fn list_sessions(service: State<'_, SessionService>) -> Vec<SessionDto> {
-    service.list().into_iter().map(Into::into).collect()
+pub async fn list_sessions(
+    service: State<'_, SessionService>,
+) -> Result<Vec<SessionDto>, AppError> {
+    let sessions = service.list().await?;
+    Ok(sessions.into_iter().map(Into::into).collect())
 }
 
 #[tauri::command]
@@ -66,4 +70,12 @@ pub fn resize_session(
 #[tauri::command]
 pub fn stop_session(service: State<'_, SessionService>, id: SessionId) -> Result<(), AppError> {
     service.stop(id)
+}
+
+#[tauri::command]
+pub async fn remove_session(
+    service: State<'_, SessionService>,
+    id: SessionId,
+) -> Result<(), AppError> {
+    service.remove(id).await
 }

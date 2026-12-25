@@ -19,6 +19,18 @@ impl AgentKind {
         }
     }
 
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+            Self::OpenCode => "openCode",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|agent| agent.as_str() == text)
+    }
+
     /// A v1 só roda o Claude Code.
     pub fn is_supported(self) -> bool {
         matches!(self, Self::Claude)
