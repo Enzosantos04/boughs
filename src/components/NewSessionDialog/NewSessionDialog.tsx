@@ -38,7 +38,7 @@ export function NewSessionDialog({ projectPath, onCreated, onClose }: NewSession
   function start(event: FormEvent) {
     event.preventDefault();
     if (!agent || pending) return;
-    createSession.mutate({ agent, prompt, repoPath: projectPath }, { onSuccess: ({ id }) => onCreated(id) });
+    createSession.mutate({ agent, prompt, repoPath: projectPath }, { onSuccess: onCreated });
   }
 
   function submitWithShortcut(event: KeyboardEvent<HTMLTextAreaElement>) {
