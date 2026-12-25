@@ -7,7 +7,7 @@ pub mod services;
 
 use controllers::{
     agent_controller, diff_controller, program_controller, project_controller, session_controller,
-    settings_controller, usage_controller, worktree_controller,
+    settings_controller, update_controller, usage_controller, worktree_controller,
 };
 use domain::notification::Notification;
 use error::AppError;
@@ -43,6 +43,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .on_page_load(|webview, payload| {
             // Reloading the page loses the terminals; without this, the processes would be orphaned.
@@ -78,6 +79,8 @@ pub fn run() {
             worktree_controller::open_worktree_folder,
             worktree_controller::list_worktrees,
             worktree_controller::delete_worktree,
+            update_controller::find_update,
+            update_controller::install_update,
         ])
         .build(context)
         .expect("failed to start Tauri")
