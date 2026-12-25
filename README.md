@@ -1,0 +1,160 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128@2x.png" alt="Boughs icon" width="128">
+
+# Boughs
+
+**Run several Claude Code sessions in parallel, each one on its own branch.**
+
+[![CI](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml)
+
+English | [Português](README.pt-BR.md)
+
+</div>
+
+![The Boughs timeline, with five sessions branching off main](docs/images/timeline.png)
+
+Boughs is a desktop app for working with several coding agents at once. Each session runs the official Claude Code CLI in a separate copy of your project, so agents never edit the same files and your own folder stays as you left it.
+
+The name means *branches*, as in a tree, and rhymes with "cows".
+
+> [!NOTE]
+> Boughs is in early development. There are no installers yet, so you [run it from source](#getting-started). The [roadmap](#roadmap) shows what works today and what comes next.
+
+## Features
+
+- **Isolated sessions.** Every session gets its own git worktree and branch, created from the last commit of your current branch.
+- **Timeline.** Sessions branch off the trunk when they start and run until now, so you can see at a glance what is open and since when.
+- **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
+- **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
+- **Several projects.** Switch between repositories while sessions keep running in the others.
+- **Local by design.** Sessions are stored in a SQLite file on your computer. Claude Code handles sign-in, and Boughs never reads your token.
+
+## Screens
+
+These are screens from the app, with sample data.
+
+### Session
+
+Select a session to open its terminal inside the timeline. The others shrink to make room.
+
+![An open session, with its terminal and details](docs/images/session.png)
+
+### New session
+
+Describe the task and choose the agent. The timeline shows where the session will start.
+
+![The new session dialog](docs/images/new-session.png)
+
+### First run
+
+Choose a git repository to begin.
+
+![The first run screen, which asks for a project folder](docs/images/first-run.png)
+
+## Getting started
+
+### Requirements
+
+| Tool | Version |
+| --- | --- |
+| [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer, already signed in |
+| Git | Any recent version |
+| Node.js | 22.12 or newer |
+| Rust | Stable, 1.101 is the version used in CI |
+| Tauri system libraries | See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system |
+
+### Run from source
+
+```sh
+git clone https://github.com/Enzosantos04/boughs.git
+cd boughs
+npm install
+npm run tauri dev
+```
+
+To build the app for your system, run `npm run tauri build`.
+
+### Platforms
+
+Boughs is developed and used on macOS. On Linux it compiles and passes the full automated tests. On Windows it compiles, but the terminal and worktree tests do not run there yet.
+
+## How it works
+
+1. You choose a repository and start a session.
+2. Boughs creates a branch, such as `boughs/fix-the-login-form-1a2b3c4d`, and a worktree for it in the app's data folder.
+3. Claude Code opens in that worktree. The first time, it may ask whether you trust the repository.
+4. The agent works there. Your folder and your current branch are not touched.
+
+Some details worth knowing:
+
+- Uncommitted changes in your folder are not copied to the session.
+- Files ignored by git, such as `.env` and `node_modules`, are not copied either.
+- Ports and databases are shared by every session. Only the files are isolated.
+- Ending a session or removing it from the list keeps its branch and worktree. To delete them, use `git worktree remove` and `git branch -D`.
+
+### Keyboard shortcuts
+
+| Action | macOS | Windows and Linux |
+| --- | --- | --- |
+| New session | `Cmd+N` | `Ctrl+Shift+N` |
+| Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
+| Collapse the open session | `Cmd+Up` | `Ctrl+Shift+Up` |
+
+### Where your data is
+
+| System | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/dev.boughs.desktop` |
+| Linux | `~/.local/share/dev.boughs.desktop` |
+| Windows | `%APPDATA%\dev.boughs.desktop` |
+
+## Roadmap
+
+- [x] Claude Code in a terminal inside the app
+- [x] Several sessions, stored in SQLite
+- [x] One worktree and branch per session
+- [x] Timeline interface
+- [ ] Live status: working, waiting on you, finished
+- [ ] Home screen with every project
+- [ ] Diff and merge
+- [ ] Resume sessions after reopening the app
+- [ ] Settings and interface in Portuguese
+- [ ] Codex and OpenCode
+
+## Development
+
+Boughs is built with [Tauri](https://v2.tauri.app), Rust, React and TypeScript.
+
+```
+src/               React interface
+src-tauri/src/     Rust backend
+  controllers/     commands called by the interface
+  services/        business rules
+  repositories/    SQLite access
+  infra/           terminal, git and Claude Code processes
+  domain/          entities
+```
+
+Run these checks before opening a pull request:
+
+```sh
+npm run lint
+npm run typecheck
+npm run build
+
+cd src-tauri
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+CI runs the same checks, with clippy and the Rust tests on Linux, macOS and Windows. Changes reach `main` only through a pull request with CI passing. The design decisions are in [ade-architecture.md](ade-architecture.md), in Portuguese.
+
+## License
+
+No license has been chosen yet, so all rights are reserved for now.
+
+---
+
+Boughs is an independent project and is not affiliated with Anthropic. Claude and Claude Code are products of Anthropic.
