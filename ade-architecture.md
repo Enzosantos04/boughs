@@ -150,7 +150,7 @@ src-tauri/src/
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
 - **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo. Nada avisa que um arquivo mudou, então o diff é lido de novo quando o status muda, quando a janela ganha o foco e a cada 10 segundos enquanto o agente trabalha.
 - **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
-- **Uso dos planos:** fica no rodapé de todas as telas, se o usuário não desligar, e nas configurações. O do Claude chega pela linha de status, só depois de uma resposta, e o Rust emite `usage-changed`. O do Codex é perguntado ao abrir, ao focar a janela e a cada 5 minutos.
+- **Uso dos planos:** fica no rodapé de todas as telas, se o usuário não desligar, e nas configurações. O do Claude chega pela linha de status, só depois de uma resposta, e o Rust emite `usage-changed`. No Windows, ela roda no Git Bash ou, sem ele, no PowerShell, então o comando só usa o que vale nos dois: o app é achado pelo PATH da sessão, e a linha de status do usuário recebe os dados por um pipe. Se ela juntar vários comandos, o Boughs não mexe nela. O do Codex é perguntado ao abrir, ao focar a janela e a cada 5 minutos.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
 
@@ -209,6 +209,8 @@ Na v1, o Boughs só avisa que a sessão precisa de você. A aprovação é feita
 
 Cada sessão tem um `session_actor`, que é o único dono do processo e recebe comandos por `mpsc`. Isso evita `Mutex` espalhado, e uma sessão travada não trava as outras. A leitura do PTY é bloqueante e roda em uma thread própria.
 
+No Windows, o PTY pergunta a posição do cursor ao abrir e não mostra nada até receber a resposta. Quem responde é o xterm.js, e a interface guarda o que ele envia até a sessão ter um ID.
+
 ### 5. Servidor de hooks só local
 
 Escuta apenas em `127.0.0.1` e exige um token por sessão, para outro programa não forjar avisos. O token vai em uma variável de ambiente, porque a linha de comando é visível para outros usuários do computador.
@@ -248,6 +250,8 @@ Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hook
 ### 10. Localizar `claude` e `git`
 
 No macOS, um app aberto pelo Finder não herda o PATH do shell. Ao iniciar, o Boughs localiza os dois executáveis e confere a versão do `claude`. Se faltar algo, mostra o que instalar ou atualizar.
+
+No Windows, o npm põe no PATH um script, `claude.cmd`. Ele rodaria no `cmd`, que lê alguns caracteres do pedido como comandos, então o Boughs abre direto o `claude.exe` que vem no pacote. Se não achar, trata como não instalado.
 
 ### 11. Avisos do sistema
 
@@ -333,7 +337,7 @@ A esteira fica em `.github/workflows/ci.yml` e roda em cada push e pull request 
 
 - **Frontend:** `npm run lint`, `npm run typecheck` e `npm run build`.
 - **Rust:** `cargo fmt --check`, `cargo clippy` com aviso virando erro e `cargo test`, no Linux.
-- **macOS e Windows:** `cargo clippy` e `cargo test`. No Windows, os testes que dependem de Unix ficam de fora.
+- **macOS e Windows:** `cargo clippy` e `cargo test`. No Windows, os testes que dependem de Unix ficam de fora, e o terminal e a linha de status têm testes próprios.
 
 A `main` não aceita push direto: só pull request com a verificação `CI` aprovada. O teste que abre o Claude de verdade roda só na máquina do desenvolvedor, com `cargo test -- --ignored`.
 
@@ -342,14 +346,14 @@ A `main` não aceita push direto: só pull request com a verificação `CI` apro
 Com o trabalho já na `main`, rode `npm run release`. Para subir outra parte da versão, `npm run release -- -f bump=patch`. A esteira `.github/workflows/release.yml`:
 
 1. calcula a versão a partir do último release e espera a `CI` passar naquele commit;
-2. monta o app para macOS com Apple silicon e o instalador, `Boughs.dmg`;
-3. assina o pacote e publica no GitHub, com o `latest.json` que o app consulta.
+2. monta o app e o instalador para macOS com Apple silicon, `Boughs.dmg`, e para Windows, `Boughs-setup.exe`, que ela também instala e abre para conferir;
+3. assina os pacotes e publica no GitHub, com o `latest.json` que o app consulta.
 
-O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura de um instalador baixado pelo navegador. As atualizações por dentro do app não passam por isso.
+O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura de um instalador baixado pelo navegador. As atualizações por dentro do app não passam por isso. O instalador do Windows também não tem a assinatura da Microsoft, e o SmartScreen pode bloquear. Ele instala só para o usuário, sem pedir administrador.
 
 A versão não fica em um commit: os arquivos do projeto continuam em 0.1.0. A chave de assinatura fica no ambiente `release` do GitHub, que só a `main` acessa, e na máquina do desenvolvedor, em `~/.tauri/boughs.key`. Sem ela, os apps já instalados não aceitam mais atualizações.
 
-O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a cada hora. O aviso aparece no rodapé, e nada é instalado sem o usuário mandar. A atualização confere a assinatura, troca o app e abre de novo. As sessões abertas são encerradas e podem ser retomadas. O banco e os worktrees ficam fora do app e não são tocados. Rodando do código-fonte, o Boughs não procura atualizações.
+O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a cada 10 minutos. O aviso aparece no rodapé, e nada é instalado sem o usuário mandar. A atualização confere a assinatura, troca o app e abre de novo. No Windows, quem troca é o próprio instalador: o app fecha na hora em que o abre, então encerra as sessões antes. As sessões abertas são encerradas e podem ser retomadas. O banco e os worktrees ficam fora do app e não são tocados. Rodando do código-fonte, o Boughs não procura atualizações.
 
 ## Ordem de implementação
 

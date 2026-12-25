@@ -185,7 +185,7 @@ pub fn command(
         command.args(["--", prompt]);
     }
     command.cwd(session.working_dir());
-    command.env("PATH", &claude.search_path);
+    command.env("PATH", status_line::search_path(&claude.search_path));
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
     command.env(TOKEN_VAR, &hooks.token);

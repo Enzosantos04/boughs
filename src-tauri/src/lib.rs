@@ -23,7 +23,9 @@ use services::{
     worktree_service::WorktreeService,
 };
 use std::sync::Arc;
-use tauri::{App, Emitter, Manager, RunEvent, WebviewWindowBuilder, webview::PageLoadEvent};
+use tauri::{
+    App, AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, webview::PageLoadEvent,
+};
 use tauri_plugin_notification::NotificationExt;
 use tokio::sync::{mpsc, watch};
 
@@ -39,7 +41,17 @@ pub fn run() {
         // the installed app.
         context.config_mut().identifier.push_str(".dev");
     }
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // macOS already does this. Two copies would share the database, and each one
+    // would mark the sessions of the other as ended. It must be the first plugin.
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        for window in app.webview_windows().values() {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -86,12 +98,16 @@ pub fn run() {
         .expect("failed to start Tauri")
         .run(|app, event| {
             if matches!(event, RunEvent::Exit) {
-                // If it fails, the next startup marks them, with a later time.
-                let sessions = app.state::<SessionService>();
-                let _ = tauri::async_runtime::block_on(sessions.shutdown());
-                app.state::<Arc<ClaudeService>>().cancel_sign_in();
+                tauri::async_runtime::block_on(end_sessions(app));
             }
         });
+}
+
+/// For when the app is about to close.
+async fn end_sessions(app: &AppHandle) {
+    // If it fails, the next startup marks them, with a later time.
+    let _ = app.state::<SessionService>().shutdown().await;
+    app.state::<Arc<ClaudeService>>().cancel_sign_in();
 }
 
 fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
