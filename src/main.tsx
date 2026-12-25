@@ -8,7 +8,7 @@ import "./styles/global.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    // O backend é local: não depende de rede, e quem avisa que algo mudou é o Rust.
+    // The backend is local: no network needed, and Rust tells us when something changes.
     queries: { networkMode: "always", staleTime: Infinity, retry: false },
     mutations: { networkMode: "always" },
   },
