@@ -1,8 +1,31 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 import type { Agent, AgentKind } from "./agents";
 
-export type SessionStatus = "Starting" | "Stopped";
+export type SessionStatus =
+  /** No word from the agent yet. */
+  | "Starting"
+  | "Working"
+  | "NeedsYou"
+  /** The turn is over, and the agent takes another prompt. */
+  | "Done"
+  /** The turn ended with an API error. */
+  | "Failed"
+  /** The process is gone. */
+  | "Stopped";
+
+export interface StatusChange {
+  status: SessionStatus;
+  /** ISO 8601, in UTC. */
+  at: string;
+}
+
+export interface Activity {
+  /** Name of the tool in Claude Code, such as `Bash`. */
+  tool: string;
+  detail: string | null;
+}
 
 export interface Worktree {
   path: string;
@@ -23,6 +46,12 @@ export interface Session {
   createdAt: string;
   /** ISO 8601, in UTC. `null` while the session is open. */
   endedAt: string | null;
+  /** Oldest first. */
+  changes: StatusChange[];
+  /** What it waits for or, if it is working, the last tool it used. */
+  activity: Activity | null;
+  /** Error code of the last turn, if it failed. */
+  failure: string | null;
 }
 
 export interface SessionExit {
@@ -43,14 +72,20 @@ interface CreateSessionInput {
   onExit: (exit: SessionExit) => void;
 }
 
+/** Returns the ID of the session. */
 export function createSession({ onOutput, onExit, ...input }: CreateSessionInput) {
   const output = new Channel<ArrayBuffer>((buffer) => onOutput(new Uint8Array(buffer)));
   const exit = new Channel<SessionExit>(onExit);
-  return invoke<Session>("create_session", { ...input, output, exit });
+  return invoke<string>("create_session", { ...input, output, exit });
 }
 
 export function listSessions() {
   return invoke<Session[]>("list_sessions");
+}
+
+/** Returns a promise for the function that stops listening. */
+export function onSessionsChanged(callback: () => void) {
+  return listen("sessions-changed", callback);
 }
 
 export function writeSession(id: string, data: string) {
