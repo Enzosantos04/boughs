@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::{
     agent::AgentKind,
+    diff::{ChangedFile, Diff, DiffLine, FileDiff, Hunk},
     project::Project,
     session::{Activity, SessionId, SessionOverview, SessionStatus, StatusChange, TerminalSize},
     worktree::Worktree,
@@ -52,6 +53,7 @@ pub struct SessionDto {
     status: SessionStatus,
     created_at: String,
     ended_at: Option<String>,
+    merged_at: Option<String>,
     changes: Vec<StatusChangeDto>,
     activity: Option<ActivityDto>,
     failure: Option<String>,
@@ -70,6 +72,7 @@ impl From<SessionOverview> for SessionDto {
             status: session.status,
             created_at: session.created_at.to_rfc3339(),
             ended_at,
+            merged_at: session.merged_at.map(|at| at.to_rfc3339()),
             changes: overview.changes.into_iter().map(Into::into).collect(),
             activity: overview.activity.map(Into::into),
             failure: overview.failure,
@@ -123,6 +126,94 @@ impl From<Worktree> for WorktreeDto {
             path: worktree.path,
             branch: worktree.branch,
             base_branch: worktree.base_branch,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffDto {
+    files: Vec<ChangedFileDto>,
+    uncommitted: bool,
+}
+
+impl From<Diff> for DiffDto {
+    fn from(diff: Diff) -> Self {
+        Self {
+            files: diff.files.into_iter().map(Into::into).collect(),
+            uncommitted: diff.uncommitted,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedFileDto {
+    path: String,
+    old_path: Option<String>,
+    added: u32,
+    removed: u32,
+    binary: bool,
+}
+
+impl From<ChangedFile> for ChangedFileDto {
+    fn from(file: ChangedFile) -> Self {
+        Self {
+            path: file.path,
+            old_path: file.old_path,
+            added: file.lines.map_or(0, |lines| lines.added),
+            removed: file.lines.map_or(0, |lines| lines.removed),
+            binary: file.lines.is_none(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDiffDto {
+    hunks: Vec<HunkDto>,
+    truncated: bool,
+}
+
+impl From<FileDiff> for FileDiffDto {
+    fn from(diff: FileDiff) -> Self {
+        Self {
+            hunks: diff.hunks.into_iter().map(Into::into).collect(),
+            truncated: diff.truncated,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HunkDto {
+    heading: String,
+    lines: Vec<DiffLineDto>,
+}
+
+impl From<Hunk> for HunkDto {
+    fn from(hunk: Hunk) -> Self {
+        Self {
+            heading: hunk.heading,
+            lines: hunk.lines.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffLineDto {
+    old: Option<u32>,
+    new: Option<u32>,
+    text: String,
+}
+
+impl From<DiffLine> for DiffLineDto {
+    fn from(line: DiffLine) -> Self {
+        Self {
+            old: line.old,
+            new: line.new,
+            text: line.text,
         }
     }
 }
