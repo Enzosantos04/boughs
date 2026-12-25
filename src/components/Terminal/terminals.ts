@@ -12,6 +12,7 @@ export interface TerminalInstance {
   fit: FitAddon;
   /** Element xterm was opened in. It moves around the page together with xterm. */
   host: HTMLDivElement;
+  input: TerminalInput;
   /** Call when the process has exited, to bring back the last screen of the conversation. */
   end: () => void;
 }
@@ -39,16 +40,17 @@ export function createTerminal(): TerminalInstance {
   const fit = new FitAddon();
   xterm.loadAddon(fit);
 
+  const input = createInput();
+  xterm.onData(input.send);
+
   const host = document.createElement("div");
   host.style.height = "100%";
-  return { xterm, fit, host, end: keepLastScreen(xterm) };
+  return { xterm, fit, host, input, end: keepLastScreen(xterm) };
 }
 
 export function registerTerminal(sessionId: string, terminal: TerminalInstance) {
-  const { xterm } = terminal;
-  const send = createWriter(sessionId);
-
-  xterm.onData(send);
+  const { xterm, input } = terminal;
+  input.connect(sessionId);
   xterm.onResize(({ cols, rows }) => {
     resizeSession(sessionId, { cols, rows }).catch(ignoreClosedSession);
   });
@@ -56,7 +58,7 @@ export function registerTerminal(sessionId: string, terminal: TerminalInstance) 
   xterm.attachCustomKeyEventHandler((event) => {
     if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return true;
     event.preventDefault();
-    if (event.type === "keydown") void send("\x1b\r");
+    if (event.type === "keydown") input.send("\x1b\r");
     return false;
   });
 
@@ -117,14 +119,24 @@ function keepLastScreen(xterm: Xterm) {
   };
 }
 
-/** One call at a time, so keys arrive in the order they were typed. */
-function createWriter(sessionId: string) {
+interface TerminalInput {
+  send: (data: string) => void;
+  /** Sends what came before the session had an ID, and everything after it. */
+  connect: (sessionId: string) => void;
+}
+
+/**
+ * One call at a time, so keys arrive in the order they were typed. Nothing is lost
+ * before `connect`: Windows asks the terminal where the cursor is as soon as it
+ * opens, and shows nothing until it gets the answer.
+ */
+function createInput(): TerminalInput {
+  let sessionId: string | null = null;
   let pending = "";
   let sending = false;
 
-  return async (data: string) => {
-    pending += data;
-    if (sending) return;
+  async function flush() {
+    if (sending || sessionId === null) return;
     sending = true;
     while (pending) {
       const chunk = pending;
@@ -132,6 +144,17 @@ function createWriter(sessionId: string) {
       await writeSession(sessionId, chunk).catch(ignoreClosedSession);
     }
     sending = false;
+  }
+
+  return {
+    send: (data) => {
+      pending += data;
+      void flush();
+    },
+    connect: (id) => {
+      sessionId = id;
+      void flush();
+    },
   };
 }
 
