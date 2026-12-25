@@ -349,7 +349,7 @@ O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura
 
 A versão não fica em um commit: os arquivos do projeto continuam em 0.1.0. A chave de assinatura fica no ambiente `release` do GitHub, que só a `main` acessa, e na máquina do desenvolvedor, em `~/.tauri/boughs.key`. Sem ela, os apps já instalados não aceitam mais atualizações.
 
-O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a cada hora. O aviso aparece no rodapé, e nada é instalado sem o usuário mandar. A atualização confere a assinatura, troca o app e abre de novo. As sessões abertas são encerradas e podem ser retomadas. O banco e os worktrees ficam fora do app e não são tocados. Rodando do código-fonte, o Boughs não procura atualizações.
+O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a cada 10 minutos. O aviso aparece no rodapé, e nada é instalado sem o usuário mandar. A atualização confere a assinatura, troca o app e abre de novo. As sessões abertas são encerradas e podem ser retomadas. O banco e os worktrees ficam fora do app e não são tocados. Rodando do código-fonte, o Boughs não procura atualizações.
 
 ## Ordem de implementação
 
