@@ -11,7 +11,7 @@ use boughs_lib::{
 use tempfile::TempDir;
 
 async fn open(dir: &TempDir) -> SessionRepository {
-    let path = dir.path().join("dados").join("boughs.db");
+    let path = dir.path().join("data").join("boughs.db");
     SessionRepository::new(database::open(&path).await.unwrap())
 }
 
@@ -22,7 +22,7 @@ fn session(path: &str) -> Session {
 #[tokio::test]
 async fn keeps_sessions_after_reopening() {
     let dir = TempDir::new().unwrap();
-    let (first, second) = (session("/projetos/ação"), session("/projetos/b"));
+    let (first, second) = (session("/projects/café"), session("/projects/b"));
     {
         let repository = open(&dir).await;
         repository.insert(&first).await.unwrap();
