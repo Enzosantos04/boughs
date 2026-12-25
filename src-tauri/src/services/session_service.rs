@@ -3,19 +3,27 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use tokio::sync::{OnceCell, mpsc};
+use chrono::Utc;
+use tokio::sync::{OnceCell, mpsc, watch};
+use uuid::Uuid;
 
 use crate::{
     domain::{
         agent::AgentKind,
         event::SessionEvent,
+        hook::HookNotice,
         project::Project,
-        session::{Session, SessionId, SessionStatus, TerminalSize},
+        session::{
+            Activity, Session, SessionId, SessionOverview, SessionStatus, StatusChange,
+            TerminalSize,
+        },
+        status_tracker::StatusTracker,
     },
     error::AppError,
     infra::{
         claude,
         executables::{self, ClaudeExecutable},
+        hook_server::HookServer,
         pty::{self, PtyProcess},
         session_actor::{self, SessionHandle},
     },
@@ -25,30 +33,65 @@ use crate::{
 
 const EVENT_QUEUE: usize = 64;
 
-/// Sessions with a live process. The rest exist only in the database.
-type Running = Arc<Mutex<HashMap<SessionId, SessionHandle>>>;
+/// A session with a live process. The rest exist only in the database.
+struct Running {
+    handle: SessionHandle,
+    tracker: StatusTracker,
+    conversation_id: Uuid,
+}
 
-/// The mutex guards only the map and is never held across an `await`.
-pub struct SessionService {
+/// Something to save, in the order it happened.
+enum Update {
+    Status(SessionId, StatusChange),
+    Conversation(SessionId, Uuid),
+    /// Lives only in memory, but the interface shows it.
+    Activity,
+}
+
+/// What the service shares with its background tasks. The mutex guards only
+/// the map and is never held across an `await`.
+struct Shared {
     repository: SessionRepository,
+    hooks: HookServer,
+    running: Mutex<HashMap<SessionId, Running>>,
+    updates: mpsc::UnboundedSender<Update>,
+    changed: watch::Sender<()>,
+}
+
+pub struct SessionService {
+    shared: Arc<Shared>,
     worktrees: WorktreeService,
-    running: Running,
     claude: OnceCell<ClaudeExecutable>,
 }
 
 impl SessionService {
-    /// Also fixes sessions that were still open when the app closed.
+    /// Also fixes sessions that were still open if the app did not close properly.
     pub async fn start(
         repository: SessionRepository,
         worktrees: WorktreeService,
     ) -> Result<Self, AppError> {
-        repository.stop_interrupted().await?;
-        Ok(Self {
+        repository.stop_all().await?;
+        let (hooks, notices) = HookServer::start().await?;
+        let (updates_tx, updates_rx) = mpsc::unbounded_channel();
+        let shared = Arc::new(Shared {
             repository,
+            hooks,
+            running: Mutex::default(),
+            updates: updates_tx,
+            changed: watch::Sender::new(()),
+        });
+        tokio::spawn(follow(shared.clone(), notices));
+        tokio::spawn(save(shared.clone(), updates_rx));
+        Ok(Self {
+            shared,
             worktrees,
-            running: Running::default(),
             claude: OnceCell::new(),
         })
+    }
+
+    /// Notified whenever `list` has something new.
+    pub fn changes(&self) -> watch::Receiver<()> {
+        self.shared.changed.subscribe()
     }
 
     pub async fn project(&self, folder: String) -> Result<Project, AppError> {
@@ -74,19 +117,26 @@ impl SessionService {
             Ok(process) => process,
             Err(error) => {
                 // The error that matters to the user is the one from opening.
-                let _ = self.repository.delete(session.id).await;
+                self.shared.hooks.close(session.id);
+                let _ = self.shared.repository.delete(session.id).await;
                 let _ = self.worktrees.discard(repo_path, worktree).await;
                 return Err(error);
             }
         };
 
         let (handle, actor_events) = session_actor::spawn(process);
-        lock(&self.running).insert(session.id, handle);
+        self.shared.running().insert(
+            session.id,
+            Running {
+                handle,
+                tracker: StatusTracker::default(),
+                conversation_id: session.claude_session_id,
+            },
+        );
         let (events_tx, events_rx) = mpsc::channel(EVENT_QUEUE);
         tokio::spawn(relay(
             session.id,
-            self.repository.clone(),
-            self.running.clone(),
+            self.shared.clone(),
             actor_events,
             events_tx,
         ));
@@ -107,25 +157,44 @@ impl SessionService {
         session: &Session,
         size: TerminalSize,
     ) -> Result<PtyProcess, AppError> {
-        self.repository.insert(session).await?;
-        let command = claude::command(claude, session);
+        self.shared.repository.insert(session).await?;
+        let hooks = self.shared.hooks.open(session.id);
+        let command = claude::command(claude, session, &hooks);
         blocking(move || pty::open(command, size)).await
     }
 
-    pub async fn list(&self) -> Result<Vec<Session>, AppError> {
-        let mut sessions = self.repository.list().await?;
-        let running = lock(&self.running);
-        for session in &mut sessions {
+    /// Newest first.
+    pub async fn list(&self) -> Result<Vec<SessionOverview>, AppError> {
+        let sessions = self.shared.repository.list().await?;
+        let mut changes = self.shared.repository.status_changes().await?;
+        let running = self.shared.running();
+        let overviews = sessions.into_iter().map(|mut session| {
+            let tracker = running.get(&session.id).map(|running| &running.tracker);
             // No process means no open session, even if the database does not know yet.
-            if session.status == SessionStatus::Starting && !running.contains_key(&session.id) {
-                session.status = SessionStatus::Stopped;
+            session.status = tracker.map_or(SessionStatus::Stopped, StatusTracker::status);
+            let activity = tracker
+                .and_then(StatusTracker::activity)
+                .map(|tool| Activity {
+                    tool: tool.name.clone(),
+                    detail: tool.detail(session.working_dir()),
+                });
+            SessionOverview {
+                changes: changes.remove(&session.id).unwrap_or_default(),
+                activity,
+                failure: tracker.and_then(StatusTracker::failure).map(str::to_string),
+                session,
             }
-        }
-        Ok(sessions)
+        });
+        Ok(overviews.collect())
     }
 
     pub fn write(&self, id: SessionId, data: Vec<u8>) -> Result<(), AppError> {
-        self.handle(id)?.write(data)
+        let answers = may_answer(&data);
+        self.handle(id)?.write(data)?;
+        if answers {
+            self.shared.update(id, StatusTracker::answer);
+        }
+        Ok(())
     }
 
     pub fn resize(&self, id: SessionId, size: TerminalSize) -> Result<(), AppError> {
@@ -138,10 +207,10 @@ impl SessionService {
 
     /// Takes the session off the list. Does not delete the worktree, the branch or the Claude conversation.
     pub async fn remove(&self, id: SessionId) -> Result<(), AppError> {
-        if lock(&self.running).contains_key(&id) {
+        if self.shared.running().contains_key(&id) {
             return Err(AppError::SessionRunning);
         }
-        if self.repository.delete(id).await? {
+        if self.shared.repository.delete(id).await? {
             Ok(())
         } else {
             Err(AppError::SessionNotFound)
@@ -149,38 +218,110 @@ impl SessionService {
     }
 
     pub fn stop_all(&self) {
-        for (_, handle) in lock(&self.running).drain() {
-            let _ = handle.stop();
+        for (_, running) in self.shared.running().drain() {
+            let _ = running.handle.stop();
         }
     }
 
+    /// For when the app closes: records when the sessions ended.
+    pub async fn shutdown(&self) -> Result<(), AppError> {
+        self.stop_all();
+        self.shared.repository.stop_all().await
+    }
+
     fn handle(&self, id: SessionId) -> Result<SessionHandle, AppError> {
-        lock(&self.running)
+        self.shared
+            .running()
             .get(&id)
-            .cloned()
+            .map(|running| running.handle.clone())
             .ok_or(AppError::SessionClosed)
+    }
+}
+
+impl Shared {
+    fn running(&self) -> MutexGuard<'_, HashMap<SessionId, Running>> {
+        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Does nothing if the session has already ended.
+    fn update(&self, id: SessionId, apply: impl FnOnce(&mut StatusTracker)) {
+        let mut running = self.running();
+        let Some(Running { tracker, .. }) = running.get_mut(&id) else {
+            return;
+        };
+        let before = tracker.status();
+        apply(tracker);
+        let status = tracker.status();
+        // Queued under the lock, so that changes are saved in the order they happen.
+        let _ = self.updates.send(if status == before {
+            Update::Activity
+        } else {
+            let at = Utc::now();
+            Update::Status(id, StatusChange { status, at })
+        });
+    }
+
+    fn follow_conversation(&self, id: SessionId, conversation_id: Uuid) {
+        let mut running = self.running();
+        if let Some(session) = running.get_mut(&id)
+            && session.conversation_id != conversation_id
+        {
+            session.conversation_id = conversation_id;
+            let _ = self.updates.send(Update::Conversation(id, conversation_id));
+        }
+    }
+}
+
+/// Applies what Claude Code reports.
+async fn follow(shared: Arc<Shared>, mut notices: mpsc::Receiver<(SessionId, HookNotice)>) {
+    while let Some((id, notice)) = notices.recv().await {
+        shared.follow_conversation(id, notice.conversation_id);
+        shared.update(id, |tracker| tracker.apply(notice));
+    }
+}
+
+async fn save(shared: Arc<Shared>, mut updates: mpsc::UnboundedReceiver<Update>) {
+    while let Some(update) = updates.recv().await {
+        // If a write fails, `list` still shows the current status. Only the history has a gap.
+        let _ = match update {
+            Update::Status(id, change) => shared.repository.change_status(id, change).await,
+            Update::Conversation(id, conversation_id) => {
+                shared
+                    .repository
+                    .change_conversation(id, conversation_id)
+                    .await
+            }
+            Update::Activity => Ok(()),
+        };
+        shared.changed.send_replace(());
     }
 }
 
 /// Updates the official state before forwarding each event.
 async fn relay(
     id: SessionId,
-    repository: SessionRepository,
-    running: Running,
+    shared: Arc<Shared>,
     mut actor_events: mpsc::Receiver<SessionEvent>,
     events: mpsc::Sender<SessionEvent>,
 ) {
     while let Some(event) = actor_events.recv().await {
         if matches!(event, SessionEvent::Exited { .. }) {
+            shared.hooks.close(id);
+            let stopped = StatusChange {
+                status: SessionStatus::Stopped,
+                at: Utc::now(),
+            };
             // If the write fails, `list` still shows the right status and the next startup fixes the database.
-            let _ = repository.update_status(id, SessionStatus::Stopped).await;
-            lock(&running).remove(&id);
+            let _ = shared.repository.change_status(id, stopped).await;
+            shared.running().remove(&id);
+            shared.changed.send_replace(());
         }
         // If nobody is listening anymore, keep reading so the process does not block on writes.
         let _ = events.send(event).await;
     }
 }
 
-fn lock(running: &Running) -> MutexGuard<'_, HashMap<SessionId, SessionHandle>> {
-    running.lock().unwrap_or_else(PoisonError::into_inner)
+/// Keys that choose an option in a permission request: Enter or its number.
+fn may_answer(data: &[u8]) -> bool {
+    matches!(data, [b'\r'] | [b'1'..=b'9'])
 }
