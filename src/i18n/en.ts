@@ -189,6 +189,18 @@ export const en = {
   shortcuts: "Shortcuts",
   collapseSession: "Collapse the open session",
 
+  updateAvailable: (version: string) => `Boughs ${version} is available`,
+  update: "Update",
+  updateHint: "Your sessions, worktrees and settings stay. Boughs closes and opens again.",
+  updateEndsSessions: (count: number) =>
+    count === 1
+      ? "1 open session will end. You can resume it after the update."
+      : `${count} open sessions will end. You can resume them after the update.`,
+  updateInterrupts: (count: number) =>
+    count === 1 ? "1 agent is still working." : `${count} agents are still working.`,
+  updateAndRestart: "Update and restart",
+  downloading: (percent: number) => `Downloading… ${percent}%`,
+
   freeSpace: "Free up space",
   freeSpaceHint:
     "The branch stays, and resuming the session brings the folder back. Only the files git ignores are lost, such as installed packages and .env.",
