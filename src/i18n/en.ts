@@ -3,6 +3,20 @@ export const text = {
   newSession: "New session",
   chooseFolder: "Choose folder",
   chooseFolderEllipsis: "Choose folder…",
+  used: "Used",
+  usageLater: "Usage appears after the first response",
+  usagePlans: "Claude Code only reports it for Claude subscriptions.",
+  usageDetail: (usage: {
+    name: string;
+    limit: string;
+    percent: number;
+    remaining: string;
+    updatedAt: string;
+  }) =>
+    `${usage.name}, ${usage.limit}: ${usage.percent}% used, resets in ${usage.remaining}. Updated at ${usage.updatedAt}.`,
+  limitHours: (count: number) => `${count} ${count === 1 ? "hour" : "hours"}`,
+  limitDays: (count: number) => `${count} ${count === 1 ? "day" : "days"}`,
+
   allProjects: "All projects",
   projects: "Projects",
   openFolder: "Open folder",
