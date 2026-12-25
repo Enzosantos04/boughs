@@ -5,7 +5,7 @@ import styles from "./Sidebar.module.css";
 interface SidebarProps {
   sessions: Session[];
   activeId: string | null;
-  /** `null` abre a tela de nova sessão. */
+  /** `null` opens the new session screen. */
   onSelect: (id: string | null) => void;
 }
 
