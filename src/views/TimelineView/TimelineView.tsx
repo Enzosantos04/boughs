@@ -9,6 +9,7 @@ import { TopBar } from "../../components/TopBar/TopBar";
 import { useActiveSession } from "../../context/ActiveSessionContext";
 import { useOpenProject } from "../../hooks/useOpenProject";
 import { useProject } from "../../hooks/useProject";
+import { useResumeSession } from "../../hooks/useResumeSession";
 import { useSessions } from "../../hooks/useSessions";
 import { useShortcut } from "../../hooks/useShortcut";
 import { text } from "../../i18n/en";
@@ -31,12 +32,13 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
   const { data: allSessions = [], error: sessionsError } = useSessions();
   const { data: project, error: projectError } = useProject(projectPath);
   const openProject = useOpenProject();
+  const resumeSession = useResumeSession();
   const [composing, setComposing] = useState(false);
 
   // Rust lists the newest first.
   const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
   const active = sessions.find(({ id }) => id === activeSessionId);
-  const error = sessionsError ?? openProject.error ?? projectError;
+  const error = sessionsError ?? resumeSession.error ?? openProject.error ?? projectError;
 
   useShortcut("n", () => setComposing(true));
   useShortcut("ArrowUp", () => setActiveSessionId(null));
@@ -82,6 +84,8 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
           branch={project?.branch ?? null}
           openId={active?.id ?? null}
           composing={composing}
+          onResume={(id) => resumeSession.mutate(id)}
+          resumingId={resumeSession.isPending ? resumeSession.variables : null}
           onToggle={(id) => setActiveSessionId(id === activeSessionId ? null : id)}
         >
           {active && <SessionPanel key={active.id} session={active} />}
