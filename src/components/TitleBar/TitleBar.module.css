@@ -1,8 +1,8 @@
 .bar {
-  height: 24px;
-  flex-shrink: 0;
-}
-
-.bar[data-overlay] {
+  display: flex;
   height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 12px;
 }
