@@ -46,6 +46,8 @@ export interface Session {
   createdAt: string;
   /** ISO 8601, in UTC. `null` while the session is open. */
   endedAt: string | null;
+  /** ISO 8601, in UTC. `null` if it was not merged, or if it was resumed after that. */
+  mergedAt: string | null;
   /** Oldest first. */
   changes: StatusChange[];
   /** What it waits for or, if it is working, the last tool it used. */
