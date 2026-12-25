@@ -1,9 +1,11 @@
+use std::{env, path::Path};
+
 use serde::{Deserialize, Serialize};
 
 use crate::domain::{
     agent::AgentKind,
     diff::{ChangedFile, Diff, DiffLine, FileDiff, Hunk},
-    project::Project,
+    project::{Project, RecentProject},
     session::{Activity, SessionId, SessionOverview, SessionStatus, StatusChange, TerminalSize},
     worktree::Worktree,
 };
@@ -39,6 +41,34 @@ impl From<Project> for ProjectDto {
             path: project.path,
             branch: project.branch,
         }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentProjectDto {
+    path: String,
+    /// The path as people write it, with `~` for the user's folder.
+    short_path: String,
+    branch: Option<String>,
+    opened_at: String,
+}
+
+impl From<RecentProject> for RecentProjectDto {
+    fn from(project: RecentProject) -> Self {
+        Self {
+            short_path: short_path(&project.path, env::home_dir().as_deref()),
+            path: project.path,
+            branch: project.branch,
+            opened_at: project.opened_at.to_rfc3339(),
+        }
+    }
+}
+
+fn short_path(path: &str, home: Option<&Path>) -> String {
+    match home.map(|home| Path::new(path).strip_prefix(home)) {
+        Some(Ok(rest)) => Path::new("~").join(rest).display().to_string(),
+        _ => path.to_string(),
     }
 }
 
@@ -237,5 +267,19 @@ impl From<TerminalSizeDto> for TerminalSize {
             cols: size.cols.max(1),
             rows: size.rows.max(1),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shortens_only_paths_in_the_users_folder() {
+        let home = Path::new("/Users/me");
+        let short = |path| short_path(path, Some(home)).replace('\\', "/");
+        assert_eq!(short("/Users/me/Developer/app"), "~/Developer/app");
+        assert_eq!(short("/Users/medium/app"), "/Users/medium/app");
+        assert_eq!(short_path("/Users/me/app", None), "/Users/me/app");
     }
 }
