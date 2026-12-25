@@ -1,0 +1,66 @@
+.scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+/* As wide as the longest line, so that the colors go all the way when scrolling. */
+.lines {
+  width: max-content;
+  min-width: 100%;
+  padding-bottom: var(--space-3);
+  font: 12px/21px var(--font-mono);
+}
+
+.heading {
+  height: 26px;
+  padding: 0 16px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  line-height: 26px;
+}
+
+.line {
+  display: flex;
+  height: 21px;
+}
+
+.line[data-kind="added"] {
+  background: var(--color-added-bg);
+}
+
+.line[data-kind="removed"] {
+  background: var(--color-removed-bg);
+}
+
+.number {
+  width: 34px;
+  flex-shrink: 0;
+  color: var(--color-now);
+  text-align: right;
+}
+
+.sign {
+  width: 26px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.text {
+  padding-right: 16px;
+  tab-size: 4;
+  user-select: text;
+  white-space: pre;
+}
+
+.line[data-kind="added"] :is(.sign, .text) {
+  color: var(--color-added);
+}
+
+.line[data-kind="removed"] :is(.sign, .text) {
+  color: var(--color-danger);
+}
