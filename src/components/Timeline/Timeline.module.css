@@ -193,6 +193,17 @@
   color: var(--color-text-muted);
 }
 
+/* Over the lane, since a button cannot go inside another. */
+.resume {
+  position: absolute;
+  right: 24px;
+  transform: translateY(-50%);
+}
+
+.lane[data-status="Stopped"] .details {
+  right: 100px;
+}
+
 .activity,
 .request {
   font: 11px/1.4 var(--font-mono);
@@ -297,6 +308,7 @@
 .timeline[data-composing] .axis,
 .timeline[data-composing] .drawing,
 .timeline[data-composing] .lane,
+.timeline[data-composing] .resume,
 .timeline[data-composing] .trunkName,
 .timeline[data-composing] .panel {
   opacity: 0.45;
