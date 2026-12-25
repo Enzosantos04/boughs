@@ -97,7 +97,15 @@ Alguns detalhes importantes:
 - Portas e bancos de dados são os mesmos para todas as sessões. Só os arquivos ficam isolados.
 - Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
 - Uma sessão que já passou pelo merge pode ser retomada e passar por outro.
-- Fazer o merge de uma sessão, encerrá-la ou removê-la da lista não apaga a branch nem o worktree. Para apagar, use `git worktree remove` e `git branch -D`.
+- Fazer o merge de uma sessão, encerrá-la ou removê-la da lista não apaga a branch nem o worktree. Para liberar espaço, abra as configurações e escolha os worktrees que quer apagar: a branch fica, e retomar a sessão traz a pasta de volta. O Boughs não apaga um worktree com mudanças sem commit.
+
+### Configurações
+
+Abra pela engrenagem ou com `Cmd+,`. Você escolhe o idioma, inglês ou português, os avisos, quanto tempo a linha do tempo mostra e se o uso aparece no rodapé. Também vê qual Claude Code e qual Git estão em uso e quanto espaço os worktrees ocupam.
+
+### Atualizações
+
+Uma cópia que veio de um release avisa no rodapé quando há uma versão nova e só instala quando você pede. As suas sessões, worktrees e configurações ficam. As sessões abertas são encerradas, e você pode retomá-las. Se a versão nova mudar o banco de dados, o Boughs antes salva uma cópia dele na pasta `backups`. Por enquanto, os releases são só para Macs com Apple silicon. Uma cópia compilada a partir do código não os acompanha bem: a versão dela é sempre 0.1.0.
 
 ### Uso dos seus planos
 
@@ -115,6 +123,7 @@ O Boughs nunca lê as suas credenciais. No Windows, o uso do Claude ainda não a
 | Nova sessão | `Cmd+N` | `Ctrl+Shift+N` |
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
 | Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
+| Abrir as configurações | `Cmd+,` | `Ctrl+Shift+,` |
 | Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
 
 ### Onde ficam os seus dados
@@ -138,7 +147,9 @@ O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, d
 - [x] Uso dos planos do Claude e do Codex
 - [x] Diff e merge
 - [x] Retomar sessões, mesmo depois de reabrir o app
-- [ ] Configurações e interface em português
+- [x] Configurações e interface em português
+- [x] Atualizações por dentro do app
+- [ ] Instaladores
 - [ ] Codex e OpenCode
 
 ## Desenvolvimento
