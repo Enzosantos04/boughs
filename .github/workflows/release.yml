@@ -94,16 +94,20 @@ jobs:
       - name: Build the app
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
-        run: npx tauri build --bundles app --config "{\"version\":\"$VERSION\"}" -- --locked
+        run: npx tauri build --bundles app,dmg --config "{\"version\":\"$VERSION\"}" -- --locked
       - name: Pack it
         env:
           # Leaves out the extra files macOS adds to archives.
           COPYFILE_DISABLE: 1
-        run: tar -czf Boughs.app.tar.gz -C src-tauri/target/release/bundle/macos Boughs.app
+        run: |
+          # The installer, for the first time, and the package, for the updates.
+          mkdir release
+          mv src-tauri/target/release/bundle/dmg/*.dmg release/Boughs.dmg
+          tar -czf release/Boughs.app.tar.gz -C src-tauri/target/release/bundle/macos Boughs.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos
-          path: Boughs.app.tar.gz
+          path: release
           if-no-files-found: error
           retention-days: 1
 
@@ -148,5 +152,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" Boughs.app.tar.gz latest.json \
+          gh release create "v$VERSION" Boughs.dmg Boughs.app.tar.gz latest.json \
             --target "$GITHUB_SHA" --title "Boughs $VERSION" --generate-notes
