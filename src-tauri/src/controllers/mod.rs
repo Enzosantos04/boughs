@@ -4,4 +4,6 @@ pub mod dto;
 pub mod program_controller;
 pub mod project_controller;
 pub mod session_controller;
+pub mod settings_controller;
 pub mod usage_controller;
+pub mod worktree_controller;
