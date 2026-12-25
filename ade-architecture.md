@@ -4,7 +4,7 @@ O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code e
 
 ## Idioma
 
-- **Interface:** inglês por padrão. O português será uma opção. Os textos ficam em `src/i18n/`, e as mensagens de erro, em `error.rs`.
+- **Interface:** inglês por padrão, com o português nas configurações. Os textos ficam em `src/i18n/`. Os erros vêm do `error.rs` em inglês, com um código que a interface usa para traduzir. Só os avisos do sistema têm o texto no Rust.
 - **Código:** tudo em inglês, incluindo nomes, comentários, testes, mensagens internas e commits.
 - **Divulgação:** em português do Brasil e em inglês.
 
@@ -65,10 +65,10 @@ SQLite         PTY, git, claude, servidor de hooks
 
 ```
 src/
-  views/                      telas: início, linha do tempo, primeiro uso
+  views/                      telas: início, linha do tempo, primeiro uso, configurações
   components/                 linha do tempo, painel da sessão, nova sessão, terminal
   hooks/                      useSessions, useCreateSession, useProject, useTerminal
-  context/                    só estado de UI: sessão ativa, projeto aberto
+  context/                    só estado de UI: sessão ativa, projeto aberto, configurações abertas
   i18n/                       textos da interface
   api/                        único lugar que chama invoke, com os tipos dos DTOs
   styles/                     variáveis e CSS global
@@ -81,6 +81,7 @@ src-tauri/migrations/
   0006_add_removed_at_to_sessions.sql
   0007_create_projects.sql
   0008_create_usage.sql
+  0009_create_settings.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -89,19 +90,25 @@ src-tauri/src/
     session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
     project_controller.rs     abrir e listar projetos
-    program_controller.rs     conferir se o Claude Code e o git estão instalados
+    program_controller.rs     conferir o Claude Code, o git e a conta do Claude
     diff_controller.rs        ver o diff, fazer merge
+    settings_controller.rs    ler e salvar as configurações
+    worktree_controller.rs    ver o espaço dos worktrees e apagar
     usage_controller.rs       uso dos planos do Claude e do Codex
     dto.rs
   services/
     session_service.rs        ciclo de vida das sessões
     project_service.rs        abrir, lembrar e listar projetos
+    claude_service.rs         o Claude Code instalado e o login
+    settings_service.rs       configurações do usuário
+    notification_service.rs   decide quais avisos do sistema enviar
     usage_service.rs          guarda o uso do Claude, pergunta o do Codex
     worktree_service.rs       criar, comparar, fazer merge e remover
   repositories/
     session_repository.rs
     project_repository.rs
     usage_repository.rs
+    settings_repository.rs
   domain/
     agent.rs                  AgentKind
     session.rs                Session, SessionId, SessionStatus, StatusChange
@@ -111,12 +118,15 @@ src-tauri/src/
     worktree.rs               Worktree
     diff.rs                   Diff, FileDiff e a leitura da saída do `git diff`
     event.rs                  SessionEvent
-    project.rs                Project, RecentProject
+    project.rs                Project, RecentProject, SuggestedProject
+    settings.rs               Settings e os valores padrão
+    notification.rs           Notification e os textos dos avisos
   infra/
     database.rs               abre o SQLite, configura o WAL e roda as migrations
     pty.rs                    abre o terminal, lê e escreve
     session_actor.rs          uma task por sessão, dona do processo
-    claude.rs                 monta o comando e a configuração de hooks
+    claude.rs                 monta o comando e os hooks, faz o login, lê onde o Claude foi usado
+    disk.rs                   soma o espaço de uma pasta
     git.rs                    executa o comando git
     codex.rs                  pergunta o uso ao `codex app-server`
     status_line.rs            entra na linha de status do Claude Code e mantém a do usuário
@@ -128,17 +138,18 @@ src-tauri/src/
 
 - **Views, não pages:** são telas de um app desktop, sem URLs.
 - **Tela inicial:** o app sempre abre nela. Mostra todos os projetos já abertos, com uma linha do tempo pequena de cada um. Os que precisam do usuário vêm primeiro, depois os abertos mais recentemente.
-- **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real.
+- **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real. Lista também os três últimos repositórios em que o usuário rodou o Claude Code. Para isso, lê só a pasta e a data de cada conversa no histórico local, e deixa de fora pastas temporárias e worktrees.
+- **Configurações:** abrem pela engrenagem ou com `⌘,`, por cima da tela atual, que continua montada e não perde o que o usuário estava escrevendo.
 - **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca.
 - **Terminal:** clicar em uma sessão abre o terminal dela no meio da linha do tempo, um por vez.
 - **Diff:** abre no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
 - **Sessão com merge:** sai das linhas e vira um arco embaixo da branch principal, da criação ao merge. As que ficaram fora do período visível continuam no menu "merged sessions".
-- **Período visível:** 2, 8 ou 24 horas, o menor que mostre o começo de todas as sessões abertas.
+- **Período visível:** 2, 8 ou 24 horas, escolhido nas configurações. Uma sessão mais antiga começa na borda esquerda.
 - **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
 - **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo. Nada avisa que um arquivo mudou, então o diff é lido de novo quando o status muda, quando a janela ganha o foco e a cada 10 segundos enquanto o agente trabalha.
 - **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
-- **Uso dos planos:** fica no rodapé de todas as telas. O do Claude chega pela linha de status, só depois de uma resposta, e o Rust emite `usage-changed`. O do Codex é perguntado ao abrir, ao focar a janela e a cada 5 minutos.
+- **Uso dos planos:** fica no rodapé de todas as telas, se o usuário não desligar, e nas configurações. O do Claude chega pela linha de status, só depois de uma resposta, e o Rust emite `usage-changed`. O do Codex é perguntado ao abrir, ao focar a janela e a cada 5 minutos.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
 
@@ -209,11 +220,12 @@ Portas e bancos ainda podem colidir entre sessões. Na v1, isso fica por conta d
 
 ### 7. Worktrees na pasta de dados do app
 
-Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão não apaga o worktree: ele só é removido quando o usuário mandar.
+Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão não apaga o worktree: ele só é removido quando o usuário mandar, nas configurações.
 
 - A pasta se chama `<repositório>-<código>`, e a branch, `boughs/<primeiras palavras do pedido>-<código>`. O código são 8 caracteres aleatórios.
 - A sessão parte do último commit da branch atual. Mudanças sem commit ficam só na pasta do usuário.
 - Se o usuário escolher uma subpasta, vale a raiz do repositório.
+- Apagar um worktree não apaga a branch, e retomar a sessão cria a pasta de novo. O Boughs não apaga se a sessão estiver aberta, se houver mudanças sem commit ou se a pasta não estiver na branch da sessão. Só se perdem os arquivos que o git ignora.
 - O Boughs recusa pastas sem git, repositórios sem commits e HEAD fora de uma branch.
 
 ### 8. Commit e merge
@@ -236,9 +248,17 @@ Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hook
 
 No macOS, um app aberto pelo Finder não herda o PATH do shell. Ao iniciar, o Boughs localiza os dois executáveis e confere a versão do `claude`. Se faltar algo, mostra o que instalar ou atualizar.
 
+### 11. Avisos do sistema
+
+Saem do Rust, para funcionar com a janela minimizada, e só quando a janela não está em foco. O usuário escolhe quais quer: sessão que precisa dele ou falhou, sessão que terminou e uso acima de 80%. O de uso aparece uma vez por período.
+
+### 12. Login
+
+O botão "Sign in" roda `claude auth login`, que abre o navegador. Para saber se há uma conta, o Boughs usa só o campo `loggedIn` de `claude auth status`.
+
 ## Banco de dados
 
-Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. Tem duas tabelas.
+Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. As configurações ficam em uma linha só, em JSON: uma opção nova ganha o valor padrão sem precisar de migration.
 
 ### Configuração
 
