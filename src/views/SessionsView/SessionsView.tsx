@@ -47,6 +47,11 @@ function SessionPanel({ session }: { session: Session }) {
         <span className={styles.path} title={session.repoPath}>
           {session.repoPath}
         </span>
+        {session.worktree && (
+          <span className={styles.muted} title={session.worktree.path}>
+            {session.worktree.branch}, a partir de {session.worktree.baseBranch}
+          </span>
+        )}
         {stopped ? (
           <>
             <span className={styles.muted}>Encerrada</span>

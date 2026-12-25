@@ -4,10 +4,18 @@ import type { Agent, AgentKind } from "./agents";
 
 export type SessionStatus = "Starting" | "Stopped";
 
+export interface Worktree {
+  path: string;
+  branch: string;
+  baseBranch: string;
+}
+
 export interface Session {
   id: string;
   agent: Agent;
   repoPath: string;
+  /** `null` in sessions created before worktrees existed. */
+  worktree: Worktree | null;
   status: SessionStatus;
   /** ISO 8601, in UTC. */
   createdAt: string;

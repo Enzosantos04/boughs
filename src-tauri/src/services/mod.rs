@@ -1,1 +1,12 @@
 pub mod session_service;
+pub mod worktree_service;
+
+use crate::error::AppError;
+
+async fn blocking<T: Send + 'static>(
+    task: impl FnOnce() -> Result<T, AppError> + Send + 'static,
+) -> Result<T, AppError> {
+    tokio::task::spawn_blocking(task)
+        .await
+        .map_err(|error| AppError::Internal(error.to_string()))?
+}

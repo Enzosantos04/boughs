@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::{
     agent::AgentKind,
     session::{Session, SessionId, SessionStatus, TerminalSize},
+    worktree::Worktree,
 };
 
 #[derive(Debug, Serialize)]
@@ -29,6 +30,7 @@ pub struct SessionDto {
     id: SessionId,
     agent: AgentDto,
     repo_path: String,
+    worktree: Option<WorktreeDto>,
     status: SessionStatus,
     created_at: String,
 }
@@ -39,8 +41,27 @@ impl From<Session> for SessionDto {
             id: session.id,
             agent: session.agent.into(),
             repo_path: session.repo_path,
+            worktree: session.worktree.map(Into::into),
             status: session.status,
             created_at: session.created_at.to_rfc3339(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeDto {
+    path: String,
+    branch: String,
+    base_branch: String,
+}
+
+impl From<Worktree> for WorktreeDto {
+    fn from(worktree: Worktree) -> Self {
+        Self {
+            path: worktree.path,
+            branch: worktree.branch,
+            base_branch: worktree.base_branch,
         }
     }
 }

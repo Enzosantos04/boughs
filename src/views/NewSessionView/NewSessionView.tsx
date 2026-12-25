@@ -39,6 +39,10 @@ export function NewSessionView() {
             </span>
             <Button onClick={chooseFolder}>{repoPath ? "Trocar" : "Escolher"}</Button>
           </div>
+          <p className={styles.hint}>
+            Precisa ser um repositório git. A sessão trabalha em uma cópia separada, a partir do
+            último commit da branch atual.
+          </p>
         </div>
         <Button
           type="submit"

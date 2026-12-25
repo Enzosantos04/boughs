@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::agent::AgentKind;
+use crate::domain::{agent::AgentKind, worktree::Worktree};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -59,20 +59,30 @@ pub struct Session {
     /// Claude Code conversation ID, used to resume.
     pub claude_session_id: Uuid,
     pub repo_path: String,
+    /// `None` in sessions created before worktrees existed.
+    pub worktree: Option<Worktree>,
     pub status: SessionStatus,
     pub created_at: DateTime<Utc>,
 }
 
 impl Session {
-    pub fn new(agent: AgentKind, repo_path: String) -> Self {
+    pub fn new(agent: AgentKind, repo_path: String, worktree: Worktree) -> Self {
         Self {
             id: SessionId::generate(),
             agent,
             claude_session_id: Uuid::new_v4(),
             repo_path,
+            worktree: Some(worktree),
             status: SessionStatus::Starting,
             created_at: Utc::now(),
         }
+    }
+
+    /// Folder the agent runs in.
+    pub fn working_dir(&self) -> &str {
+        self.worktree
+            .as_ref()
+            .map_or(&self.repo_path, |worktree| &worktree.path)
     }
 }
 

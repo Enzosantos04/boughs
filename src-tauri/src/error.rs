@@ -20,6 +20,14 @@ pub enum AppError {
     ClaudeOutdated { found: String, minimum: String },
     #[error("Não consegui ler a versão do Claude Code: {0}")]
     ClaudeVersion(String),
+    #[error("A pasta precisa ser um repositório git. O git respondeu: {0}")]
+    NotARepository(String),
+    #[error("O repositório ainda não tem commits. Faça o primeiro e tente de novo.")]
+    EmptyRepository,
+    #[error("O repositório não está em uma branch. Troque para uma e tente de novo.")]
+    DetachedHead,
+    #[error("Falha no git: {0}")]
+    Git(String),
     #[error("Falha no terminal: {0}")]
     Pty(String),
     #[error("Falha no banco de dados: {0}")]

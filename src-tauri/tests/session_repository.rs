@@ -2,11 +2,12 @@ use boughs_lib::{
     domain::{
         agent::AgentKind,
         session::{Session, SessionId, SessionStatus},
+        worktree::Worktree,
     },
     error::AppError,
     infra::database,
     repositories::session_repository::SessionRepository,
-    services::session_service::SessionService,
+    services::{session_service::SessionService, worktree_service::WorktreeService},
 };
 use tempfile::TempDir;
 
@@ -16,7 +17,12 @@ async fn open(dir: &TempDir) -> SessionRepository {
 }
 
 fn session(path: &str) -> Session {
-    Session::new(AgentKind::Claude, path.into())
+    let worktree = Worktree {
+        path: format!("/worktrees{path}"),
+        branch: "boughs/1".into(),
+        base_branch: "main".into(),
+    };
+    Session::new(AgentKind::Claude, path.into(), worktree)
 }
 
 #[tokio::test]
@@ -30,6 +36,20 @@ async fn keeps_sessions_after_reopening() {
     }
     let sessions = open(&dir).await.list().await.unwrap();
     assert_eq!(sessions, [second, first]);
+}
+
+#[tokio::test]
+async fn reads_sessions_from_before_worktrees() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let mut old = session("/a");
+    old.worktree = None;
+    let mut other = session("/b");
+    other.worktree = None;
+    repository.insert(&old).await.unwrap();
+    repository.insert(&other).await.unwrap();
+    assert_eq!(repository.list().await.unwrap(), [other, old.clone()]);
+    assert_eq!(old.working_dir(), "/a");
 }
 
 #[tokio::test]
@@ -60,7 +80,12 @@ async fn service_stops_interrupted_sessions_and_removes_them() {
     let interrupted = session("/a");
     repository.insert(&interrupted).await.unwrap();
 
-    let service = SessionService::start(repository.clone()).await.unwrap();
+    let service = SessionService::start(
+        repository.clone(),
+        WorktreeService::new(dir.path().join("worktrees")),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         repository.list().await.unwrap()[0].status,
         SessionStatus::Stopped

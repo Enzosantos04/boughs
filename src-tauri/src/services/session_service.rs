@@ -19,6 +19,7 @@ use crate::{
         session_actor::{self, SessionHandle},
     },
     repositories::session_repository::SessionRepository,
+    services::{blocking, worktree_service::WorktreeService},
 };
 
 const EVENT_QUEUE: usize = 64;
@@ -29,16 +30,21 @@ type Running = Arc<Mutex<HashMap<SessionId, SessionHandle>>>;
 /// The mutex guards only the map and is never held across an `await`.
 pub struct SessionService {
     repository: SessionRepository,
+    worktrees: WorktreeService,
     running: Running,
     claude: OnceCell<ClaudeExecutable>,
 }
 
 impl SessionService {
     /// Also fixes sessions that were still open when the app closed.
-    pub async fn start(repository: SessionRepository) -> Result<Self, AppError> {
+    pub async fn start(
+        repository: SessionRepository,
+        worktrees: WorktreeService,
+    ) -> Result<Self, AppError> {
         repository.stop_interrupted().await?;
         Ok(Self {
             repository,
+            worktrees,
             running: Running::default(),
             claude: OnceCell::new(),
         })
@@ -47,20 +53,23 @@ impl SessionService {
     pub async fn create(
         &self,
         agent: AgentKind,
-        repo_path: String,
+        folder: String,
         size: TerminalSize,
     ) -> Result<(Session, mpsc::Receiver<SessionEvent>), AppError> {
         if !agent.is_supported() {
             return Err(AppError::AgentUnavailable(agent.name()));
         }
 
-        let session = Session::new(agent, repo_path);
-        self.repository.insert(&session).await?;
-        let process = match self.open_claude(&session, size).await {
+        // Before the worktree, so a missing Claude leaves nothing to undo.
+        let claude = self.claude().await?;
+        let (repo_path, worktree) = self.worktrees.create(folder).await?;
+        let session = Session::new(agent, repo_path.clone(), worktree.clone());
+        let process = match self.open(claude, &session, size).await {
             Ok(process) => process,
             Err(error) => {
                 // The error that matters to the user is the one from opening.
                 let _ = self.repository.delete(session.id).await;
+                let _ = self.worktrees.discard(repo_path, worktree).await;
                 return Err(error);
             }
         };
@@ -78,16 +87,21 @@ impl SessionService {
         Ok((session, events_rx))
     }
 
-    async fn open_claude(
+    async fn claude(&self) -> Result<&ClaudeExecutable, AppError> {
+        // Only success is cached: after an error, the user can install it and try again.
+        self.claude
+            .get_or_try_init(|| blocking(executables::find_claude))
+            .await
+    }
+
+    /// Saves the session and starts its process.
+    async fn open(
         &self,
+        claude: &ClaudeExecutable,
         session: &Session,
         size: TerminalSize,
     ) -> Result<PtyProcess, AppError> {
-        // Only success is cached: after an error, the user can install it and try again.
-        let claude = self
-            .claude
-            .get_or_try_init(|| blocking(executables::find_claude))
-            .await?;
+        self.repository.insert(session).await?;
         let command = claude::command(claude, session);
         blocking(move || pty::open(command, size)).await
     }
@@ -116,7 +130,7 @@ impl SessionService {
         self.handle(id)?.stop()
     }
 
-    /// Takes the session off the list. Does not delete the folder or the Claude conversation.
+    /// Takes the session off the list. Does not delete the worktree, the branch or the Claude conversation.
     pub async fn remove(&self, id: SessionId) -> Result<(), AppError> {
         if lock(&self.running).contains_key(&id) {
             return Err(AppError::SessionRunning);
@@ -163,12 +177,4 @@ async fn relay(
 
 fn lock(running: &Running) -> MutexGuard<'_, HashMap<SessionId, SessionHandle>> {
     running.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-async fn blocking<T: Send + 'static>(
-    task: impl FnOnce() -> Result<T, AppError> + Send + 'static,
-) -> Result<T, AppError> {
-    tokio::task::spawn_blocking(task)
-        .await
-        .map_err(|error| AppError::Internal(error.to_string()))?
 }

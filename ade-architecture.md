@@ -72,6 +72,7 @@ src/
   styles/                     variáveis e CSS global
 src-tauri/migrations/
   0001_create_sessions.sql
+  0002_add_worktree_to_sessions.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -89,6 +90,7 @@ src-tauri/src/
   domain/
     agent.rs                  AgentKind
     session.rs                Session, SessionId, SessionStatus
+    worktree.rs               Worktree
     event.rs                  SessionEvent
   infra/
     database.rs               abre o SQLite, configura o WAL e roda as migrations
@@ -115,7 +117,7 @@ src-tauri/src/
 
 1. O React chama `create_session` com agente, repositório e prompt.
 2. `session_controller` valida e chama `session_service`.
-3. `worktree_service` cria a branch e o worktree.
+3. `worktree_service` cria a branch e o worktree. Se um passo seguinte falhar, os dois são desfeitos.
 4. `session_service` gera o `claude_session_id`, e `session_repository` salva a sessão como `Starting`.
 5. `infra/claude` monta o comando com `--session-id` e os hooks, e o `session_actor` abre o PTY na pasta do worktree.
 6. O terminal e o status passam a chegar ao React por canais separados.
@@ -169,6 +171,11 @@ Portas e bancos ainda podem colidir entre sessões. Na v1, isso fica por conta d
 
 Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão não apaga o worktree: ele só é removido quando o usuário mandar.
 
+- A pasta se chama `<repositório>-<código>`, e a branch, `boughs/<código>`. O código são 8 caracteres aleatórios.
+- A sessão parte do último commit da branch atual. Mudanças sem commit ficam só na pasta do usuário.
+- Se o usuário escolher uma subpasta, vale a raiz do repositório.
+- O Boughs recusa pastas sem git, repositórios sem commits e HEAD fora de uma branch.
+
 ### 8. Commit e merge
 
 O diff compara o worktree com a `base_branch` e inclui o que ainda não tem commit, até arquivos novos. Se houver mudanças sem commit no merge, o Boughs pede uma mensagem e faz o commit antes.
@@ -177,7 +184,7 @@ O merge roda no repositório original, que precisa estar na `base_branch` e sem 
 
 ### 9. Confiança na pasta
 
-Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. O Boughs não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. O comportamento em worktrees novos precisa ser testado na etapa 4.
+Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. O Boughs não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. Em um worktree, o Claude mostra o caminho do repositório original e pergunta se o usuário confia nele (visto no 2.1.358). Falta conferir, na etapa 4, se aceitar uma vez vale para os próximos worktrees do mesmo repositório.
 
 ### 10. Localizar `claude` e `git`
 
@@ -202,6 +209,9 @@ CREATE TABLE sessions (
     agent             TEXT NOT NULL,
     claude_session_id TEXT NOT NULL,
     repo_path         TEXT NOT NULL,
+    worktree_path     TEXT UNIQUE,
+    branch            TEXT,
+    base_branch       TEXT,
     status            TEXT NOT NULL CHECK (status IN (
         'Starting', 'Working', 'NeedsYou', 'Done', 'Failed', 'Stopped'
     )),
@@ -215,7 +225,9 @@ CREATE TABLE sessions (
 - `claude_session_id`: UUID gerado pelo Boughs e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, o Boughs atualiza o valor.
 - `created_at` e `updated_at`: ISO 8601, em UTC.
 
-A etapa 3 acrescenta, em outra migration, `worktree_path` (único), `branch` e `base_branch`, usada no diff e no merge. O `prompt` entra quando a tela de nova sessão tiver esse campo.
+- `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em sessões criadas antes da etapa 3.
+
+O `prompt` entra quando a tela de nova sessão tiver esse campo.
 
 ### O que não vai para o banco
 
@@ -226,13 +238,13 @@ A etapa 3 acrescenta, em outra migration, `worktree_path` (único), `branch` e `
 
 ### Ao abrir o app
 
-Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga a pasta nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
+Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
 
 ## Ordem de implementação
 
 1. Um `claude` rodando em um PTY dentro da janela (feito)
 2. Várias sessões, com SQLite (feito)
-3. Um worktree por sessão
+3. Um worktree por sessão (feito)
 4. Status por hooks
 5. Diff e merge
 6. Retomar sessões depois de reabrir o app

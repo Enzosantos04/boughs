@@ -22,7 +22,7 @@ const PARENT_SESSION_VARS: [&str; 12] = [
 pub fn command(claude: &ClaudeExecutable, session: &Session) -> CommandBuilder {
     let mut command = CommandBuilder::new(&claude.program);
     command.args(["--session-id", &session.claude_session_id.to_string()]);
-    command.cwd(&session.repo_path);
+    command.cwd(session.working_dir());
     command.env("PATH", &claude.search_path);
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
