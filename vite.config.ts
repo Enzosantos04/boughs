@@ -7,6 +7,8 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react()],
+  // Small images would become `data:` URLs, which the CSP of the app does not allow.
+  build: { assetsInlineLimit: 0 },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
