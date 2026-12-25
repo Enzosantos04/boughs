@@ -1,9 +1,9 @@
 use std::{
     collections::HashMap,
+    path::Path,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use chrono::Utc;
 use tokio::sync::{OnceCell, mpsc, watch};
 use uuid::Uuid;
 
@@ -21,10 +21,10 @@ use crate::{
     },
     error::AppError,
     infra::{
-        claude,
+        claude::{self, Conversation},
         executables::{self, ClaudeExecutable},
         hook_server::HookServer,
-        pty::{self, PtyProcess},
+        pty,
         session_actor::{self, SessionHandle},
     },
     repositories::session_repository::SessionRepository,
@@ -113,23 +113,89 @@ impl SessionService {
         let claude = self.claude().await?;
         let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;
         let session = Session::new(agent, prompt, repo_path.clone(), worktree.clone());
-        let process = match self.open(claude, &session, size).await {
-            Ok(process) => process,
+        if let Err(error) = self.shared.repository.insert(&session).await {
+            let _ = self.worktrees.discard(repo_path, worktree).await;
+            return Err(error);
+        }
+        match self.open(claude, &session, Conversation::New, size).await {
+            Ok(events) => Ok((session, events)),
             Err(error) => {
                 // The error that matters to the user is the one from opening.
-                self.shared.hooks.close(session.id);
                 let _ = self.shared.repository.delete(session.id).await;
                 let _ = self.worktrees.discard(repo_path, worktree).await;
-                return Err(error);
+                Err(error)
             }
+        }
+    }
+
+    /// Opens a session that has ended, in the same folder and conversation.
+    pub async fn resume(
+        &self,
+        id: SessionId,
+        size: TerminalSize,
+    ) -> Result<mpsc::Receiver<SessionEvent>, AppError> {
+        let repository = &self.shared.repository;
+        let mut session = repository
+            .find(id)
+            .await?
+            .ok_or(AppError::SessionNotFound)?;
+        if self.shared.running().contains_key(&id) {
+            return Err(AppError::SessionOpen);
+        }
+        let folder = session.working_dir().to_string();
+        if !blocking({
+            let folder = folder.clone();
+            move || Ok(Path::new(&folder).is_dir())
+        })
+        .await?
+        {
+            return Err(AppError::FolderMissing(folder));
+        }
+        let claude = self.claude().await?;
+
+        // Without a prompt there is no conversation to go back to, so it starts over.
+        let (conversation, status) = if repository.has_been(id, SessionStatus::Working).await? {
+            (Conversation::Resumed, SessionStatus::Done)
+        } else {
+            (Conversation::New, SessionStatus::Starting)
         };
+        session.status = status;
+        repository.reopen(id, StatusChange::now(status)).await?;
+        let opened = self.open(claude, &session, conversation, size).await;
+        if opened.is_err() {
+            let stopped = StatusChange::now(SessionStatus::Stopped);
+            let _ = repository.change_status(id, stopped).await;
+        }
+        opened
+    }
+
+    async fn claude(&self) -> Result<&ClaudeExecutable, AppError> {
+        // Only success is cached: after an error, the user can install it and try again.
+        self.claude
+            .get_or_try_init(|| blocking(executables::find_claude))
+            .await
+    }
+
+    /// Starts the process of a session that is already saved.
+    async fn open(
+        &self,
+        claude: &ClaudeExecutable,
+        session: &Session,
+        conversation: Conversation,
+        size: TerminalSize,
+    ) -> Result<mpsc::Receiver<SessionEvent>, AppError> {
+        let hooks = self.shared.hooks.open(session.id);
+        let command = claude::command(claude, session, conversation, &hooks);
+        let process = blocking(move || pty::open(command, size))
+            .await
+            .inspect_err(|_| self.shared.hooks.close(session.id))?;
 
         let (handle, actor_events) = session_actor::spawn(process);
         self.shared.running().insert(
             session.id,
             Running {
                 handle,
-                tracker: StatusTracker::default(),
+                tracker: StatusTracker::starting_as(session.status),
                 conversation_id: session.claude_session_id,
             },
         );
@@ -140,27 +206,7 @@ impl SessionService {
             actor_events,
             events_tx,
         ));
-        Ok((session, events_rx))
-    }
-
-    async fn claude(&self) -> Result<&ClaudeExecutable, AppError> {
-        // Only success is cached: after an error, the user can install it and try again.
-        self.claude
-            .get_or_try_init(|| blocking(executables::find_claude))
-            .await
-    }
-
-    /// Saves the session and starts its process.
-    async fn open(
-        &self,
-        claude: &ClaudeExecutable,
-        session: &Session,
-        size: TerminalSize,
-    ) -> Result<PtyProcess, AppError> {
-        self.shared.repository.insert(session).await?;
-        let hooks = self.shared.hooks.open(session.id);
-        let command = claude::command(claude, session, &hooks);
-        blocking(move || pty::open(command, size)).await
+        Ok(events_rx)
     }
 
     /// Newest first.
@@ -256,8 +302,7 @@ impl Shared {
         let _ = self.updates.send(if status == before {
             Update::Activity
         } else {
-            let at = Utc::now();
-            Update::Status(id, StatusChange { status, at })
+            Update::Status(id, StatusChange::now(status))
         });
     }
 
@@ -307,10 +352,7 @@ async fn relay(
     while let Some(event) = actor_events.recv().await {
         if matches!(event, SessionEvent::Exited { .. }) {
             shared.hooks.close(id);
-            let stopped = StatusChange {
-                status: SessionStatus::Stopped,
-                at: Utc::now(),
-            };
+            let stopped = StatusChange::now(SessionStatus::Stopped);
             // If the write fails, `list` still shows the right status and the next startup fixes the database.
             let _ = shared.repository.change_status(id, stopped).await;
             shared.running().remove(&id);
