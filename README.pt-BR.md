@@ -105,7 +105,8 @@ Alguns detalhes importantes:
 | --- | --- | --- |
 | Nova sessão | `Cmd+N` | `Ctrl+Shift+N` |
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
-| Recolher a sessão aberta | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
+| Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
+| Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
 
 ### Onde ficam os seus dados
 
@@ -115,6 +116,8 @@ Alguns detalhes importantes:
 | Linux | `~/.local/share/dev.boughs.desktop` |
 | Windows | `%APPDATA%\dev.boughs.desktop` |
 
+O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, desenvolver o Boughs não mexe nas sessões do app instalado.
+
 ## Roteiro
 
 - [x] Claude Code em um terminal dentro do app
@@ -122,7 +125,7 @@ Alguns detalhes importantes:
 - [x] Um worktree e uma branch por sessão
 - [x] Interface de linha do tempo
 - [x] Status ao vivo: trabalhando, esperando você, terminou
-- [ ] Tela inicial com todos os projetos
+- [x] Tela inicial com todos os projetos
 - [x] Diff e merge
 - [x] Retomar sessões, mesmo depois de reabrir o app
 - [ ] Configurações e interface em português
