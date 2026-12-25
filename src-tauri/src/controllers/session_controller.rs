@@ -22,7 +22,7 @@ pub async fn create_session(
     size: TerminalSizeDto,
     output: Channel<InvokeResponseBody>,
     exit: Channel<SessionExitDto>,
-) -> Result<SessionDto, AppError> {
+) -> Result<SessionId, AppError> {
     let folder = valid_folder(repo_path)?;
     let prompt = Some(prompt.trim().to_string()).filter(|prompt| !prompt.is_empty());
     let (session, mut events) = service.create(agent, prompt, folder, size.into()).await?;
@@ -37,7 +37,7 @@ pub async fn create_session(
             }
         }
     });
-    Ok(session.into())
+    Ok(session.id)
 }
 
 #[tauri::command]
