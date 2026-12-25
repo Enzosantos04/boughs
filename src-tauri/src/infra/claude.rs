@@ -22,6 +22,10 @@ const PARENT_SESSION_VARS: [&str; 12] = [
 pub fn command(claude: &ClaudeExecutable, session: &Session) -> CommandBuilder {
     let mut command = CommandBuilder::new(&claude.program);
     command.args(["--session-id", &session.claude_session_id.to_string()]);
+    if let Some(prompt) = &session.prompt {
+        // After `--`, a prompt that starts with a dash is not read as an option.
+        command.args(["--", prompt]);
+    }
     command.cwd(session.working_dir());
     command.env("PATH", &claude.search_path);
     command.env("TERM", "xterm-256color");
