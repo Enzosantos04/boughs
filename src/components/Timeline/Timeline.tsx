@@ -1,6 +1,13 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Session } from "../../api/sessions";
-import { formatMoment, formatTime, sessionTitle } from "../../format";
+import {
+  failureSentence,
+  formatTime,
+  requestSentence,
+  sessionTitle,
+  statusSentence,
+  toolCall,
+} from "../../format";
 import { useNow } from "../../hooks/useNow";
 import { useSize } from "../../hooks/useSize";
 import { text } from "../../i18n/en";
@@ -56,6 +63,7 @@ export function Timeline({
                 key={lane.session.id}
                 lane={lane}
                 layout={layout}
+                now={now}
                 branch={branch}
                 open={lane.session.id === openId}
                 onToggle={onToggle}
@@ -78,27 +86,28 @@ export function Timeline({
 function LaneRow({
   lane,
   layout: { nowX, compact },
+  now,
   branch,
   open,
   onToggle,
 }: {
   lane: Lane;
   layout: TimelineLayout;
+  now: number;
   branch: string | null;
   open: boolean;
   onToggle: (id: string) => void;
 }) {
   const { session, y, height, startX, titleWidth } = lane;
-  const { worktree, endedAt } = session;
+  const { worktree, status } = session;
   const title = sessionTitle(session);
-  const status = endedAt ? text.ended : text.running;
   const otherBase = worktree && worktree.baseBranch !== branch ? worktree.baseBranch : null;
 
   return (
     <button
       type="button"
       className={styles.lane}
-      data-ended={endedAt ? true : undefined}
+      data-status={status}
       data-open={open || undefined}
       aria-expanded={open}
       style={{ top: y - height / 2, height }}
@@ -109,7 +118,7 @@ function LaneRow({
           <span className={styles.above} style={{ left: startX + 34, maxWidth: titleWidth }}>
             {title}
           </span>
-          {worktree && (
+          {worktree && !compact && (
             <span className={styles.below} style={{ left: startX + 34, maxWidth: titleWidth }}>
               {worktree.branch}
               {otherBase && ` ${text.from(otherBase)}`}
@@ -118,25 +127,51 @@ function LaneRow({
         </>
       )}
       {compact ? (
-        <span className={styles.compactDetails} style={{ left: nowX + 24 }}>
-          <span className={styles.title}>{title}</span>
+        <span className={styles.compactDetails} style={{ left: nowX + 14 }}>
+          <span className={styles.title}>
+            {titleWidth === null ? title : statusSentence(session, now)}
+          </span>
           <span className={styles.status}>
-            {open ? `${text.collapse} ${shortcutLabels.collapse}` : status}
+            {open && titleWidth !== null
+              ? `${text.collapse} ${shortcutLabels.collapse}`
+              : text.status[status]}
           </span>
         </span>
       ) : (
-        <span className={styles.details} style={{ left: nowX + 24 }}>
+        <span className={styles.details} style={{ left: nowX + 14 }}>
           {titleWidth === null && <span className={styles.title}>{title}</span>}
-          <span className={styles.status}>
-            {endedAt ? text.endedAt(formatMoment(endedAt)) : text.running}
-          </span>
-          {!endedAt && (
-            <span className={styles.muted}>{text.startedAt(formatMoment(session.createdAt))}</span>
-          )}
+          <span className={styles.status}>{statusSentence(session, now)}</span>
+          <Explanation session={session} />
         </span>
       )}
     </button>
   );
+}
+
+/** What the session does or waits for, under its status. */
+function Explanation({ session: { status, activity, failure } }: { session: Session }) {
+  switch (status) {
+    case "Starting":
+      return <span className={styles.muted}>{text.mayBeWaiting}</span>;
+    case "Working":
+      return activity && <span className={styles.activity}>{toolCall(activity)}</span>;
+    case "NeedsYou":
+      return (
+        <span className={styles.ask}>
+          {activity && <span className={styles.request}>{requestSentence(activity)}</span>}
+          <span className={styles.action}>{text.openAndReply}</span>
+        </span>
+      );
+    case "Failed":
+      return (
+        <span className={styles.ask}>
+          <span className={styles.reason}>{failureSentence(failure)}</span>
+          <span className={styles.action}>{text.openTerminal}</span>
+        </span>
+      );
+    default:
+      return null;
+  }
 }
 
 function Panel({ top, height, children }: { top: number; height: number; children: ReactNode }) {
@@ -181,6 +216,7 @@ function Drawing({
 }) {
   const curve = compact ? 16 : 26;
   const dot = compact ? 7 : 10;
+  const thickness = compact ? 6 : 9;
 
   return (
     <svg className={styles.drawing} width={width} height={height} aria-hidden>
@@ -189,20 +225,43 @@ function Drawing({
       ))}
       <line className={styles.nowLine} x1={nowX} x2={nowX} y1={0} y2={height} />
       <line className={styles.trunk} x1={0} x2={nowX} y1={trunkY} y2={trunkY} />
-      {lanes.map(({ session, y, startX, endX, startVisible }) => {
+      {lanes.map(({ session, y, startX, endX, startVisible, working, statusX }) => {
         const open = session.id === openId;
         const radius = Math.min(curve, endX - startX);
+        const curveEnd = startVisible ? startX + radius : 0;
         const path = startVisible
           ? `M${startX} ${trunkY}V${y + radius}Q${startX} ${y} ${startX + radius} ${y}H${endX}`
           : `M0 ${y}H${endX}`;
         return (
-          <g key={session.id} data-ended={session.endedAt ? true : undefined}>
+          <g key={session.id} data-status={session.status}>
             <path className={styles.line} d={path} />
+            {session.status === "Failed" && (
+              <path className={styles.failedLine} d={`M${Math.max(statusX, curveEnd)} ${y}H${endX}`} />
+            )}
+            {working.map(({ from, to }, index) => {
+              // The round ends go past the points by half the thickness.
+              const start = Math.max(from, curveEnd) + thickness / 2;
+              if (to <= curveEnd) return null;
+              return (
+                <path
+                  key={index}
+                  className={styles.working}
+                  strokeWidth={thickness}
+                  d={`M${start} ${y}H${Math.max(start + 0.01, to - thickness / 2)}`}
+                />
+              );
+            })}
             {startVisible && <circle className={styles.dot} cx={startX} cy={trunkY} r={7} />}
             {open && panel && !session.endedAt && (
               <line className={styles.openLine} x1={nowX} x2={nowX} y1={y} y2={panel.top} />
             )}
             <circle className={styles.end} cx={endX} cy={y} r={open ? 10 : dot} />
+            {session.status === "Failed" && (
+              <path
+                className={styles.cross}
+                d={`M${endX - 3} ${y - 3}l6 6m0 -6l-6 6`}
+              />
+            )}
           </g>
         );
       })}
