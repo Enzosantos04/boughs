@@ -1,7 +1,7 @@
 use boughs_lib::{
     domain::{
         agent::AgentKind,
-        session::{Session, SessionId, SessionStatus, StatusChange},
+        session::{Session, SessionId, SessionStatus, StatusChange, TerminalSize},
         worktree::Worktree,
     },
     error::AppError,
@@ -9,7 +9,6 @@ use boughs_lib::{
     repositories::session_repository::SessionRepository,
     services::{session_service::SessionService, worktree_service::WorktreeService},
 };
-use chrono::Utc;
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -30,13 +29,6 @@ fn session(path: &str) -> Session {
         path.into(),
         worktree,
     )
-}
-
-fn change(status: SessionStatus) -> StatusChange {
-    StatusChange {
-        status,
-        at: Utc::now(),
-    }
 }
 
 async fn history(repository: &SessionRepository, id: SessionId) -> Vec<SessionStatus> {
@@ -85,7 +77,7 @@ async fn updates_and_deletes_only_the_given_session() {
     repository.insert(&second).await.unwrap();
 
     repository
-        .change_status(first.id, change(SessionStatus::Stopped))
+        .change_status(first.id, StatusChange::now(SessionStatus::Stopped))
         .await
         .unwrap();
     let sessions = repository.list().await.unwrap();
@@ -114,15 +106,15 @@ async fn records_the_history_until_the_session_stops() {
     repository.insert(&first).await.unwrap();
     repository.insert(&second).await.unwrap();
 
-    let last = change(NeedsYou);
-    for change in [change(Working), last] {
+    let last = StatusChange::now(NeedsYou);
+    for change in [StatusChange::now(Working), last] {
         repository.change_status(first.id, change).await.unwrap();
     }
     let changes = repository.status_changes().await.unwrap();
     assert_eq!(changes[&first.id].last(), Some(&last));
 
     repository.stop_all().await.unwrap();
-    let late = change(Working);
+    let late = StatusChange::now(Working);
     repository.change_status(first.id, late).await.unwrap();
     repository.stop_all().await.unwrap();
     assert_eq!(
@@ -171,4 +163,47 @@ async fn service_stops_interrupted_sessions_and_removes_them() {
         service.remove(SessionId::generate()).await,
         Err(AppError::SessionNotFound)
     ));
+}
+
+#[tokio::test]
+async fn reopens_only_a_stopped_session() {
+    use SessionStatus::*;
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let session = session("/a");
+    repository.insert(&session).await.unwrap();
+    let id = session.id;
+    let done = StatusChange::now(Done);
+    repository.reopen(id, done).await.unwrap();
+    assert_eq!(history(&repository, id).await, [Starting]);
+
+    repository.stop_all().await.unwrap();
+    repository.reopen(id, done).await.unwrap();
+    assert_eq!(history(&repository, id).await, [Starting, Stopped, Done]);
+    let found = repository.find(id).await.unwrap().unwrap();
+    assert_eq!((found.status, found.ended_at()), (Done, None));
+    assert!(repository.has_been(id, Stopped).await.unwrap());
+    assert!(!repository.has_been(id, Working).await.unwrap());
+    assert_eq!(repository.find(SessionId::generate()).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn does_not_resume_without_the_folder() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let session = session("/a");
+    repository.insert(&session).await.unwrap();
+    let worktrees = WorktreeService::new(dir.path().join("worktrees"));
+    let service = SessionService::start(repository.clone(), worktrees)
+        .await
+        .unwrap();
+    let size = TerminalSize { cols: 80, rows: 24 };
+    let resumed = service.resume(session.id, size).await;
+    assert!(matches!(resumed, Err(AppError::FolderMissing(_))));
+    let unknown = service.resume(SessionId::generate(), size).await;
+    assert!(matches!(unknown, Err(AppError::SessionNotFound)));
+    assert_eq!(
+        repository.list().await.unwrap()[0].status,
+        SessionStatus::Stopped
+    );
 }
