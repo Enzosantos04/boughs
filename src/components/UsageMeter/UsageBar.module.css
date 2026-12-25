@@ -1,0 +1,13 @@
+.bar {
+  max-width: 100%;
+}
+
+.track {
+  stroke: var(--color-line-ended);
+  stroke-width: 2;
+}
+
+.used {
+  stroke: var(--color-text);
+  stroke-linecap: round;
+}
