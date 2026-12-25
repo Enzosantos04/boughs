@@ -1,0 +1,49 @@
+.count {
+  padding: 4px 8px;
+  color: var(--color-text-muted);
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+}
+
+.file {
+  display: grid;
+  width: 100%;
+  align-items: baseline;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  column-gap: 12px;
+  font: inherit;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+}
+
+.file:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+.file:focus-visible {
+  outline-offset: -2px;
+}
+
+.file[aria-current] {
+  background: var(--color-surface);
+}
+
+.name,
+.folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}

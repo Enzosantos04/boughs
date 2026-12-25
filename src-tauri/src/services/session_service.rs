@@ -4,12 +4,14 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
+use chrono::Utc;
 use tokio::sync::{OnceCell, mpsc, watch};
 use uuid::Uuid;
 
 use crate::{
     domain::{
         agent::AgentKind,
+        diff::{Diff, FileDiff},
         event::SessionEvent,
         hook::HookNotice,
         project::Project,
@@ -18,6 +20,7 @@ use crate::{
             TerminalSize,
         },
         status_tracker::StatusTracker,
+        worktree::Worktree,
     },
     error::AppError,
     infra::{
@@ -135,10 +138,7 @@ impl SessionService {
         size: TerminalSize,
     ) -> Result<mpsc::Receiver<SessionEvent>, AppError> {
         let repository = &self.shared.repository;
-        let mut session = repository
-            .find(id)
-            .await?
-            .ok_or(AppError::SessionNotFound)?;
+        let mut session = self.find(id).await?;
         if self.shared.running().contains_key(&id) {
             return Err(AppError::SessionOpen);
         }
@@ -154,7 +154,11 @@ impl SessionService {
         let claude = self.claude().await?;
 
         // Without a prompt there is no conversation to go back to, so it starts over.
-        let (conversation, status) = if repository.has_been(id, SessionStatus::Working).await? {
+        // The history does not tell if the hooks are off or did not exist yet.
+        let conversation_id = session.claude_session_id;
+        let has_conversation = repository.has_been(id, SessionStatus::Working).await?
+            || blocking(move || Ok(claude::has_conversation(conversation_id))).await?;
+        let (conversation, status) = if has_conversation {
             (Conversation::Resumed, SessionStatus::Done)
         } else {
             (Conversation::New, SessionStatus::Starting)
@@ -234,6 +238,58 @@ impl SessionService {
         Ok(overviews.collect())
     }
 
+    pub async fn diff(&self, id: SessionId) -> Result<Diff, AppError> {
+        let (_, worktree) = self.worktree(id).await?;
+        self.worktrees.diff(worktree).await
+    }
+
+    pub async fn file_diff(
+        &self,
+        id: SessionId,
+        path: String,
+        old_path: Option<String>,
+    ) -> Result<FileDiff, AppError> {
+        let (_, worktree) = self.worktree(id).await?;
+        self.worktrees.file_diff(worktree, path, old_path).await
+    }
+
+    /// Merges the session into its base branch and ends it. The branch and the
+    /// folder stay, so it can be resumed. `message` is for the changes that are
+    /// not in a commit yet.
+    pub async fn merge(&self, id: SessionId, message: Option<String>) -> Result<(), AppError> {
+        let (repo_path, worktree) = self.worktree(id).await?;
+        let status = self
+            .shared
+            .running()
+            .get(&id)
+            .map(|running| running.tracker.status());
+        if status.is_some_and(SessionStatus::is_busy) {
+            return Err(AppError::AgentBusy);
+        }
+        self.worktrees.merge(repo_path, worktree, message).await?;
+        self.shared.repository.mark_merged(id, Utc::now()).await?;
+        if let Ok(handle) = self.handle(id) {
+            let _ = handle.stop();
+        }
+        self.shared.changed.send_replace(());
+        Ok(())
+    }
+
+    async fn find(&self, id: SessionId) -> Result<Session, AppError> {
+        self.shared
+            .repository
+            .find(id)
+            .await?
+            .ok_or(AppError::SessionNotFound)
+    }
+
+    /// The repository and the worktree of a session.
+    async fn worktree(&self, id: SessionId) -> Result<(String, Worktree), AppError> {
+        let session = self.find(id).await?;
+        let worktree = session.worktree.ok_or(AppError::NoWorktree)?;
+        Ok((session.repo_path, worktree))
+    }
+
     pub fn write(&self, id: SessionId, data: Vec<u8>) -> Result<(), AppError> {
         let answers = may_answer(&data);
         self.handle(id)?.write(data)?;
@@ -251,12 +307,22 @@ impl SessionService {
         self.handle(id)?.stop()
     }
 
-    /// Takes the session off the list. Does not delete the worktree, the branch or the Claude conversation.
+    /// Takes the session off the list. Does not delete the worktree, the branch
+    /// or the Claude conversation, so it can be restored.
     pub async fn remove(&self, id: SessionId) -> Result<(), AppError> {
         if self.shared.running().contains_key(&id) {
             return Err(AppError::SessionRunning);
         }
-        if self.shared.repository.delete(id).await? {
+        if self.shared.repository.remove(id, Utc::now()).await? {
+            Ok(())
+        } else {
+            Err(AppError::SessionNotFound)
+        }
+    }
+
+    /// Undoes `remove`.
+    pub async fn restore(&self, id: SessionId) -> Result<(), AppError> {
+        if self.shared.repository.restore(id).await? {
             Ok(())
         } else {
             Err(AppError::SessionNotFound)

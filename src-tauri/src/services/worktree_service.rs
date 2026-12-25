@@ -1,10 +1,14 @@
 use std::path::{Path, PathBuf};
 
-use tokio::sync::OnceCell;
+use tokio::sync::{Mutex, OnceCell, Semaphore};
 use uuid::Uuid;
 
 use crate::{
-    domain::{project::Project, worktree::Worktree},
+    domain::{
+        diff::{Diff, FileDiff},
+        project::Project,
+        worktree::Worktree,
+    },
     error::AppError,
     infra::git::Git,
     services::blocking,
@@ -13,11 +17,16 @@ use crate::{
 const BRANCH_PREFIX: &str = "boughs/";
 const SLUG_WORDS: usize = 5;
 const SLUG_CHARS: usize = 40;
+/// The interface asks for the diff of every session at once.
+const PARALLEL_DIFFS: usize = 4;
 
 pub struct WorktreeService {
     /// Outside the user's repository, to keep it clean.
     dir: PathBuf,
     git: OnceCell<Git>,
+    /// One merge at a time: each one checks the repository before changing it.
+    merging: Mutex<()>,
+    comparing: Semaphore,
 }
 
 impl WorktreeService {
@@ -25,6 +34,8 @@ impl WorktreeService {
         Self {
             dir,
             git: OnceCell::new(),
+            merging: Mutex::default(),
+            comparing: Semaphore::new(PARALLEL_DIFFS),
         }
     }
 
@@ -62,6 +73,51 @@ impl WorktreeService {
         .await
     }
 
+    /// What the session changed since it left the base branch, committed or not.
+    pub async fn diff(&self, worktree: Worktree) -> Result<Diff, AppError> {
+        let git = self.git().await?;
+        let _permit = self.comparing.acquire().await;
+        blocking(move || {
+            require_folder(&worktree.path)?;
+            let base = git.merge_base(&worktree)?;
+            Ok(Diff {
+                files: git.changed_files(&worktree.path, &base)?,
+                uncommitted: git.has_changes(&worktree.path, true)?,
+            })
+        })
+        .await
+    }
+
+    /// `old_path` is the previous name of a renamed file.
+    pub async fn file_diff(
+        &self,
+        worktree: Worktree,
+        path: String,
+        old_path: Option<String>,
+    ) -> Result<FileDiff, AppError> {
+        let git = self.git().await?;
+        blocking(move || {
+            require_folder(&worktree.path)?;
+            let base = git.merge_base(&worktree)?;
+            let paths: Vec<&str> = old_path.as_deref().into_iter().chain([&*path]).collect();
+            git.file_diff(&worktree.path, &base, &paths)
+        })
+        .await
+    }
+
+    /// Commits what is pending in the session and merges it into the base
+    /// branch, in the user's folder. If it cannot, that folder stays as it was.
+    pub async fn merge(
+        &self,
+        repo_path: String,
+        worktree: Worktree,
+        message: Option<String>,
+    ) -> Result<(), AppError> {
+        let git = self.git().await?;
+        let _merging = self.merging.lock().await;
+        blocking(move || merge(&git, &repo_path, &worktree, message.as_deref())).await
+    }
+
     /// Only for a worktree nobody has used yet: whatever is in the folder is lost.
     pub async fn discard(&self, repo_path: String, worktree: Worktree) -> Result<(), AppError> {
         let git = self.git().await?;
@@ -78,6 +134,75 @@ impl WorktreeService {
             .get_or_try_init(|| blocking(Git::find))
             .await
             .cloned()
+    }
+}
+
+fn require_folder(path: &str) -> Result<(), AppError> {
+    if Path::new(path).is_dir() {
+        Ok(())
+    } else {
+        Err(AppError::FolderMissing(path.to_string()))
+    }
+}
+
+fn merge(
+    git: &Git,
+    repo_path: &str,
+    worktree: &Worktree,
+    message: Option<&str>,
+) -> Result<(), AppError> {
+    let base = &worktree.base_branch;
+    require_folder(repo_path)?;
+    require_folder(&worktree.path)?;
+
+    // Everything that can be checked comes before the first change.
+    let current = git
+        .current_branch(repo_path)?
+        .ok_or(AppError::DetachedHead)?;
+    if current != *base {
+        return Err(AppError::WrongBranch {
+            current,
+            base: base.clone(),
+        });
+    }
+    if git.is_merging(repo_path)? {
+        return Err(AppError::MergeInProgress);
+    }
+    // New files do not count: git refuses the merge if it would overwrite one.
+    if git.has_changes(repo_path, false)? {
+        return Err(AppError::UncommittedChanges);
+    }
+    // The agent may have renamed the branch or switched to another.
+    let branch = git
+        .current_branch(&worktree.path)?
+        .ok_or(AppError::SessionDetached)?;
+    let conflicts = git.conflicts(&worktree.path)?;
+    if !conflicts.is_empty() {
+        return Err(AppError::SessionConflict(conflicts));
+    }
+
+    if git.has_changes(&worktree.path, true)? {
+        let message = message.ok_or(AppError::CommitMessageMissing)?;
+        git.commit_all(&worktree.path, message)?;
+    }
+    if !git.is_ahead(repo_path, &branch, base)? {
+        return Err(AppError::NothingToMerge);
+    }
+    let Err(error) = git.merge(repo_path, &branch) else {
+        return Ok(());
+    };
+    // Without a merge in progress, git refused before changing anything.
+    if !git.is_merging(repo_path)? {
+        return Err(error);
+    }
+    let files = git.conflicts(repo_path);
+    git.abort_merge(repo_path)?;
+    match files? {
+        files if files.is_empty() => Err(error),
+        files => Err(AppError::MergeConflict {
+            base: base.clone(),
+            files,
+        }),
     }
 }
 

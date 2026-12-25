@@ -1,0 +1,53 @@
+.form {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-grid);
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
+
+.error {
+  /* Git can say a lot, such as when a commit hook fails. */
+  max-height: 120px;
+  overflow-y: auto;
+  color: var(--color-danger);
+  overflow-wrap: anywhere;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.message {
+  height: 30px;
+  min-width: 0;
+  flex: 1;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.message:focus {
+  border-color: var(--color-text-muted);
+  outline: none;
+}
+
+.message::placeholder {
+  color: var(--color-text-muted);
+}
+
+.row .submit {
+  height: 30px;
+  margin-left: auto;
+}

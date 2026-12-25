@@ -9,6 +9,7 @@ use boughs_lib::{
     repositories::session_repository::SessionRepository,
     services::{session_service::SessionService, worktree_service::WorktreeService},
 };
+use chrono::Utc;
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -157,8 +158,26 @@ async fn service_stops_interrupted_sessions_and_removes_them() {
         repository.list().await.unwrap()[0].status,
         SessionStatus::Stopped
     );
+    let before = service.list().await.unwrap();
     service.remove(interrupted.id).await.unwrap();
     assert!(service.list().await.unwrap().is_empty());
+    assert!(matches!(
+        service.remove(interrupted.id).await,
+        Err(AppError::SessionNotFound)
+    ));
+    let size = TerminalSize { cols: 80, rows: 24 };
+    assert!(matches!(
+        service.resume(interrupted.id, size).await,
+        Err(AppError::SessionNotFound)
+    ));
+
+    // Comes back with its history.
+    service.restore(interrupted.id).await.unwrap();
+    assert_eq!(service.list().await.unwrap(), before);
+    assert!(matches!(
+        service.restore(interrupted.id).await,
+        Err(AppError::SessionNotFound)
+    ));
     assert!(matches!(
         service.remove(SessionId::generate()).await,
         Err(AppError::SessionNotFound)
@@ -185,6 +204,26 @@ async fn reopens_only_a_stopped_session() {
     assert!(repository.has_been(id, Stopped).await.unwrap());
     assert!(!repository.has_been(id, Working).await.unwrap());
     assert_eq!(repository.find(SessionId::generate()).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn forgets_the_merge_when_the_session_goes_on() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let (merged, other) = (session("/a"), session("/b"));
+    repository.insert(&merged).await.unwrap();
+    repository.insert(&other).await.unwrap();
+    let merged_at = async |id| repository.find(id).await.unwrap().unwrap().merged_at;
+
+    let now = Utc::now();
+    repository.mark_merged(merged.id, now).await.unwrap();
+    repository.stop_all().await.unwrap();
+    assert_eq!(merged_at(merged.id).await, Some(now));
+    assert_eq!(merged_at(other.id).await, None);
+
+    let done = StatusChange::now(SessionStatus::Done);
+    repository.reopen(merged.id, done).await.unwrap();
+    assert_eq!(merged_at(merged.id).await, None);
 }
 
 #[tokio::test]

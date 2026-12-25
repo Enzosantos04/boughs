@@ -34,13 +34,32 @@ export function folderName(path: string) {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
 
+/** Git always uses `/`. */
+export function fileName(path: string) {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+/** Empty for a file in the root of the repository. */
+export function parentFolder(path: string) {
+  return path.slice(0, Math.max(0, path.lastIndexOf("/")));
+}
+
+/** Whether the agent may still be changing files. */
+export function isBusy({ status }: Session) {
+  return status === "Starting" || status === "Working" || status === "NeedsYou";
+}
+
 /** The first line of the prompt names the session. */
 export function sessionTitle({ prompt, worktree }: Session) {
   return prompt?.split("\n", 1)[0] ?? worktree?.branch ?? text.untitled;
 }
 
 /** Status in words, with how long it has been that way when it matters. */
-export function statusSentence({ status, changes, endedAt }: Session, now: number) {
+export function statusSentence(
+  { status, changes, endedAt, mergedAt }: Session,
+  now: number,
+) {
+  if (mergedAt) return text.mergedAt(formatMoment(mergedAt));
   const since = changes.at(-1)?.at;
   const duration = since ? formatDuration(now - Date.parse(since)) : null;
   switch (status) {

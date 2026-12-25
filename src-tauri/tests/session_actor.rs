@@ -2,7 +2,10 @@
 
 mod common;
 
-use std::time::{Duration, Instant};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use boughs_lib::{
     domain::{
@@ -147,7 +150,7 @@ async fn runs_two_real_claudes_side_by_side() {
 }
 
 /// Sends two short prompts to the real Claude Code. The repository must be one
-/// it already trusts, and it is left with one more branch:
+/// it already trusts, and it is left with one more branch and one more merge:
 /// `BOUGHS_TEST_REPO=/path cargo test -- --ignored`
 #[tokio::test]
 #[ignore = "needs Claude Code installed and a trusted repository"]
@@ -169,6 +172,8 @@ async fn follows_the_status_of_a_real_claude() {
     let reader = tokio::spawn(async move { exit_code(&mut events).await });
 
     let waiting = wait_for(&service, NeedsYou).await;
+    let merged = service.merge(session.id, None).await;
+    assert!(matches!(merged, Err(AppError::AgentBusy)));
     let activity = waiting.activity.unwrap();
     assert_eq!(activity.tool, "AskUserQuestion");
     assert_eq!(activity.detail.as_deref(), Some("Red or blue?"));
@@ -202,9 +207,26 @@ async fn follows_the_status_of_a_real_claude() {
     service.write(session.id, b"\r".to_vec()).unwrap();
     wait_for(&service, Working).await;
     wait_for(&service, Done).await;
-    service.stop(session.id).unwrap();
+
+    // Merging ends the session.
+    let file = format!("{}.txt", session.id);
+    std::fs::write(Path::new(session.working_dir()).join(file), "").unwrap();
+    let message = Some("Add a file".to_string());
+    service.merge(session.id, message).await.unwrap();
     reader.await.unwrap();
     let ended = wait_for(&service, Stopped).await;
+    assert!(ended.session.merged_at.is_some());
+
+    // The conversation is found even if the history does not say there is one.
+    let pool = database::open(&dir.path().join("boughs.db")).await.unwrap();
+    sqlx::query("DELETE FROM status_changes WHERE status = 'Working'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut events = service.resume(session.id, SIZE).await.unwrap();
+    read_until(&mut events, "blue?").await;
+    service.stop(session.id).unwrap();
+    exit_code(&mut events).await;
     assert_eq!(ended.session.claude_session_id, session.claude_session_id);
 }
 

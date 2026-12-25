@@ -5,7 +5,7 @@ pub mod infra;
 pub mod repositories;
 pub mod services;
 
-use controllers::{agent_controller, project_controller, session_controller};
+use controllers::{agent_controller, diff_controller, project_controller, session_controller};
 use error::AppError;
 use infra::database;
 use repositories::session_repository::SessionRepository;
@@ -35,6 +35,10 @@ pub fn run() {
             session_controller::resize_session,
             session_controller::stop_session,
             session_controller::remove_session,
+            session_controller::restore_session,
+            diff_controller::get_diff,
+            diff_controller::get_file_diff,
+            diff_controller::merge_session,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start Tauri")

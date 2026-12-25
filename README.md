@@ -26,6 +26,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Isolated sessions.** Every session gets its own git worktree and branch, created from the last commit of your current branch.
 - **Timeline.** Sessions branch off the trunk when they start and run until now, so you can see at a glance what is open and since when.
 - **Live status.** Claude Code tells Boughs when it is working, waiting on you or finished. A thick line means it is working, and a session that needs you stands out.
+- **Diff and merge.** Review what each session changed, file by file, and merge it into your branch from the app. If there is a conflict, your folder goes back to how it was.
 - **Resume any time.** Ending a session or closing the app does not lose the conversation. Resume it in the same folder and branch.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
@@ -87,13 +88,16 @@ Boughs is developed and used on macOS. On Linux it compiles and passes the full 
 2. Boughs creates a branch, such as `boughs/fix-the-login-form-1a2b3c4d`, and a worktree for it in the app's data folder.
 3. Claude Code opens in that worktree. The first time, it may ask whether you trust the repository.
 4. The agent works there. Your folder and your current branch are not touched.
+5. When it finishes, you review the diff and merge. Boughs commits what is pending, merges into the branch the session started from and ends the session.
 
 Some details worth knowing:
 
 - Uncommitted changes in your folder are not copied to the session.
 - Files ignored by git, such as `.env` and `node_modules`, are not copied either.
 - Ports and databases are shared by every session. Only the files are isolated.
-- Ending a session or removing it from the list keeps its branch and worktree. To delete them, use `git worktree remove` and `git branch -D`.
+- To merge, your folder must be on the branch the session started from, without uncommitted changes. If it is not, Boughs says so and changes nothing.
+- A merged session can be resumed and merged again.
+- Merging a session, ending it or removing it from the list keeps its branch and worktree. To delete them, use `git worktree remove` and `git branch -D`.
 
 ### Keyboard shortcuts
 
@@ -119,7 +123,7 @@ Some details worth knowing:
 - [x] Timeline interface
 - [x] Live status: working, waiting on you, finished
 - [ ] Home screen with every project
-- [ ] Diff and merge
+- [x] Diff and merge
 - [x] Resume sessions, even after reopening the app
 - [ ] Settings and interface in Portuguese
 - [ ] Codex and OpenCode

@@ -31,6 +31,7 @@ struct SessionRow {
     status: String,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+    merged_at: Option<DateTime<Utc>>,
 }
 
 #[derive(FromRow)]
@@ -79,12 +80,12 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// Newest first.
+    /// Newest first, without the removed ones.
     pub async fn list(&self) -> Result<Vec<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
-                    prompt, status, created_at, updated_at
-             FROM sessions ORDER BY created_at DESC, rowid DESC",
+                    prompt, status, created_at, updated_at, merged_at
+             FROM sessions WHERE removed_at IS NULL ORDER BY created_at DESC, rowid DESC",
         )
         .fetch_all(&self.pool)
         .await?
@@ -93,11 +94,12 @@ impl SessionRepository {
         .collect()
     }
 
+    /// `None` if it does not exist or was removed.
     pub async fn find(&self, id: SessionId) -> Result<Option<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
-                    prompt, status, created_at, updated_at
-             FROM sessions WHERE id = ?1",
+                    prompt, status, created_at, updated_at, merged_at
+             FROM sessions WHERE id = ?1 AND removed_at IS NULL",
         )
         .bind(id.to_string())
         .fetch_optional(&self.pool)
@@ -147,12 +149,12 @@ impl SessionRepository {
         .await
     }
 
-    /// For a session that had stopped.
+    /// For a session that had stopped. If it was merged, it goes on from there.
     pub async fn reopen(&self, id: SessionId, change: StatusChange) -> Result<(), AppError> {
         self.record(
             id,
             change,
-            "UPDATE sessions SET status = ?2, updated_at = ?3
+            "UPDATE sessions SET status = ?2, updated_at = ?3, merged_at = NULL
              WHERE id = ?1 AND status = 'Stopped'",
         )
         .await
@@ -183,6 +185,15 @@ impl SessionRepository {
             .await?;
         }
         transaction.commit().await?;
+        Ok(())
+    }
+
+    pub async fn mark_merged(&self, id: SessionId, at: DateTime<Utc>) -> Result<(), AppError> {
+        sqlx::query("UPDATE sessions SET merged_at = ?2 WHERE id = ?1")
+            .bind(id.to_string())
+            .bind(at)
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
 
@@ -220,7 +231,30 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// Returns `false` if the session did not exist.
+    /// Takes the session off the list, but keeps it to be restored. Returns
+    /// `false` if it was not there.
+    pub async fn remove(&self, id: SessionId, at: DateTime<Utc>) -> Result<bool, AppError> {
+        let result =
+            sqlx::query("UPDATE sessions SET removed_at = ?2 WHERE id = ?1 AND removed_at IS NULL")
+                .bind(id.to_string())
+                .bind(at)
+                .execute(&self.pool)
+                .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// Returns `false` if the session was not removed.
+    pub async fn restore(&self, id: SessionId) -> Result<bool, AppError> {
+        let result = sqlx::query(
+            "UPDATE sessions SET removed_at = NULL WHERE id = ?1 AND removed_at IS NOT NULL",
+        )
+        .bind(id.to_string())
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// For a session that could not be opened. Returns `false` if it did not exist.
     pub async fn delete(&self, id: SessionId) -> Result<bool, AppError> {
         let result = sqlx::query("DELETE FROM sessions WHERE id = ?1")
             .bind(id.to_string())
@@ -256,6 +290,7 @@ impl TryFrom<SessionRow> for Session {
             status: SessionStatus::parse(&row.status).ok_or_else(|| invalid("status"))?,
             created_at: row.created_at,
             updated_at: row.updated_at,
+            merged_at: row.merged_at,
         })
     }
 }

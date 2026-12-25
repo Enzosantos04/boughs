@@ -2,12 +2,19 @@
 
 use std::{
     ffi::OsString,
-    path::PathBuf,
+    fs::{self, File},
+    io,
+    path::{Path, PathBuf},
     process::{Command, Output, Stdio},
 };
 
+use uuid::Uuid;
+
 use crate::{
-    domain::worktree::Worktree,
+    domain::{
+        diff::{ChangedFile, FileDiff},
+        worktree::Worktree,
+    },
     error::AppError,
     infra::executables::{self, hide_console},
 };
@@ -65,7 +72,7 @@ impl Git {
 
     /// Creates the branch and the folder, including missing parents.
     pub fn add_worktree(&self, repo: &str, worktree: &Worktree) -> Result<(), AppError> {
-        let base = format!("refs/heads/{}", worktree.base_branch);
+        let base = branch_ref(&worktree.base_branch);
         self.run(
             repo,
             &[
@@ -91,31 +98,200 @@ impl Git {
         self.run(repo, &["branch", "--quiet", "-d", branch])
     }
 
-    fn run(&self, dir: &str, args: &[&str]) -> Result<(), AppError> {
-        let output = self.output(dir, args)?;
-        if output.status.success() {
-            Ok(())
+    /// Last commit that the branch of the worktree has in common with its base.
+    pub fn merge_base(&self, worktree: &Worktree) -> Result<String, AppError> {
+        self.read(
+            &worktree.path,
+            &["merge-base", &branch_ref(&worktree.base_branch), "HEAD"],
+        )
+    }
+
+    /// Everything that changed since `commit`, even what is not in a commit yet.
+    pub fn changed_files(
+        &self,
+        worktree: &str,
+        commit: &str,
+    ) -> Result<Vec<ChangedFile>, AppError> {
+        let index = self.index_with_new_files(worktree)?;
+        let output = self.diff(worktree, &index, &["--numstat", "-z", commit])?;
+        ChangedFile::parse_list(&output).ok_or_else(|| unexpected("diff --numstat"))
+    }
+
+    /// `paths` has the old name too, if the file was renamed.
+    pub fn file_diff(
+        &self,
+        worktree: &str,
+        commit: &str,
+        paths: &[&str],
+    ) -> Result<FileDiff, AppError> {
+        let index = self.index_with_new_files(worktree)?;
+        let args = [&["--unified=3", commit, "--"], paths].concat();
+        let output = self.diff(worktree, &index, &args)?;
+        FileDiff::parse(&output).ok_or_else(|| unexpected("diff"))
+    }
+
+    /// Whether there is something to commit. New files only count with `include_new`.
+    pub fn has_changes(&self, dir: &str, include_new: bool) -> Result<bool, AppError> {
+        let untracked = if include_new {
+            "--untracked-files=normal"
         } else {
-            Err(AppError::Git(message(&output)))
-        }
+            "--untracked-files=no"
+        };
+        let output = checked(&mut self.command(dir, &["status", "--porcelain", untracked]))?;
+        Ok(!output.stdout.is_empty())
+    }
+
+    /// Files that a merge left with conflicts.
+    pub fn conflicts(&self, dir: &str) -> Result<Vec<String>, AppError> {
+        let files = self.read(dir, &["diff", "--name-only", "--diff-filter=U", "-z"])?;
+        Ok(files.split_terminator('\0').map(str::to_string).collect())
+    }
+
+    /// Commits everything in the folder, including new files.
+    pub fn commit_all(&self, dir: &str, message: &str) -> Result<(), AppError> {
+        self.run(dir, &["add", "--all"])?;
+        self.run(dir, &["commit", "--quiet", "--message", message])
+    }
+
+    /// Whether `branch` has commits that `base` does not.
+    pub fn is_ahead(&self, repo: &str, branch: &str, base: &str) -> Result<bool, AppError> {
+        let range = format!("{}..{}", branch_ref(base), branch_ref(branch));
+        let commits = self.read(repo, &["rev-list", "--count", &range])?;
+        Ok(commits != "0")
+    }
+
+    pub fn is_merging(&self, repo: &str) -> Result<bool, AppError> {
+        let output = self.output(repo, &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"])?;
+        Ok(output.status.success())
+    }
+
+    /// Merges into the current branch, always with a merge commit. After an
+    /// error, `is_merging` tells if there is a merge to abort.
+    pub fn merge(&self, repo: &str, branch: &str) -> Result<(), AppError> {
+        self.run(
+            repo,
+            &[
+                "merge",
+                "--quiet",
+                "--commit",
+                "--no-ff",
+                "--no-squash",
+                "--message",
+                &format!("Merge branch '{branch}'"),
+                &branch_ref(branch),
+            ],
+        )
+    }
+
+    pub fn abort_merge(&self, repo: &str) -> Result<(), AppError> {
+        self.run(repo, &["merge", "--abort"])
+    }
+
+    /// `git diff` leaves out files that git does not track yet. A copy of the
+    /// index has them, so that the real one, which the agent uses, is not touched.
+    fn index_with_new_files(&self, worktree: &str) -> Result<TemporaryIndex, AppError> {
+        let index = self.read(worktree, &["rev-parse", "--git-path", "index"])?;
+        let index = Path::new(worktree).join(index);
+        // Next to the original, since it may point to other files in that folder.
+        let copy = TemporaryIndex(index.with_file_name(format!("boughs-index-{}", Uuid::new_v4())));
+        copy_with_time(&index, &copy.0).map_err(|error| AppError::Git(error.to_string()))?;
+        let mut command = self.command(worktree, &["add", "--intent-to-add", "."]);
+        checked(command.env("GIT_INDEX_FILE", &copy.0))?;
+        Ok(copy)
+    }
+
+    /// The options undo user settings that would change the output.
+    fn diff(
+        &self,
+        worktree: &str,
+        index: &TemporaryIndex,
+        args: &[&str],
+    ) -> Result<String, AppError> {
+        let options = [
+            // A path is a file name, even if it has a `*`.
+            "--literal-pathspecs",
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--find-renames",
+            "--submodule=short",
+        ];
+        let mut command = self.command(worktree, &[&options, args].concat());
+        let output = checked(command.env("GIT_INDEX_FILE", &index.0))?;
+        // The files may not be in UTF-8.
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+
+    fn run(&self, dir: &str, args: &[&str]) -> Result<(), AppError> {
+        checked(&mut self.command(dir, args)).map(drop)
+    }
+
+    fn read(&self, dir: &str, args: &[&str]) -> Result<String, AppError> {
+        stdout(checked(&mut self.command(dir, args))?)
     }
 
     fn output(&self, dir: &str, args: &[&str]) -> Result<Output, AppError> {
+        output(&mut self.command(dir, args))
+    }
+
+    fn command(&self, dir: &str, args: &[&str]) -> Command {
         let mut command = Command::new(&self.program);
         command
             .args(args)
             .current_dir(dir)
             .env("PATH", &self.search_path)
             .env("GIT_TERMINAL_PROMPT", "0")
+            // Reading must not get in the way of the git commands of the agent.
+            .env("GIT_OPTIONAL_LOCKS", "0")
             .stdin(Stdio::null());
         for name in REPOSITORY_VARS {
             command.env_remove(name);
         }
         hide_console(&mut command);
         command
-            .output()
-            .map_err(|error| AppError::Git(error.to_string()))
     }
+}
+
+/// Deleted when it goes out of scope.
+struct TemporaryIndex(PathBuf);
+
+impl Drop for TemporaryIndex {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+/// Git compares the time of the index with the time of each file to know which
+/// ones it has to read again.
+fn copy_with_time(from: &Path, to: &Path) -> io::Result<()> {
+    let modified = fs::metadata(from)?.modified()?;
+    fs::copy(from, to)?;
+    let copy = File::options().write(true).open(to)?;
+    copy.set_modified(modified)
+}
+
+fn branch_ref(branch: &str) -> String {
+    format!("refs/heads/{branch}")
+}
+
+fn output(command: &mut Command) -> Result<Output, AppError> {
+    command
+        .output()
+        .map_err(|error| AppError::Git(error.to_string()))
+}
+
+fn checked(command: &mut Command) -> Result<Output, AppError> {
+    let output = output(command)?;
+    if output.status.success() {
+        Ok(output)
+    } else {
+        Err(AppError::Git(message(&output)))
+    }
+}
+
+fn unexpected(command: &str) -> AppError {
+    AppError::Git(format!("unexpected output from `git {command}`"))
 }
 
 fn stdout(output: Output) -> Result<String, AppError> {
@@ -125,5 +301,11 @@ fn stdout(output: Output) -> Result<String, AppError> {
 }
 
 fn message(output: &Output) -> String {
-    String::from_utf8_lossy(&output.stderr).trim().to_string()
+    // Some failures, such as "nothing to commit", are only in the regular output.
+    let text = if output.stderr.trim_ascii().is_empty() {
+        &output.stdout
+    } else {
+        &output.stderr
+    };
+    String::from_utf8_lossy(text).trim().to_string()
 }

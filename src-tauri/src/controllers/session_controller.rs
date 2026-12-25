@@ -102,3 +102,12 @@ pub async fn remove_session(
 ) -> Result<(), AppError> {
     service.remove(id).await
 }
+
+/// Undoes `remove_session`.
+#[tauri::command]
+pub async fn restore_session(
+    service: State<'_, SessionService>,
+    id: SessionId,
+) -> Result<(), AppError> {
+    service.restore(id).await
+}

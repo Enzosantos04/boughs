@@ -12,6 +12,9 @@
   --color-accent: #ffffff;
   --color-on-accent: #111112;
   --color-danger: #e5807c;
+  --color-added: #9cc3a3;
+  --color-added-bg: #17201a;
+  --color-removed-bg: #261919;
   --color-selection: #3d3d40;
 
   --color-grid: #1c1c1d;

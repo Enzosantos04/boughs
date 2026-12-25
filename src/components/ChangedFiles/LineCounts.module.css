@@ -1,0 +1,14 @@
+.counts {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 8px;
+  font: 11px/1.4 var(--font-mono);
+}
+
+.added {
+  color: var(--color-added);
+}
+
+.removed {
+  color: var(--color-danger);
+}
