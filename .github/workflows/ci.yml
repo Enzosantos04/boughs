@@ -61,10 +61,8 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 
-  # These runners use up the Actions quota faster than Linux, so they only run before a merge into main.
   rust-desktop:
     name: Rust (${{ matrix.os }})
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
     strategy:
       fail-fast: false
       matrix:

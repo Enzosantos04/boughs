@@ -246,7 +246,7 @@ A esteira fica em `.github/workflows/ci.yml` e roda em cada push e pull request 
 
 - **Frontend:** `npm run lint`, `npm run typecheck` e `npm run build`.
 - **Rust:** `cargo fmt --check`, `cargo clippy` com aviso virando erro e `cargo test`, no Linux.
-- **macOS e Windows:** clippy e testes, só em pull request para a `main`, porque gastam mais da cota do GitHub Actions.
+- **macOS e Windows:** `cargo clippy` e `cargo test`. No Windows, os testes que dependem de Unix ficam de fora.
 
 A `main` não aceita push direto: só pull request com a verificação `CI` aprovada. O teste que abre o Claude de verdade roda só na máquina do desenvolvedor, com `cargo test -- --ignored`.
 
