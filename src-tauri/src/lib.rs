@@ -29,6 +29,7 @@ pub fn run() {
             agent_controller::list_agents,
             project_controller::get_project,
             session_controller::create_session,
+            session_controller::resume_session,
             session_controller::list_sessions,
             session_controller::write_session,
             session_controller::resize_session,
