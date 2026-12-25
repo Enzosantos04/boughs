@@ -14,7 +14,6 @@ use crate::{
         diff::{Diff, FileDiff},
         event::SessionEvent,
         hook::HookNotice,
-        project::Project,
         session::{
             Activity, Session, SessionId, SessionOverview, SessionStatus, StatusChange,
             TerminalSize,
@@ -63,7 +62,7 @@ struct Shared {
 
 pub struct SessionService {
     shared: Arc<Shared>,
-    worktrees: WorktreeService,
+    worktrees: Arc<WorktreeService>,
     claude: OnceCell<ClaudeExecutable>,
 }
 
@@ -71,7 +70,7 @@ impl SessionService {
     /// Also fixes sessions that were still open if the app did not close properly.
     pub async fn start(
         repository: SessionRepository,
-        worktrees: WorktreeService,
+        worktrees: Arc<WorktreeService>,
     ) -> Result<Self, AppError> {
         repository.stop_all().await?;
         let (hooks, notices) = HookServer::start().await?;
@@ -95,10 +94,6 @@ impl SessionService {
     /// Notified whenever `list` has something new.
     pub fn changes(&self) -> watch::Receiver<()> {
         self.shared.changed.subscribe()
-    }
-
-    pub async fn project(&self, folder: String) -> Result<Project, AppError> {
-        self.worktrees.project(folder).await
     }
 
     pub async fn create(
