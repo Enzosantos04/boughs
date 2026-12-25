@@ -9,7 +9,7 @@ export interface Session {
   agent: Agent;
   repoPath: string;
   status: SessionStatus;
-  /** ISO 8601, em UTC. */
+  /** ISO 8601, in UTC. */
   createdAt: string;
 }
 
