@@ -9,6 +9,7 @@ use crate::{
     domain::{
         agent::AgentKind,
         event::SessionEvent,
+        project::Project,
         session::{Session, SessionId, SessionStatus, TerminalSize},
     },
     error::AppError,
@@ -50,9 +51,14 @@ impl SessionService {
         })
     }
 
+    pub async fn project(&self, folder: String) -> Result<Project, AppError> {
+        self.worktrees.project(folder).await
+    }
+
     pub async fn create(
         &self,
         agent: AgentKind,
+        prompt: Option<String>,
         folder: String,
         size: TerminalSize,
     ) -> Result<(Session, mpsc::Receiver<SessionEvent>), AppError> {
@@ -62,8 +68,8 @@ impl SessionService {
 
         // Before the worktree, so a missing Claude leaves nothing to undo.
         let claude = self.claude().await?;
-        let (repo_path, worktree) = self.worktrees.create(folder).await?;
-        let session = Session::new(agent, repo_path.clone(), worktree.clone());
+        let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;
+        let session = Session::new(agent, prompt, repo_path.clone(), worktree.clone());
         let process = match self.open(claude, &session, size).await {
             Ok(process) => process,
             Err(error) => {
