@@ -23,10 +23,10 @@ use crate::{
 
 const EVENT_QUEUE: usize = 64;
 
-/// Sessões com processo vivo. As demais só existem no banco.
+/// Sessions with a live process. The rest exist only in the database.
 type Running = Arc<Mutex<HashMap<SessionId, SessionHandle>>>;
 
-/// O mutex protege só o mapa e nunca fica preso durante um `await`.
+/// The mutex guards only the map and is never held across an `await`.
 pub struct SessionService {
     repository: SessionRepository,
     running: Running,
@@ -34,7 +34,7 @@ pub struct SessionService {
 }
 
 impl SessionService {
-    /// Também acerta as sessões que ficaram abertas quando o app fechou.
+    /// Also fixes sessions that were still open when the app closed.
     pub async fn start(repository: SessionRepository) -> Result<Self, AppError> {
         repository.stop_interrupted().await?;
         Ok(Self {
@@ -59,7 +59,7 @@ impl SessionService {
         let process = match self.open_claude(&session, size).await {
             Ok(process) => process,
             Err(error) => {
-                // O erro que interessa ao usuário é o da abertura.
+                // The error that matters to the user is the one from opening.
                 let _ = self.repository.delete(session.id).await;
                 return Err(error);
             }
@@ -83,7 +83,7 @@ impl SessionService {
         session: &Session,
         size: TerminalSize,
     ) -> Result<PtyProcess, AppError> {
-        // Só o sucesso fica guardado: depois de um erro, dá para instalar e tentar de novo.
+        // Only success is cached: after an error, the user can install it and try again.
         let claude = self
             .claude
             .get_or_try_init(|| blocking(executables::find_claude))
@@ -96,7 +96,7 @@ impl SessionService {
         let mut sessions = self.repository.list().await?;
         let running = lock(&self.running);
         for session in &mut sessions {
-            // Sem processo não há sessão aberta, mesmo que o banco ainda não saiba.
+            // No process means no open session, even if the database does not know yet.
             if session.status == SessionStatus::Starting && !running.contains_key(&session.id) {
                 session.status = SessionStatus::Stopped;
             }
@@ -116,7 +116,7 @@ impl SessionService {
         self.handle(id)?.stop()
     }
 
-    /// Tira a sessão da lista. Não apaga a pasta nem a conversa do Claude.
+    /// Takes the session off the list. Does not delete the folder or the Claude conversation.
     pub async fn remove(&self, id: SessionId) -> Result<(), AppError> {
         if lock(&self.running).contains_key(&id) {
             return Err(AppError::SessionRunning);
@@ -142,7 +142,7 @@ impl SessionService {
     }
 }
 
-/// Atualiza o estado oficial antes de repassar cada evento.
+/// Updates the official state before forwarding each event.
 async fn relay(
     id: SessionId,
     repository: SessionRepository,
@@ -152,11 +152,11 @@ async fn relay(
 ) {
     while let Some(event) = actor_events.recv().await {
         if matches!(event, SessionEvent::Exited { .. }) {
-            // Se a gravação falhar, `list` já mostra o status certo e a próxima abertura corrige o banco.
+            // If the write fails, `list` still shows the right status and the next startup fixes the database.
             let _ = repository.update_status(id, SessionStatus::Stopped).await;
             lock(&running).remove(&id);
         }
-        // Se ninguém escuta mais, segue lendo para o processo não travar na escrita.
+        // If nobody is listening anymore, keep reading so the process does not block on writes.
         let _ = events.send(event).await;
     }
 }
