@@ -46,6 +46,10 @@ impl Git {
         })
     }
 
+    pub fn program(&self) -> &Path {
+        &self.program
+    }
+
     /// Root of the repository that contains `dir`.
     pub fn root(&self, dir: &str) -> Result<String, AppError> {
         let output = self.output(dir, &["rev-parse", "--show-toplevel"])?;
@@ -86,6 +90,17 @@ impl Git {
                 &base,
             ],
         )
+    }
+
+    /// Creates the folder of a branch that already exists.
+    pub fn restore_worktree(&self, repo: &str, worktree: &Worktree) -> Result<(), AppError> {
+        let (path, branch) = (&worktree.path, &worktree.branch);
+        self.run(repo, &["worktree", "add", "--quiet", path, branch])
+    }
+
+    /// Git refuses if the folder has changes or new files.
+    pub fn remove_clean_worktree(&self, repo: &str, worktree: &Worktree) -> Result<(), AppError> {
+        self.run(repo, &["worktree", "remove", &worktree.path])
     }
 
     /// Deletes the folder even if it has changes.
@@ -251,6 +266,15 @@ impl Git {
         hide_console(&mut command);
         command
     }
+}
+
+/// Root of the repository that contains `folder`. `None` if there is none, or
+/// if it is a worktree or a submodule of another. Does not run git nor read
+/// files, since macOS asks the user before an app reads some folders.
+pub fn main_repository(folder: &Path) -> Option<&Path> {
+    let root = folder.ancestors().find(|dir| dir.join(".git").exists())?;
+    // In worktrees and submodules, it is a file.
+    root.join(".git").is_dir().then_some(root)
 }
 
 /// Deleted when it goes out of scope.
