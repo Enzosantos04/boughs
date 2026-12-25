@@ -1,0 +1,55 @@
+.view,
+.main {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.view {
+  height: 100%;
+}
+
+.summary {
+  display: flex;
+  gap: 14px;
+  margin-left: 16px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.newSession {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.newSession kbd {
+  color: var(--color-text-muted);
+  font: inherit;
+}
+
+.error {
+  padding: 4px 24px 8px;
+  color: var(--color-danger);
+  user-select: text;
+}
+
+.empty {
+  position: absolute;
+  top: 40%;
+  left: 35%;
+  color: var(--color-text-muted);
+  pointer-events: none;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.emptyTitle {
+  margin-bottom: 4px;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 600;
+}

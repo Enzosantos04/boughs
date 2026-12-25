@@ -25,3 +25,8 @@ dist-ssr
 
 # Design, fica só no computador
 /design/
+
+# Secrets
+.env
+.env.*
+!.env.example

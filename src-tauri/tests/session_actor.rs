@@ -1,5 +1,7 @@
 #![cfg(unix)]
 
+mod common;
+
 use std::time::{Duration, Instant};
 
 use boughs_lib::{
@@ -11,7 +13,7 @@ use boughs_lib::{
     error::AppError,
     infra::{database, pty, session_actor},
     repositories::session_repository::SessionRepository,
-    services::session_service::SessionService,
+    services::{session_service::SessionService, worktree_service::WorktreeService},
 };
 use portable_pty::CommandBuilder;
 use tempfile::TempDir;
@@ -22,7 +24,8 @@ const LIMIT: Duration = Duration::from_secs(20);
 
 async fn service(dir: &TempDir) -> SessionService {
     let pool = database::open(&dir.path().join("boughs.db")).await.unwrap();
-    SessionService::start(SessionRepository::new(pool))
+    let worktrees = WorktreeService::new(dir.path().join("worktrees"));
+    SessionService::start(SessionRepository::new(pool), worktrees)
         .await
         .unwrap()
 }
@@ -47,7 +50,7 @@ async fn read_until(events: &mut Receiver<SessionEvent>, expected: &str) -> Stri
         }
     })
     .await
-    .unwrap_or_else(|_| panic!("timed out"));
+    .unwrap_or_else(|_| panic!("timed out waiting for {expected:?}: {text:?}"));
     text
 }
 
@@ -98,7 +101,9 @@ async fn stop_kills_process_that_ignores_hangup() {
 async fn rejects_unsupported_agent() {
     let dir = TempDir::new().unwrap();
     let service = service(&dir).await;
-    let result = service.create(AgentKind::Codex, "/tmp".into(), SIZE).await;
+    let result = service
+        .create(AgentKind::Codex, None, "/tmp".into(), SIZE)
+        .await;
     assert!(matches!(result, Err(AppError::AgentUnavailable("Codex"))));
     assert!(service.list().await.unwrap().is_empty());
 }
@@ -110,12 +115,20 @@ async fn rejects_unsupported_agent() {
 async fn runs_two_real_claudes_side_by_side() {
     let dir = TempDir::new().unwrap();
     let service = service(&dir).await;
-    let path = dir.path().to_string_lossy().into_owned();
+    let repo = common::repository();
+    let path = repo.path().to_string_lossy().into_owned();
     let claude = AgentKind::Claude;
-    let (first, mut first_events) = service.create(claude, path.clone(), SIZE).await.unwrap();
-    let (second, mut second_events) = service.create(claude, path, SIZE).await.unwrap();
-    read_until(&mut first_events, "folder?").await;
-    read_until(&mut second_events, "folder?").await;
+    // Never sent: Claude waits for an answer about the repository first.
+    let prompt = Some("--not-an-option".to_string());
+    let (first, mut first_events) = service
+        .create(claude, None, path.clone(), SIZE)
+        .await
+        .unwrap();
+    let (second, mut second_events) = service.create(claude, prompt, path, SIZE).await.unwrap();
+    // In a worktree, Claude asks about the original repository and not the folder.
+    let question = "Trust this repository?";
+    read_until(&mut first_events, question).await;
+    read_until(&mut second_events, question).await;
     assert!(matches!(
         service.remove(first.id).await,
         Err(AppError::SessionRunning)

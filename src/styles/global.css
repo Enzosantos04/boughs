@@ -15,5 +15,12 @@ body {
   overflow: hidden;
   background: var(--color-bg);
   color: var(--color-text);
-  font: 13px/1.4 var(--font-ui);
+  cursor: default;
+  font: 12px/1.4 var(--font-ui);
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

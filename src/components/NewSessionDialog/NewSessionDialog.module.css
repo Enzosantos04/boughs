@@ -1,0 +1,80 @@
+.dialog {
+  width: min(640px, calc(100vw - 112px));
+  max-width: none;
+  /* Above the point on the trunk where the session starts. */
+  margin: auto 56px 112px auto;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background: transparent;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.header {
+  display: flex;
+  height: 20px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header button {
+  padding-right: 0;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.prompt {
+  height: 76px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 13px/1.5 var(--font-ui);
+  outline: none;
+  resize: none;
+}
+
+.prompt:focus {
+  border-color: var(--color-text-muted);
+}
+
+.prompt::placeholder {
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.path {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font: 11px/1.4 var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footer .submit {
+  margin-left: auto;
+}

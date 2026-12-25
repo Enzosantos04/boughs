@@ -1,4 +1,5 @@
 import type { Agent, AgentKind } from "../../api/agents";
+import { text } from "../../i18n/en";
 import styles from "./AgentPicker.module.css";
 
 interface AgentPickerProps {
@@ -10,7 +11,7 @@ interface AgentPickerProps {
 export function AgentPicker({ agents, value, onChange }: AgentPickerProps) {
   return (
     <fieldset className={styles.group}>
-      <legend className={styles.legend}>Agente</legend>
+      <legend className={styles.legend}>{text.agent}</legend>
       {agents.map(({ kind, name, supported }) => (
         <label key={kind} className={styles.option}>
           <input
@@ -21,8 +22,8 @@ export function AgentPicker({ agents, value, onChange }: AgentPickerProps) {
             disabled={!supported}
             onChange={() => onChange(kind)}
           />
-          <span className={styles.name}>{name}</span>
-          {!supported && <span className={styles.soon}>Em breve</span>}
+          {name}
+          {!supported && <span className={styles.soon}>{text.comingSoon}</span>}
         </label>
       ))}
     </fieldset>

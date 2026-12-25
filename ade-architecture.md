@@ -4,6 +4,7 @@ O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code e
 
 ## Idioma
 
+- **Interface:** inglês por padrão. O português será uma opção. Os textos ficam em `src/i18n/`, e as mensagens de erro, em `error.rs`.
 - **Código:** tudo em inglês, incluindo nomes, comentários, testes, mensagens internas e commits.
 - **Divulgação:** em português do Brasil e em inglês.
 
@@ -64,14 +65,17 @@ SQLite         PTY, git, claude, servidor de hooks
 
 ```
 src/
-  views/                      telas: nova sessão, sessões, diff, configurações
-  components/                 terminal, sidebar, botões
-  hooks/                      useAgents, useSessions, useCreateSession, useTerminal
-  context/                    só estado de UI: sessão ativa, tema
+  views/                      telas: linha do tempo, primeiro uso
+  components/                 linha do tempo, painel da sessão, nova sessão, terminal
+  hooks/                      useSessions, useCreateSession, useProject, useTerminal
+  context/                    só estado de UI: sessão ativa, projeto aberto
+  i18n/                       textos da interface
   api/                        único lugar que chama invoke, com os tipos dos DTOs
   styles/                     variáveis e CSS global
 src-tauri/migrations/
   0001_create_sessions.sql
+  0002_add_worktree_to_sessions.sql
+  0003_add_prompt_to_sessions.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -79,6 +83,7 @@ src-tauri/src/
   controllers/
     session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
+    project_controller.rs     raiz e branch atual do repositório escolhido
     diff_controller.rs        ver diff, fazer merge
     dto.rs
   services/
@@ -89,7 +94,9 @@ src-tauri/src/
   domain/
     agent.rs                  AgentKind
     session.rs                Session, SessionId, SessionStatus
+    worktree.rs               Worktree
     event.rs                  SessionEvent
+    project.rs                Project
   infra/
     database.rs               abre o SQLite, configura o WAL e roda as migrations
     pty.rs                    abre o terminal, lê e escreve
@@ -103,11 +110,13 @@ src-tauri/src/
 ## Frontend
 
 - **Views, não pages:** são telas de um app desktop, sem URLs.
-- **Tela principal:** sidebar com as sessões e um terminal por vez. Grade de terminais fica para depois.
-- **Nova sessão:** o usuário escolhe o agente e a pasta. Nada abre antes de ele clicar em "Iniciar sessão". A lista de agentes vem do Rust.
+- **Tela principal:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca.
+- **Terminal:** clicar em uma sessão abre o terminal dela no meio da linha do tempo, um por vez.
+- **Período visível:** 2, 8 ou 24 horas, o menor que mostre o começo de todas as sessões abertas.
+- **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
 - **TanStack Query:** cuida de sessões e diffs. Os eventos de status do Rust atualizam o cache.
-- **Terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
+- **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
 
@@ -115,7 +124,7 @@ src-tauri/src/
 
 1. O React chama `create_session` com agente, repositório e prompt.
 2. `session_controller` valida e chama `session_service`.
-3. `worktree_service` cria a branch e o worktree.
+3. `worktree_service` cria a branch e o worktree. Se um passo seguinte falhar, os dois são desfeitos.
 4. `session_service` gera o `claude_session_id`, e `session_repository` salva a sessão como `Starting`.
 5. `infra/claude` monta o comando com `--session-id` e os hooks, e o `session_actor` abre o PTY na pasta do worktree.
 6. O terminal e o status passam a chegar ao React por canais separados.
@@ -169,6 +178,11 @@ Portas e bancos ainda podem colidir entre sessões. Na v1, isso fica por conta d
 
 Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão não apaga o worktree: ele só é removido quando o usuário mandar.
 
+- A pasta se chama `<repositório>-<código>`, e a branch, `boughs/<primeiras palavras do pedido>-<código>`. O código são 8 caracteres aleatórios.
+- A sessão parte do último commit da branch atual. Mudanças sem commit ficam só na pasta do usuário.
+- Se o usuário escolher uma subpasta, vale a raiz do repositório.
+- O Boughs recusa pastas sem git, repositórios sem commits e HEAD fora de uma branch.
+
 ### 8. Commit e merge
 
 O diff compara o worktree com a `base_branch` e inclui o que ainda não tem commit, até arquivos novos. Se houver mudanças sem commit no merge, o Boughs pede uma mensagem e faz o commit antes.
@@ -177,7 +191,7 @@ O merge roda no repositório original, que precisa estar na `base_branch` e sem 
 
 ### 9. Confiança na pasta
 
-Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. O Boughs não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. O comportamento em worktrees novos precisa ser testado na etapa 4.
+Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. O Boughs não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. Em um worktree, o Claude mostra o caminho do repositório original e pergunta se o usuário confia nele (visto no 2.1.358). Falta conferir, na etapa 4, se aceitar uma vez vale para os próximos worktrees do mesmo repositório.
 
 ### 10. Localizar `claude` e `git`
 
@@ -202,6 +216,10 @@ CREATE TABLE sessions (
     agent             TEXT NOT NULL,
     claude_session_id TEXT NOT NULL,
     repo_path         TEXT NOT NULL,
+    prompt            TEXT,
+    worktree_path     TEXT UNIQUE,
+    branch            TEXT,
+    base_branch       TEXT,
     status            TEXT NOT NULL CHECK (status IN (
         'Starting', 'Working', 'NeedsYou', 'Done', 'Failed', 'Stopped'
     )),
@@ -214,8 +232,9 @@ CREATE TABLE sessions (
 - `agent`: qual agente roda na sessão. Na v1, sempre `claude`.
 - `claude_session_id`: UUID gerado pelo Boughs e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, o Boughs atualiza o valor.
 - `created_at` e `updated_at`: ISO 8601, em UTC.
-
-A etapa 3 acrescenta, em outra migration, `worktree_path` (único), `branch` e `base_branch`, usada no diff e no merge. O `prompt` entra quando a tela de nova sessão tiver esse campo.
+- `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em sessões criadas antes da etapa 3.
+- `prompt`: primeira mensagem para o agente, acrescentada na migration 0003. Fica vazio se a sessão começou sem ela.
+- `updated_at` muda junto com o status, então em uma sessão `Stopped` é o horário em que ela terminou.
 
 ### O que não vai para o banco
 
@@ -226,13 +245,23 @@ A etapa 3 acrescenta, em outra migration, `worktree_path` (único), `branch` e `
 
 ### Ao abrir o app
 
-Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga a pasta nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
+Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
+
+## Verificação automática
+
+A esteira fica em `.github/workflows/ci.yml` e roda em cada push e pull request da `main` e da `development`.
+
+- **Frontend:** `npm run lint`, `npm run typecheck` e `npm run build`.
+- **Rust:** `cargo fmt --check`, `cargo clippy` com aviso virando erro e `cargo test`, no Linux.
+- **macOS e Windows:** `cargo clippy` e `cargo test`. No Windows, os testes que dependem de Unix ficam de fora.
+
+A `main` não aceita push direto: só pull request com a verificação `CI` aprovada. O teste que abre o Claude de verdade roda só na máquina do desenvolvedor, com `cargo test -- --ignored`.
 
 ## Ordem de implementação
 
 1. Um `claude` rodando em um PTY dentro da janela (feito)
 2. Várias sessões, com SQLite (feito)
-3. Um worktree por sessão
+3. Um worktree por sessão (feito)
 4. Status por hooks
 5. Diff e merge
 6. Retomar sessões depois de reabrir o app

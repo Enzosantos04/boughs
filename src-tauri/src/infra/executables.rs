@@ -19,14 +19,20 @@ pub struct ClaudeExecutable {
 }
 
 pub fn find_claude() -> Result<ClaudeExecutable, AppError> {
-    let search_path = search_path();
-    let program = which::which_in("claude", Some(&search_path), "/")
-        .map_err(|_| AppError::ExecutableNotFound("claude"))?;
+    let (program, search_path) = locate("claude")?;
     check_version(&program, &search_path)?;
     Ok(ClaudeExecutable {
         program,
         search_path,
     })
+}
+
+/// Returns the program and the PATH it was found in.
+pub fn locate(name: &'static str) -> Result<(PathBuf, OsString), AppError> {
+    let search_path = search_path();
+    let program = which::which_in(name, Some(&search_path), "/")
+        .map_err(|_| AppError::ExecutableNotFound(name))?;
+    Ok((program, search_path))
 }
 
 fn check_version(program: &Path, search_path: &OsString) -> Result<(), AppError> {
@@ -157,14 +163,14 @@ fn shell_path() -> Option<OsString> {
 }
 
 #[cfg(windows)]
-fn hide_console(command: &mut Command) {
+pub fn hide_console(command: &mut Command) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     command.creation_flags(CREATE_NO_WINDOW);
 }
 
 #[cfg(not(windows))]
-fn hide_console(_command: &mut Command) {}
+pub fn hide_console(_command: &mut Command) {}
 
 #[cfg(test)]
 mod tests {

@@ -1,0 +1,51 @@
+/** Every interface text. English is the default; other languages follow this same shape. */
+export const text = {
+  newSession: "New session",
+  chooseFolder: "Choose folder",
+  chooseFolderEllipsis: "Choose folder…",
+  switchProject: "Switch project",
+  runningCount: (count: number) => `${count} running`,
+  endedCount: (count: number) => `${count} ended`,
+
+  now: (time: string) => `Now, ${time}`,
+  running: "Running",
+  ended: "Ended",
+  startedAt: (time: string) => `Started at ${time}`,
+  endedAt: (time: string) => `Ended at ${time}`,
+  from: (branch: string) => `from ${branch}`,
+  untitled: "Untitled session",
+  noSessions: "No sessions yet",
+  noSessionsHint: "Each one gets its own branch and its own copy of the project.",
+  collapse: "Collapse",
+
+  startsHere: (branch: string) => `The session starts here, from ${branch}`,
+  escToCancel: "esc to cancel",
+  promptLabel: "What should the agent do?",
+  promptPlaceholder: "What should the agent do? You can also leave this empty and type in the terminal.",
+  agent: "Agent",
+  comingSoon: "Coming soon",
+  change: "Change",
+  startSession: "Start session",
+  starting: "Starting…",
+
+  mayBeWaiting: "Claude may be waiting on you",
+  mayBeWaitingHint:
+    "In a new project, it asks whether you trust it. Answer in the terminal to start the session.",
+  branch: "Branch",
+  basedOn: "Based on",
+  folder: "Folder",
+  endSession: "End session",
+  remove: "Remove from list",
+  removeHint: "Removing keeps the branch and its folder.",
+  terminalGone: "This session has ended, and its terminal was not kept.",
+
+  chooseProject: "Choose a project folder",
+  chooseProjectHint:
+    "It must be a git repository. Each session works in its own copy, and your folder only changes when you merge.",
+  orDrag: "or drag a folder here",
+  howToRead: "How to read the timeline",
+  thickLine: "Thick line: the agent is working",
+  thinLine: "Thin line: idle, waiting on you",
+  startsFrom: "A session starts from main",
+  mergesBack: "Merging brings it back to main",
+};

@@ -1,0 +1,220 @@
+.timeline {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.axis {
+  position: relative;
+  height: 30px;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.axis span {
+  position: absolute;
+  top: 9px;
+  white-space: nowrap;
+}
+
+.axis .now {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden auto;
+}
+
+.canvas {
+  position: relative;
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.grid {
+  stroke: var(--color-grid);
+}
+
+.nowLine {
+  stroke: var(--color-now);
+}
+
+.trunk {
+  stroke: var(--color-text);
+  stroke-width: 4;
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 2;
+}
+
+.openLine {
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+.dot,
+.end {
+  fill: var(--color-text);
+}
+
+[data-ended] > .line {
+  stroke: var(--color-line-ended);
+}
+
+[data-ended] > .dot {
+  fill: var(--color-text-muted);
+}
+
+[data-ended] > .end {
+  fill: var(--color-bg);
+  stroke: var(--color-text-muted);
+  stroke-width: 2;
+}
+
+/* Under the drawing, so that the highlight does not cover the lines. */
+.lane {
+  position: absolute;
+  right: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+
+.lane:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+.lane:focus-visible {
+  outline-offset: -2px;
+}
+
+.lane[data-ended] {
+  color: var(--color-text-muted);
+}
+
+.above,
+.below {
+  position: absolute;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.above {
+  bottom: calc(50% + 11px);
+  font-size: 13px;
+}
+
+.below {
+  top: calc(50% + 11px);
+  color: var(--color-text-muted);
+  font: 11px/1.4 var(--font-mono);
+}
+
+.details,
+.compactDetails {
+  position: absolute;
+  top: 50%;
+  right: 24px;
+  display: flex;
+  transform: translateY(-50%);
+}
+
+.details {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.compactDetails {
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details .title {
+  font-size: 13px;
+}
+
+.compactDetails .status,
+.muted {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.lane[data-open] .title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panel {
+  position: absolute;
+  right: 24px;
+  left: 24px;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-terminal);
+}
+
+.trunkName {
+  position: absolute;
+  left: 14px;
+  /* The lines go behind it when a session starts at the left edge. */
+  background: var(--color-bg);
+  font-weight: 500;
+}
+
+.timeline[data-composing] .axis,
+.timeline[data-composing] .drawing,
+.timeline[data-composing] .lane,
+.timeline[data-composing] .trunkName,
+.timeline[data-composing] .panel {
+  opacity: 0.45;
+}
+
+.startStem,
+.startDot {
+  position: absolute;
+  background: var(--color-text);
+}
+
+.startStem {
+  width: 2px;
+  height: 72px;
+}
+
+.startDot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.startLabel {
+  position: absolute;
+  color: var(--color-text-muted);
+  transform: translateY(-50%);
+  white-space: nowrap;
+}

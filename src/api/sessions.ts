@@ -4,13 +4,25 @@ import type { Agent, AgentKind } from "./agents";
 
 export type SessionStatus = "Starting" | "Stopped";
 
+export interface Worktree {
+  path: string;
+  branch: string;
+  baseBranch: string;
+}
+
 export interface Session {
   id: string;
   agent: Agent;
+  /** First message to the agent. `null` if the session started without one. */
+  prompt: string | null;
   repoPath: string;
+  /** `null` in sessions created before worktrees existed. */
+  worktree: Worktree | null;
   status: SessionStatus;
   /** ISO 8601, in UTC. */
   createdAt: string;
+  /** ISO 8601, in UTC. `null` while the session is open. */
+  endedAt: string | null;
 }
 
 export interface SessionExit {
@@ -24,16 +36,17 @@ export interface TerminalSize {
 
 interface CreateSessionInput {
   agent: AgentKind;
+  prompt: string;
   repoPath: string;
   size: TerminalSize;
   onOutput: (bytes: Uint8Array) => void;
   onExit: (exit: SessionExit) => void;
 }
 
-export function createSession({ agent, repoPath, size, onOutput, onExit }: CreateSessionInput) {
+export function createSession({ onOutput, onExit, ...input }: CreateSessionInput) {
   const output = new Channel<ArrayBuffer>((buffer) => onOutput(new Uint8Array(buffer)));
   const exit = new Channel<SessionExit>(onExit);
-  return invoke<Session>("create_session", { agent, repoPath, size, output, exit });
+  return invoke<Session>("create_session", { ...input, output, exit });
 }
 
 export function listSessions() {
