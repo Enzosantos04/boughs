@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { getTerminal } from "../components/Terminal/terminals";
 
-/** Espera o arraste da janela parar: cada redimensionamento faz o Claude redesenhar a tela. */
+/** Waits for the window drag to settle: every resize makes Claude redraw the screen. */
 const RESIZE_DELAY_MS = 100;
 
-/** Mostra o terminal da sessão no elemento do `ref` e acompanha o tamanho dele. */
+/** Shows the session's terminal in the `ref` element and follows its size. */
 export function useTerminal(sessionId: string) {
   const ref = useRef<HTMLDivElement>(null);
 
