@@ -42,12 +42,12 @@ async fn read_until(events: &mut Receiver<SessionEvent>, expected: &str) -> Stri
                     text.push_str(&String::from_utf8_lossy(&bytes))
                 }
                 Some(SessionEvent::Exited { .. }) => {}
-                None => panic!("terminou sem {expected:?}: {text:?}"),
+                None => panic!("ended without {expected:?}: {text:?}"),
             }
         }
     })
     .await
-    .unwrap_or_else(|_| panic!("tempo esgotado"));
+    .unwrap_or_else(|_| panic!("timed out"));
     text
 }
 
@@ -57,28 +57,28 @@ async fn exit_code(events: &mut Receiver<SessionEvent>) -> Option<u32> {
             match events.recv().await {
                 Some(SessionEvent::Exited { code }) => return code,
                 Some(SessionEvent::Output(_)) => {}
-                None => panic!("terminou sem avisar a saída"),
+                None => panic!("ended without reporting the exit"),
             }
         }
     })
     .await
-    .expect("tempo esgotado")
+    .expect("timed out")
 }
 
 #[tokio::test]
 async fn writes_resizes_and_reports_exit() {
     let (handle, mut events) = session_actor::spawn(shell(
-        "echo pronto; read line; stty size; echo \"li:$line\"; exit 7",
+        "echo ready; read line; stty size; echo \"got:$line\"; exit 7",
     ));
-    read_until(&mut events, "pronto").await;
+    read_until(&mut events, "ready").await;
     handle
         .resize(TerminalSize {
             cols: 101,
             rows: 33,
         })
         .unwrap();
-    handle.write("olá\n".into()).unwrap();
-    let text = read_until(&mut events, "li:olá").await;
+    handle.write("héllo\n".into()).unwrap();
+    let text = read_until(&mut events, "got:héllo").await;
     assert!(text.contains("33 101"), "{text:?}");
     assert_eq!(exit_code(&mut events).await, Some(7));
 }
@@ -86,8 +86,8 @@ async fn writes_resizes_and_reports_exit() {
 #[tokio::test]
 async fn stop_kills_process_that_ignores_hangup() {
     let (handle, mut events) =
-        session_actor::spawn(shell("trap '' HUP; echo pronto; while :; do sleep 1; done"));
-    read_until(&mut events, "pronto").await;
+        session_actor::spawn(shell("trap '' HUP; echo ready; while :; do sleep 1; done"));
+    read_until(&mut events, "ready").await;
     let start = Instant::now();
     handle.stop().unwrap();
     exit_code(&mut events).await;
@@ -103,10 +103,10 @@ async fn rejects_unsupported_agent() {
     assert!(service.list().await.unwrap().is_empty());
 }
 
-/// Abre o Claude Code de verdade, sem enviar prompt:
+/// Opens the real Claude Code, without sending a prompt:
 /// `cargo test -- --ignored`
 #[tokio::test]
-#[ignore = "precisa do Claude Code instalado"]
+#[ignore = "needs Claude Code installed"]
 async fn runs_two_real_claudes_side_by_side() {
     let dir = TempDir::new().unwrap();
     let service = service(&dir).await;
