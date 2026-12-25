@@ -1,0 +1,160 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128@2x.png" alt="Ícone do Boughs" width="128">
+
+# Boughs
+
+**Rode várias sessões do Claude Code em paralelo, cada uma na sua branch.**
+
+[![CI](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml)
+
+[English](README.md) | Português
+
+</div>
+
+![A linha do tempo do Boughs, com cinco sessões saindo da main](docs/images/timeline.png)
+
+O Boughs é um app de desktop para trabalhar com vários agentes de código ao mesmo tempo. Cada sessão roda o CLI oficial do Claude Code em uma cópia separada do seu projeto. Assim, os agentes nunca editam os mesmos arquivos, e a sua pasta continua como você deixou.
+
+O nome significa *galhos*, em inglês, e se pronuncia "báuz".
+
+> [!NOTE]
+> O Boughs está no começo do desenvolvimento. Ainda não há instaladores, então é preciso [rodar a partir do código](#como-começar). O [roteiro](#roteiro) mostra o que já funciona e o que vem a seguir.
+
+## Recursos
+
+- **Sessões isoladas.** Cada sessão tem o seu worktree e a sua branch, criados a partir do último commit da branch atual.
+- **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
+- **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
+- **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
+- **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
+- **Tudo no seu computador.** As sessões ficam em um arquivo SQLite local. O login é feito pelo Claude Code, e o Boughs nunca lê o seu token.
+
+## Telas
+
+Telas do app, com dados de exemplo. Por enquanto, a interface está só em inglês.
+
+### Sessão
+
+Selecione uma sessão para abrir o terminal dela dentro da linha do tempo. As outras encolhem para dar espaço.
+
+![Uma sessão aberta, com o terminal e os detalhes](docs/images/session.png)
+
+### Nova sessão
+
+Descreva a tarefa e escolha o agente. A linha do tempo mostra de onde a sessão vai sair.
+
+![A janela de nova sessão](docs/images/new-session.png)
+
+### Primeiro uso
+
+Escolha um repositório git para começar.
+
+![A tela de primeiro uso, que pede a pasta de um projeto](docs/images/first-run.png)
+
+## Como começar
+
+### Requisitos
+
+| Ferramenta | Versão |
+| --- | --- |
+| [Claude Code](https://code.claude.com/docs) | 2.1.335 ou mais nova, com o login já feito |
+| Git | Qualquer versão recente |
+| Node.js | 22.12 ou mais nova |
+| Rust | Estável, a CI usa a 1.101 |
+| Bibliotecas de sistema do Tauri | Veja os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/) para o seu sistema |
+
+### Rodar a partir do código
+
+```sh
+git clone https://github.com/Enzosantos04/boughs.git
+cd boughs
+npm install
+npm run tauri dev
+```
+
+Para gerar o app para o seu sistema, rode `npm run tauri build`.
+
+### Plataformas
+
+O Boughs é desenvolvido e usado no macOS. No Linux, ele compila e passa em todos os testes automáticos. No Windows, ele compila, mas os testes de terminal e de worktree ainda não rodam lá.
+
+## Como funciona
+
+1. Você escolhe um repositório e inicia uma sessão.
+2. O Boughs cria uma branch, como `boughs/corrige-o-formulário-de-login-1a2b3c4d`, e um worktree para ela na pasta de dados do app.
+3. O Claude Code abre nesse worktree. Na primeira vez, ele pode perguntar se você confia no repositório.
+4. O agente trabalha ali. A sua pasta e a sua branch atual não são alteradas.
+
+Alguns detalhes importantes:
+
+- Mudanças sem commit na sua pasta não são copiadas para a sessão.
+- Arquivos ignorados pelo git, como `.env` e `node_modules`, também não são copiados.
+- Portas e bancos de dados são os mesmos para todas as sessões. Só os arquivos ficam isolados.
+- Encerrar uma sessão ou removê-la da lista não apaga a branch nem o worktree. Para apagar, use `git worktree remove` e `git branch -D`.
+
+### Atalhos de teclado
+
+| Ação | macOS | Windows e Linux |
+| --- | --- | --- |
+| Nova sessão | `Cmd+N` | `Ctrl+Shift+N` |
+| Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
+| Recolher a sessão aberta | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
+
+### Onde ficam os seus dados
+
+| Sistema | Pasta |
+| --- | --- |
+| macOS | `~/Library/Application Support/dev.boughs.desktop` |
+| Linux | `~/.local/share/dev.boughs.desktop` |
+| Windows | `%APPDATA%\dev.boughs.desktop` |
+
+## Roteiro
+
+- [x] Claude Code em um terminal dentro do app
+- [x] Várias sessões, salvas em SQLite
+- [x] Um worktree e uma branch por sessão
+- [x] Interface de linha do tempo
+- [ ] Status ao vivo: trabalhando, esperando você, terminou
+- [ ] Tela inicial com todos os projetos
+- [ ] Diff e merge
+- [ ] Retomar sessões depois de reabrir o app
+- [ ] Configurações e interface em português
+- [ ] Codex e OpenCode
+
+## Desenvolvimento
+
+O Boughs é feito com [Tauri](https://v2.tauri.app), Rust, React e TypeScript.
+
+```
+src/               interface em React
+src-tauri/src/     backend em Rust
+  controllers/     comandos chamados pela interface
+  services/        regras de negócio
+  repositories/    acesso ao SQLite
+  infra/           processos do terminal, do git e do Claude Code
+  domain/          entidades
+```
+
+Rode estas verificações antes de abrir um pull request:
+
+```sh
+npm run lint
+npm run typecheck
+npm run build
+
+cd src-tauri
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+A CI roda as mesmas verificações, com o clippy e os testes de Rust no Linux, no macOS e no Windows. Mudanças só entram na `main` por pull request com a CI aprovada. As decisões de projeto estão em [ade-architecture.md](ade-architecture.md).
+
+## Licença
+
+Ainda não há uma licença definida. Por enquanto, todos os direitos são reservados.
+
+---
+
+O Boughs é um projeto independente, sem vínculo com a Anthropic. Claude e Claude Code são produtos da Anthropic.
