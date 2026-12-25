@@ -78,6 +78,7 @@ src-tauri/migrations/
   0003_add_prompt_to_sessions.sql
   0004_create_status_changes.sql
   0005_add_merged_at_to_sessions.sql
+  0006_add_removed_at_to_sessions.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -259,6 +260,7 @@ CREATE TABLE sessions (
 - `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em sessões criadas antes da etapa 3.
 - `prompt`: primeira mensagem para o agente, acrescentada na migration 0003. Fica vazio se a sessão começou sem ela.
 - `merged_at`: horário do merge, acrescentado na migration 0005. Volta a ficar vazio se a sessão for retomada.
+- `removed_at`: horário em que a sessão saiu da lista, acrescentado na migration 0006. Fica vazio enquanto ela está na lista.
 - `updated_at` muda junto com o status, então em uma sessão `Stopped` é o horário em que ela terminou.
 
 ### Tabela `status_changes`
@@ -283,11 +285,11 @@ Guarda cada mudança de status, com horário. É dela que sai o traço grosso (`
 
 ### Ao fechar e abrir o app
 
-Ao fechar, toda sessão aberta vira `Stopped`, com o horário certo. Se o app cair, isso acontece na próxima abertura, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa.
+Ao fechar, toda sessão aberta vira `Stopped`, com o horário certo. Se o app cair, isso acontece na próxima abertura, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa. A linha continua no banco, só marcada com `removed_at`, e a interface oferece "Undo" por 10 segundos.
 
 ### Ao retomar
 
-O `claude` abre no mesmo worktree com `--resume`, e a sessão volta como `Done`, porque nenhum hook dispara até o próximo pedido. Se ela nunca chegou a `Working`, não há conversa gravada: o `claude` começa de novo, com `--session-id` e o pedido original. Se a pasta não existe mais, o Boughs avisa e não faz nada.
+O `claude` abre no mesmo worktree com `--resume`, e a sessão volta como `Done`, porque nenhum hook dispara até o próximo pedido. Se não há conversa gravada, o `claude` começa de novo, com `--session-id` e o pedido original. O Boughs sabe que há conversa se a sessão já passou por `Working` ou se o Claude Code tem um arquivo com o ID dela. O arquivo cobre sessões sem histórico: as criadas antes dos hooks e as de quem os desligou. Se a pasta não existe mais, o Boughs avisa e não faz nada.
 
 ## Verificação automática
 
