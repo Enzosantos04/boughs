@@ -1,4 +1,5 @@
 import { Button } from "../../components/Button/Button";
+import { Footer } from "../../components/Footer/Footer";
 import { TopBar } from "../../components/TopBar/TopBar";
 import { useFolderDrop } from "../../hooks/useFolderDrop";
 import { useOpenProject } from "../../hooks/useOpenProject";
@@ -51,6 +52,7 @@ export function FirstRunView() {
           </div>
         </section>
       </main>
+      <Footer />
     </div>
   );
 }
