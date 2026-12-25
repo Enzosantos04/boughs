@@ -109,6 +109,45 @@
   stroke-width: 2;
 }
 
+[data-merged] > .end {
+  fill: var(--color-text-muted);
+}
+
+.returning,
+.trunkAhead {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-linecap: round;
+}
+
+.returning {
+  stroke-dasharray: 0.01 7;
+  stroke-width: 2.5;
+}
+
+.trunkAhead {
+  stroke-dasharray: 0.01 10;
+  stroke-width: 4;
+}
+
+.returnPoint {
+  fill: var(--color-bg);
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+.loopDrawing .line {
+  stroke: #6a6a69;
+}
+
+.loopDrawing .working {
+  stroke: #858480;
+}
+
+.loopStart {
+  fill: var(--color-text-muted);
+}
+
 /* Under the drawing, so that the highlight does not cover the lines. */
 .lane {
   position: absolute;
@@ -153,6 +192,52 @@
   font: 11px/1.4 var(--font-mono);
 }
 
+.below .fileCount {
+  margin-right: 8px;
+  font: 11px/1.4 var(--font-ui);
+}
+
+/* Above the line that shows the way back. */
+.returns {
+  position: absolute;
+  right: 60px;
+  bottom: calc(50% + 7px);
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loop {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 27px 0 32px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+}
+
+.loop:hover:enabled {
+  background: rgb(255 255 255 / 4%);
+  color: var(--color-text);
+}
+
+/* The line of another loop may go behind the text. */
+.loop span {
+  padding: 0 3px;
+  background: var(--color-bg);
+}
+
+.mergedAt {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
 .details,
 .compactDetails {
   position: absolute;
@@ -194,14 +279,24 @@
 }
 
 /* Over the lane, since a button cannot go inside another. */
-.resume {
+.laneAction {
   position: absolute;
   right: 24px;
   transform: translateY(-50%);
 }
 
+.lane[data-status="Done"] .details,
 .lane[data-status="Stopped"] .details {
   right: 100px;
+}
+
+/* Leaves room for the line that shows the way back. */
+.timeline[data-returning] .compactDetails {
+  right: 45px;
+}
+
+.timeline[data-returning] .panel {
+  right: 62px;
 }
 
 .activity,
@@ -308,7 +403,8 @@
 .timeline[data-composing] .axis,
 .timeline[data-composing] .drawing,
 .timeline[data-composing] .lane,
-.timeline[data-composing] .resume,
+.timeline[data-composing] .laneAction,
+.timeline[data-composing] .loop,
 .timeline[data-composing] .trunkName,
 .timeline[data-composing] .panel {
   opacity: 0.45;
