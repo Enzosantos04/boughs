@@ -1,12 +1,13 @@
-use std::path::Path;
-
 use tauri::{
     State,
     ipc::{Channel, InvokeResponseBody},
 };
 
 use crate::{
-    controllers::dto::{SessionDto, SessionExitDto, TerminalSizeDto},
+    controllers::{
+        dto::{SessionDto, SessionExitDto, TerminalSizeDto},
+        project_controller::valid_folder,
+    },
     domain::{agent::AgentKind, event::SessionEvent, session::SessionId},
     error::AppError,
     services::session_service::SessionService,
@@ -16,17 +17,15 @@ use crate::{
 pub async fn create_session(
     service: State<'_, SessionService>,
     agent: AgentKind,
+    prompt: String,
     repo_path: String,
     size: TerminalSizeDto,
     output: Channel<InvokeResponseBody>,
     exit: Channel<SessionExitDto>,
 ) -> Result<SessionDto, AppError> {
-    let path = Path::new(&repo_path);
-    if !path.is_absolute() || !path.is_dir() {
-        return Err(AppError::InvalidDirectory(repo_path));
-    }
-
-    let (session, mut events) = service.create(agent, repo_path, size.into()).await?;
+    let folder = valid_folder(repo_path)?;
+    let prompt = Some(prompt.trim().to_string()).filter(|prompt| !prompt.is_empty());
+    let (session, mut events) = service.create(agent, prompt, folder, size.into()).await?;
     tauri::async_runtime::spawn(async move {
         while let Some(event) = events.recv().await {
             let sent = match event {
