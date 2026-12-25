@@ -13,7 +13,7 @@ use crate::{
         agent::AgentKind,
         diff::{Diff, FileDiff},
         event::SessionEvent,
-        hook::HookNotice,
+        hook::SessionReport,
         session::{
             Activity, Session, SessionId, SessionOverview, SessionStatus, StatusChange,
             TerminalSize,
@@ -30,7 +30,7 @@ use crate::{
         session_actor::{self, SessionHandle},
     },
     repositories::session_repository::SessionRepository,
-    services::{blocking, worktree_service::WorktreeService},
+    services::{blocking, usage_service::UsageService, worktree_service::WorktreeService},
 };
 
 const EVENT_QUEUE: usize = 64;
@@ -71,9 +71,10 @@ impl SessionService {
     pub async fn start(
         repository: SessionRepository,
         worktrees: Arc<WorktreeService>,
+        usage: Arc<UsageService>,
     ) -> Result<Self, AppError> {
         repository.stop_all().await?;
-        let (hooks, notices) = HookServer::start().await?;
+        let (hooks, reports) = HookServer::start().await?;
         let (updates_tx, updates_rx) = mpsc::unbounded_channel();
         let shared = Arc::new(Shared {
             repository,
@@ -82,7 +83,7 @@ impl SessionService {
             updates: updates_tx,
             changed: watch::Sender::new(()),
         });
-        tokio::spawn(follow(shared.clone(), notices));
+        tokio::spawn(follow(shared.clone(), usage, reports));
         tokio::spawn(save(shared.clone(), updates_rx));
         Ok(Self {
             shared,
@@ -184,10 +185,17 @@ impl SessionService {
         size: TerminalSize,
     ) -> Result<mpsc::Receiver<SessionEvent>, AppError> {
         let hooks = self.shared.hooks.open(session.id);
-        let command = claude::command(claude, session, conversation, &hooks);
-        let process = blocking(move || pty::open(command, size))
-            .await
-            .inspect_err(|_| self.shared.hooks.close(session.id))?;
+        let process = blocking({
+            let (claude, session) = (claude.clone(), session.clone());
+            move || {
+                pty::open(
+                    claude::command(&claude, &session, conversation, &hooks),
+                    size,
+                )
+            }
+        })
+        .await
+        .inspect_err(|_| self.shared.hooks.close(session.id))?;
 
         let (handle, actor_events) = session_actor::spawn(process);
         self.shared.running().insert(
@@ -379,10 +387,22 @@ impl Shared {
 }
 
 /// Applies what Claude Code reports.
-async fn follow(shared: Arc<Shared>, mut notices: mpsc::Receiver<(SessionId, HookNotice)>) {
-    while let Some((id, notice)) = notices.recv().await {
-        shared.follow_conversation(id, notice.conversation_id);
-        shared.update(id, |tracker| tracker.apply(notice));
+async fn follow(
+    shared: Arc<Shared>,
+    usage: Arc<UsageService>,
+    mut reports: mpsc::Receiver<(SessionId, SessionReport)>,
+) {
+    while let Some((id, report)) = reports.recv().await {
+        match report {
+            SessionReport::Notice(notice) => {
+                shared.follow_conversation(id, notice.conversation_id);
+                shared.update(id, |tracker| tracker.apply(notice));
+            }
+            // If the write fails, the next response brings it again.
+            SessionReport::Usage(windows) => {
+                let _ = usage.record(id, windows).await;
+            }
+        }
     }
 }
 
