@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::{agent::AgentKind, worktree::Worktree};
+use crate::domain::{agent::AgentKind, settings::Language, worktree::Worktree};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -133,6 +133,17 @@ impl Session {
 
     pub fn ended_at(&self) -> Option<DateTime<Utc>> {
         (self.status == SessionStatus::Stopped).then_some(self.updated_at)
+    }
+
+    /// The first line of the prompt or, without one, the branch.
+    pub fn title(&self, language: Language) -> String {
+        let prompt = self.prompt.as_deref().and_then(|text| text.lines().next());
+        let branch = || self.worktree.as_ref().map(|worktree| &*worktree.branch);
+        let untitled = match language {
+            Language::English => "Untitled session",
+            Language::Portuguese => "Sessão sem nome",
+        };
+        prompt.or_else(branch).unwrap_or(untitled).to_string()
     }
 
     /// Folder the agent runs in.

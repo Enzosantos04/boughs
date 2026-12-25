@@ -5,7 +5,7 @@ use std::{
 };
 
 use chrono::Utc;
-use tokio::sync::{OnceCell, mpsc, watch};
+use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
 use crate::{
@@ -19,18 +19,21 @@ use crate::{
             TerminalSize,
         },
         status_tracker::StatusTracker,
-        worktree::Worktree,
+        worktree::{KeepReason, StoredWorktree, Worktree},
     },
     error::AppError,
     infra::{
         claude::{self, Conversation},
-        executables::{self, ClaudeExecutable},
+        executables::ClaudeExecutable,
         hook_server::HookServer,
         pty,
         session_actor::{self, SessionHandle},
     },
     repositories::session_repository::SessionRepository,
-    services::{blocking, usage_service::UsageService, worktree_service::WorktreeService},
+    services::{
+        blocking, claude_service::ClaudeService, notification_service::NotificationService,
+        usage_service::UsageService, worktree_service::WorktreeService,
+    },
 };
 
 const EVENT_QUEUE: usize = 64;
@@ -63,7 +66,7 @@ struct Shared {
 pub struct SessionService {
     shared: Arc<Shared>,
     worktrees: Arc<WorktreeService>,
-    claude: OnceCell<ClaudeExecutable>,
+    claude: Arc<ClaudeService>,
 }
 
 impl SessionService {
@@ -71,7 +74,9 @@ impl SessionService {
     pub async fn start(
         repository: SessionRepository,
         worktrees: Arc<WorktreeService>,
+        claude: Arc<ClaudeService>,
         usage: Arc<UsageService>,
+        notifications: Arc<NotificationService>,
     ) -> Result<Self, AppError> {
         repository.stop_all().await?;
         let (hooks, reports) = HookServer::start().await?;
@@ -84,11 +89,11 @@ impl SessionService {
             changed: watch::Sender::new(()),
         });
         tokio::spawn(follow(shared.clone(), usage, reports));
-        tokio::spawn(save(shared.clone(), updates_rx));
+        tokio::spawn(save(shared.clone(), notifications, updates_rx));
         Ok(Self {
             shared,
             worktrees,
-            claude: OnceCell::new(),
+            claude,
         })
     }
 
@@ -109,7 +114,7 @@ impl SessionService {
         }
 
         // Before the worktree, so a missing Claude leaves nothing to undo.
-        let claude = self.claude().await?;
+        let claude = self.claude.executable().await?;
         let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;
         let session = Session::new(agent, prompt, repo_path.clone(), worktree.clone());
         if let Err(error) = self.shared.repository.insert(&session).await {
@@ -138,6 +143,11 @@ impl SessionService {
         if self.shared.running().contains_key(&id) {
             return Err(AppError::SessionOpen);
         }
+        // It may have been deleted to free up space.
+        if let Some(worktree) = session.worktree.clone() {
+            let repo_path = session.repo_path.clone();
+            self.worktrees.restore(repo_path, worktree).await?;
+        }
         let folder = session.working_dir().to_string();
         if !blocking({
             let folder = folder.clone();
@@ -147,7 +157,7 @@ impl SessionService {
         {
             return Err(AppError::FolderMissing(folder));
         }
-        let claude = self.claude().await?;
+        let claude = self.claude.executable().await?;
 
         // Without a prompt there is no conversation to go back to, so it starts over.
         // The history does not tell if the hooks are off or did not exist yet.
@@ -167,13 +177,6 @@ impl SessionService {
             let _ = repository.change_status(id, stopped).await;
         }
         opened
-    }
-
-    async fn claude(&self) -> Result<&ClaudeExecutable, AppError> {
-        // Only success is cached: after an error, the user can install it and try again.
-        self.claude
-            .get_or_try_init(|| blocking(executables::find_claude))
-            .await
     }
 
     /// Starts the process of a session that is already saved.
@@ -332,6 +335,51 @@ impl SessionService {
         }
     }
 
+    /// Where the worktrees are.
+    pub fn worktree_folder(&self) -> &Path {
+        self.worktrees.dir()
+    }
+
+    /// Every worktree on the disk, even of sessions that are not on the list.
+    /// The largest first.
+    pub async fn worktrees(&self) -> Result<Vec<StoredWorktree>, AppError> {
+        let sessions = self.shared.repository.with_worktree().await?;
+        let worktrees = sessions
+            .iter()
+            .filter_map(|session| session.worktree.clone())
+            .collect();
+        let found = self.worktrees.inspect(worktrees).await?;
+        let running = self.shared.running();
+        let mut stored: Vec<_> = sessions
+            .into_iter()
+            .zip(found)
+            .filter_map(|(session, found)| {
+                let (size, kept) = found?;
+                let open = running.contains_key(&session.id);
+                Some(StoredWorktree {
+                    session,
+                    size,
+                    kept: open.then_some(KeepReason::SessionOpen).or(kept),
+                })
+            })
+            .collect();
+        stored.sort_by_key(|worktree| std::cmp::Reverse(worktree.size));
+        Ok(stored)
+    }
+
+    /// Frees the space of a worktree. The branch stays, and resuming the
+    /// session brings the folder back.
+    pub async fn delete_worktree(&self, id: SessionId) -> Result<(), AppError> {
+        let sessions = self.shared.repository.with_worktree().await?;
+        let session = sessions.into_iter().find(|session| session.id == id);
+        let session = session.ok_or(AppError::SessionNotFound)?;
+        let worktree = session.worktree.ok_or(AppError::NoWorktree)?;
+        if self.shared.running().contains_key(&id) {
+            return Err(AppError::SessionRunning);
+        }
+        self.worktrees.delete(session.repo_path, worktree).await
+    }
+
     pub fn stop_all(&self) {
         for (_, running) in self.shared.running().drain() {
             let _ = running.handle.stop();
@@ -406,11 +454,20 @@ async fn follow(
     }
 }
 
-async fn save(shared: Arc<Shared>, mut updates: mpsc::UnboundedReceiver<Update>) {
+async fn save(
+    shared: Arc<Shared>,
+    notifications: Arc<NotificationService>,
+    mut updates: mpsc::UnboundedReceiver<Update>,
+) {
     while let Some(update) = updates.recv().await {
         // If a write fails, `list` still shows the current status. Only the history has a gap.
         let _ = match update {
-            Update::Status(id, change) => shared.repository.change_status(id, change).await,
+            Update::Status(id, change) => {
+                if let Ok(Some(session)) = shared.repository.find(id).await {
+                    notifications.session_changed(&session, change.status).await;
+                }
+                shared.repository.change_status(id, change).await
+            }
             Update::Conversation(id, conversation_id) => {
                 shared
                     .repository

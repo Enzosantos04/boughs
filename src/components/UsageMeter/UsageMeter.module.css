@@ -26,13 +26,3 @@
 .percent {
   color: var(--color-text);
 }
-
-.track {
-  stroke: var(--color-line-ended);
-  stroke-width: 2;
-}
-
-.used {
-  stroke: var(--color-text);
-  stroke-linecap: round;
-}

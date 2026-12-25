@@ -25,6 +25,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
 portable-pty = "0.9.0"
 thiserror = "2.0.24"
 which = "8.0.7"
@@ -34,6 +36,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 serde_json = "1.0.157"
+tauri-plugin-updater = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

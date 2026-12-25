@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    sync::{Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError},
 };
 
 use chrono::Utc;
@@ -18,12 +18,13 @@ use crate::{
         executables::{self, CodexExecutable},
     },
     repositories::usage_repository::UsageRepository,
-    services::blocking,
+    services::{blocking, notification_service::NotificationService},
 };
 
 /// How much of the user's plans was used.
 pub struct UsageService {
     repository: UsageRepository,
+    notifications: Arc<NotificationService>,
     /// What each session last said about each limit.
     reported: Mutex<HashMap<(SessionId, u32), UsageWindow>>,
     /// `None` if it is not installed.
@@ -32,9 +33,10 @@ pub struct UsageService {
 }
 
 impl UsageService {
-    pub fn new(repository: UsageRepository) -> Self {
+    pub fn new(repository: UsageRepository, notifications: Arc<NotificationService>) -> Self {
         Self {
             repository,
+            notifications,
             reported: Mutex::default(),
             codex: OnceCell::new(),
             changed: watch::Sender::new(()),
@@ -64,13 +66,34 @@ impl UsageService {
         if news.is_empty() {
             return Ok(());
         }
-        let updated_at = Utc::now();
-        for window in news {
-            let usage = Usage { window, updated_at };
-            self.repository.save(AgentKind::Claude, usage).await?;
-        }
+        self.save(AgentKind::Claude, news).await?;
         self.changed.send_replace(());
         Ok(())
+    }
+
+    /// Notifies when a limit goes over the mark, once until it resets.
+    async fn save(
+        &self,
+        agent: AgentKind,
+        windows: Vec<UsageWindow>,
+    ) -> Result<Vec<Usage>, AppError> {
+        let updated_at = Utc::now();
+        let before = self.repository.list(agent).await?;
+        let was_high = |minutes| {
+            before.iter().any(|Usage { window, .. }| {
+                window.minutes == minutes && window.is_high() && window.resets_at > updated_at
+            })
+        };
+        let mut saved = Vec::new();
+        for window in windows {
+            let usage = Usage { window, updated_at };
+            self.repository.save(agent, usage).await?;
+            if window.is_high() && window.resets_at > updated_at && !was_high(window.minutes) {
+                self.notifications.usage_is_high(agent, &window).await;
+            }
+            saved.push(usage);
+        }
+        Ok(saved)
     }
 
     /// As of the last response of any session. Leaves out limits that have reset
@@ -89,8 +112,7 @@ impl UsageService {
             return Ok(Vec::new());
         };
         let result = blocking(move || codex::rate_limits(&codex)).await?;
-        let updated_at = Utc::now();
-        let windows = usage::from_codex(&result).into_iter();
-        Ok(windows.map(|window| Usage { window, updated_at }).collect())
+        self.save(AgentKind::Codex, usage::from_codex(&result))
+            .await
     }
 }

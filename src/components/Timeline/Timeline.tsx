@@ -11,8 +11,9 @@ import {
 } from "../../format";
 import { useDiff } from "../../hooks/useDiff";
 import { useNow } from "../../hooks/useNow";
+import { useSettings } from "../../hooks/useSettings";
 import { useSize } from "../../hooks/useSize";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import { shortcutLabels } from "../../platform";
 import { Button } from "../Button/Button";
 import { LineCounts } from "../ChangedFiles/LineCounts";
@@ -60,7 +61,8 @@ export function Timeline({
 }: TimelineProps) {
   const now = useNow();
   const [scrollRef, size] = useSize<HTMLDivElement>();
-  const layout = size && computeLayout({ sessions, openId, now, ...size });
+  const { timelineRange: range } = useSettings();
+  const layout = size && computeLayout({ sessions, openId, range, now, ...size });
   const merged = sessions.filter(({ mergedAt }) => mergedAt);
   const returning = reviewing && openId !== null;
 

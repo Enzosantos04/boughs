@@ -7,6 +7,13 @@ pub struct Project {
     pub branch: String,
 }
 
+/// A repository where the user has run Claude Code, outside Boughs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestedProject {
+    pub path: String,
+    pub used_at: DateTime<Utc>,
+}
+
 /// A project the user has opened before.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecentProject {

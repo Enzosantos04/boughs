@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { Session } from "../../api/sessions";
-import { isBusy } from "../../format";
+import { errorMessage, isBusy } from "../../format";
 import { useMergeSession } from "../../hooks/useMergeSession";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import { Button } from "../Button/Button";
 import styles from "./MergeForm.module.css";
 
@@ -31,7 +31,7 @@ export function MergeForm({ session, uncommitted }: MergeFormProps) {
     >
       {merge.error ? (
         <p role="alert" className={styles.error}>
-          {String(merge.error)}
+          {errorMessage(merge.error)}
         </p>
       ) : (
         <p className={styles.hint}>{hint}</p>

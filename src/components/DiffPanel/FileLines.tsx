@@ -1,6 +1,6 @@
 import { memo } from "react";
 import type { DiffLine, FileDiff } from "../../api/diff";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import styles from "./FileLines.module.css";
 
 /** Memoized: there may be thousands of lines. */

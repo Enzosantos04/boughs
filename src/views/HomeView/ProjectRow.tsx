@@ -10,7 +10,7 @@ import {
   sessionTitle,
   statusSentence,
 } from "../../format";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import styles from "./ProjectRow.module.css";
 
 const FIRST_LANE = 24;
@@ -24,11 +24,11 @@ const LOOPS = { first: 18, pitch: 12, bottom: 18 };
 const BOTTOM = 32;
 
 const COUNTS: [SessionStatus, (count: number) => string][] = [
-  ["NeedsYou", text.needsYouCount],
-  ["Failed", text.failedCount],
-  ["Starting", text.startingCount],
-  ["Working", text.workingCount],
-  ["Done", text.finishedCount],
+  ["NeedsYou", (count) => text.needsYouCount(count)],
+  ["Failed", (count) => text.failedCount(count)],
+  ["Starting", (count) => text.startingCount(count)],
+  ["Working", (count) => text.workingCount(count)],
+  ["Done", (count) => text.finishedCount(count)],
 ];
 
 interface ProjectRowProps {

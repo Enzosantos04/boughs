@@ -1,15 +1,25 @@
 use std::{
-    env, fs,
+    env,
+    fs::{self, File},
+    io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
 };
 
+use chrono::{DateTime, Utc};
 use portable_pty::CommandBuilder;
+use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
     domain::session::Session,
-    infra::{executables::ClaudeExecutable, hook_server::HookEndpoint, status_line},
+    error::AppError,
+    infra::{
+        executables::{ClaudeExecutable, hide_console},
+        hook_server::HookEndpoint,
+        status_line,
+    },
 };
 
 /// The token goes in the environment because other users can see command lines.
@@ -69,6 +79,89 @@ fn is_saved_in(config: &Path, id: Uuid) -> bool {
     projects
         .flatten()
         .any(|project| project.path().join(&file).is_file())
+}
+
+/// The folder of a conversation is in its first lines.
+const FOLDER_WITHIN: u64 = 256 * 1024;
+
+/// Folders where the user has run Claude Code and when, the last one first.
+/// Reads nothing else from the conversations. Blocks.
+pub fn recent_folders() -> Vec<(PathBuf, DateTime<Utc>)> {
+    config_dir().map_or_else(Vec::new, |config| recent_folders_in(&config))
+}
+
+fn recent_folders_in(config: &Path) -> Vec<(PathBuf, DateTime<Utc>)> {
+    let Ok(projects) = fs::read_dir(config.join("projects")) else {
+        return Vec::new();
+    };
+    let mut folders: Vec<_> = projects
+        .flatten()
+        .filter_map(|project| {
+            let mut conversations: Vec<_> = fs::read_dir(project.path())
+                .ok()?
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| {
+                    path.extension()
+                        .is_some_and(|extension| extension == "jsonl")
+                })
+                .filter_map(|path| Some((fs::metadata(&path).ok()?.modified().ok()?, path)))
+                .collect();
+            conversations.sort_unstable_by(|a, b| b.cmp(a));
+            let used_at = conversations.first()?.0.into();
+            let folder = conversations.iter().find_map(|(_, path)| folder_of(path))?;
+            Some((folder, used_at))
+        })
+        .collect();
+    folders.sort_unstable_by_key(|(_, used_at)| std::cmp::Reverse(*used_at));
+    folders
+}
+
+/// Not in the name of the project folder: there, `/` and `-` look the same.
+fn folder_of(conversation: &Path) -> Option<PathBuf> {
+    #[derive(Deserialize)]
+    struct Line {
+        cwd: Option<PathBuf>,
+    }
+    let start = File::open(conversation).ok()?.take(FOLDER_WITHIN);
+    BufReader::new(start)
+        .lines()
+        .map_while(Result::ok)
+        .find_map(|line| serde_json::from_str::<Line>(&line).ok()?.cwd)
+}
+
+/// Asks Claude Code. The answer has no credentials. Blocks.
+pub fn is_signed_in(claude: &ClaudeExecutable) -> Result<bool, AppError> {
+    let output = auth_command(claude, "status")
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|error| AppError::Internal(error.to_string()))?;
+    // Being signed out is also an error code.
+    let status: Value = serde_json::from_slice(&output.stdout)
+        .map_err(|error| AppError::Internal(format!("claude auth status: {error}")))?;
+    Ok(status["loggedIn"] == true)
+}
+
+/// Opens the browser. The process ends when the user finishes there. Blocks.
+pub fn sign_in(claude: &ClaudeExecutable) -> Result<Child, AppError> {
+    auth_command(claude, "login")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| AppError::Internal(error.to_string()))
+}
+
+fn auth_command(claude: &ClaudeExecutable, action: &str) -> Command {
+    let mut command = Command::new(&claude.program);
+    command
+        .args(["auth", action])
+        .env("PATH", &claude.search_path)
+        .stdin(Stdio::null());
+    for name in PARENT_SESSION_VARS {
+        command.env_remove(name);
+    }
+    hide_console(&mut command);
+    command
 }
 
 /// Blocks, because it reads the user's settings.
@@ -137,5 +230,31 @@ mod tests {
         fs::write(project.join(format!("{saved}.jsonl")), "").unwrap();
         assert!(is_saved_in(config.path(), saved));
         assert!(!is_saved_in(config.path(), unknown));
+    }
+
+    #[test]
+    fn finds_where_claude_code_was_used() {
+        let config = tempfile::TempDir::new().unwrap();
+        assert_eq!(recent_folders_in(config.path()), []);
+
+        let save = |project: &str, name: &str, content: &str, age: u64| {
+            let folder = config.path().join("projects").join(project);
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join(name), content).unwrap();
+            let time = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+            let file = File::options().write(true).open(folder.join(name)).unwrap();
+            file.set_modified(time).unwrap();
+        };
+        let with_folder = |cwd| format!("not json\n{{\"type\":\"mode\"}}\n{{\"cwd\":\"{cwd}\"}}\n");
+        save("-code-a-b", "old.jsonl", &with_folder("/code/a-b"), 500);
+        // The last conversation may not have the folder yet.
+        save("-code-a-b", "new.jsonl", "{\"type\":\"mode\"}", 10);
+        save("-code-c", "one.jsonl", &with_folder("/code/c"), 100);
+        save("-code-d", "notes.txt", &with_folder("/code/d"), 1);
+        save("-code-e", "empty.jsonl", "", 1);
+
+        let folders = recent_folders_in(config.path());
+        let paths: Vec<_> = folders.iter().map(|(path, _)| path.as_path()).collect();
+        assert_eq!(paths, [Path::new("/code/a-b"), Path::new("/code/c")]);
     }
 }

@@ -1,12 +1,40 @@
 import type { Activity, Session } from "./api/sessions";
-import { text } from "./i18n/en";
+import type { AppError, ErrorDetails } from "./api/errors";
+import { locale, text } from "./i18n";
 
 const timeFormat = new Intl.DateTimeFormat("en", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
 });
-const dayFormat = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+/** In the language of the app, not of the system. */
+function formatDay(date: Date) {
+  return date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+}
+
+/** In the units of the system, where 1 GB has 1000 MB. */
+export function formatSize(bytes: number) {
+  const units = ["KB", "MB", "GB"];
+  let size = bytes / 1000;
+  let unit = 0;
+  while (size >= 999.5 && unit < units.length - 1) {
+    size /= 1000;
+    unit += 1;
+  }
+  const digits = size < 10 ? 1 : 0;
+  return `${size.toLocaleString(locale, { maximumFractionDigits: digits })} ${units[unit]}`;
+}
+
+/** Errors from Rust say which one they are, to be shown in other languages. */
+export function errorMessage(error: unknown) {
+  if (!isAppError(error)) return String(error);
+  const translate = text.errors[error.kind] as ((detail: unknown) => string) | undefined;
+  return translate?.(error.detail) ?? error.message;
+}
+
+function isAppError(error: unknown): error is AppError<keyof ErrorDetails> {
+  return typeof error === "object" && error !== null && "kind" in error;
+}
 
 export function formatTime(date: Date | number) {
   return timeFormat.format(date);
@@ -18,7 +46,7 @@ export function formatMoment(iso: string) {
   const time = formatTime(date);
   return date.toDateString() === new Date().toDateString()
     ? time
-    : `${time}, ${dayFormat.format(date)}`;
+    : `${time}, ${formatDay(date)}`;
 }
 
 /** When a project was last opened. */
@@ -28,7 +56,15 @@ export function openedSentence(iso: string, now: number) {
   yesterday.setDate(yesterday.getDate() - 1);
   if (date.toDateString() === new Date(now).toDateString()) return text.openedAt(formatTime(date));
   if (date.toDateString() === yesterday.toDateString()) return text.openedYesterday;
-  return text.openedOn(dayFormat.format(date));
+  return text.openedOn(formatDay(date));
+}
+
+/** Counts midnights, not periods of 24 hours. */
+export function daysAgo(iso: string, now: number) {
+  const midnight = (time: number | string) => new Date(time).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(iso)) / 86_400_000);
+  if (days <= 0) return text.today;
+  return days === 1 ? text.yesterday : text.daysAgo(days);
 }
 
 /** `null` for less than a minute. */
@@ -74,7 +110,13 @@ export function isBusy({ status }: Session) {
 }
 
 /** The first line of the prompt names the session. */
-export function sessionTitle({ prompt, worktree }: Session) {
+export function sessionTitle({
+  prompt,
+  worktree,
+}: {
+  prompt: string | null;
+  worktree: { branch: string } | null;
+}) {
   return prompt?.split("\n", 1)[0] ?? worktree?.branch ?? text.untitled;
 }
 

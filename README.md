@@ -19,7 +19,7 @@ Boughs is a desktop app for working with several coding agents at once. Each ses
 The name means *branches*, as in a tree, and rhymes with "cows".
 
 > [!NOTE]
-> Boughs is in early development. There are no installers yet, so you [run it from source](#getting-started). The [roadmap](#roadmap) shows what works today and what comes next.
+> Boughs is in early development. There is an [installer](#install) for Macs with Apple silicon. On other systems, you [run it from source](#run-from-source). The [roadmap](#roadmap) shows what works today and what comes next.
 
 ## Features
 
@@ -63,11 +63,26 @@ Choose a git repository to begin.
 | --- | --- |
 | [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer, already signed in |
 | Git | Any recent version |
+
+### Install
+
+For Macs with Apple silicon:
+
+1. Download [`Boughs.dmg`](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs.dmg).
+2. Open it and drag Boughs to Applications.
+3. Open Boughs. The first time, macOS blocks it, because the app is not notarized by Apple. Go to System Settings, Privacy & Security, and choose Open Anyway.
+
+From then on, Boughs [updates itself](#updates) when you ask.
+
+### Run from source
+
+You also need:
+
+| Tool | Version |
+| --- | --- |
 | Node.js | 22.12 or newer |
 | Rust | Stable, 1.101 is the version used in CI |
 | Tauri system libraries | See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system |
-
-### Run from source
 
 ```sh
 git clone https://github.com/Enzosantos04/boughs.git
@@ -84,7 +99,7 @@ Boughs is developed and used on macOS. On Linux it compiles and passes the full 
 
 ## How it works
 
-1. You choose a repository and start a session.
+1. You choose a repository and start a session. The first time, Boughs tells you if Claude Code or Git is missing.
 2. Boughs creates a branch, such as `boughs/fix-the-login-form-1a2b3c4d`, and a worktree for it in the app's data folder.
 3. Claude Code opens in that worktree. The first time, it may ask whether you trust the repository.
 4. The agent works there. Your folder and your current branch are not touched.
@@ -97,7 +112,15 @@ Some details worth knowing:
 - Ports and databases are shared by every session. Only the files are isolated.
 - To merge, your folder must be on the branch the session started from, without uncommitted changes. If it is not, Boughs says so and changes nothing.
 - A merged session can be resumed and merged again.
-- Merging a session, ending it or removing it from the list keeps its branch and worktree. To delete them, use `git worktree remove` and `git branch -D`.
+- Merging a session, ending it or removing it from the list keeps its branch and worktree. To free up the space, open the settings and choose the worktrees to delete: the branch stays, and resuming the session brings the folder back. Boughs does not delete one with changes that are not in a commit.
+
+### Settings
+
+Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
+
+### Updates
+
+A copy that came from a release tells you in the footer when there is a new version, and only installs it when you ask. Your sessions, worktrees and settings stay. Open sessions end, and you can resume them. If the new version changes the database, Boughs first saves a copy of it in the `backups` folder. For now, releases are only for Macs with Apple silicon. A copy built from source does not follow them well: its version is always 0.1.0.
 
 ### Usage of your plans
 
@@ -115,6 +138,7 @@ Boughs never reads your credentials. On Windows, the usage of Claude is not show
 | New session | `Cmd+N` | `Ctrl+Shift+N` |
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
 | Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
+| Open the settings | `Cmd+,` | `Ctrl+Shift+,` |
 | Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |
 
 ### Where your data is
@@ -138,7 +162,10 @@ Boughs never reads your credentials. On Windows, the usage of Claude is not show
 - [x] Usage of the Claude and Codex plans
 - [x] Diff and merge
 - [x] Resume sessions, even after reopening the app
-- [ ] Settings and interface in Portuguese
+- [x] Settings and interface in Portuguese
+- [x] Updates from inside the app
+- [x] Installer for macOS
+- [ ] Installers for Windows and Linux
 - [ ] Codex and OpenCode
 
 ## Development

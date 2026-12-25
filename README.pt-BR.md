@@ -19,7 +19,7 @@ O Boughs é um app de desktop para trabalhar com vários agentes de código ao m
 O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 > [!NOTE]
-> O Boughs está no começo do desenvolvimento. Ainda não há instaladores, então é preciso [rodar a partir do código](#como-começar). O [roteiro](#roteiro) mostra o que já funciona e o que vem a seguir.
+> O Boughs está no começo do desenvolvimento. Há um [instalador](#instalar) para Macs com Apple silicon. Nos outros sistemas, é preciso [rodar a partir do código](#rodar-a-partir-do-código). O [roteiro](#roteiro) mostra o que já funciona e o que vem a seguir.
 
 ## Recursos
 
@@ -63,11 +63,26 @@ Escolha um repositório git para começar.
 | --- | --- |
 | [Claude Code](https://code.claude.com/docs) | 2.1.335 ou mais nova, com o login já feito |
 | Git | Qualquer versão recente |
+
+### Instalar
+
+Para Macs com Apple silicon:
+
+1. Baixe o [`Boughs.dmg`](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs.dmg).
+2. Abra o arquivo e arraste o Boughs para Aplicativos.
+3. Abra o Boughs. Na primeira vez, o macOS bloqueia, porque o app não é notarizado pela Apple. Vá em Ajustes do Sistema, Privacidade e Segurança, e escolha Abrir Mesmo Assim.
+
+Daí em diante, o Boughs [se atualiza](#atualizações) quando você pedir.
+
+### Rodar a partir do código
+
+Você também precisa de:
+
+| Ferramenta | Versão |
+| --- | --- |
 | Node.js | 22.12 ou mais nova |
 | Rust | Estável, a CI usa a 1.101 |
 | Bibliotecas de sistema do Tauri | Veja os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/) para o seu sistema |
-
-### Rodar a partir do código
 
 ```sh
 git clone https://github.com/Enzosantos04/boughs.git
@@ -84,7 +99,7 @@ O Boughs é desenvolvido e usado no macOS. No Linux, ele compila e passa em todo
 
 ## Como funciona
 
-1. Você escolhe um repositório e inicia uma sessão.
+1. Você escolhe um repositório e inicia uma sessão. Na primeira vez, o Boughs avisa se o Claude Code ou o Git não foi encontrado.
 2. O Boughs cria uma branch, como `boughs/corrige-o-formulário-de-login-1a2b3c4d`, e um worktree para ela na pasta de dados do app.
 3. O Claude Code abre nesse worktree. Na primeira vez, ele pode perguntar se você confia no repositório.
 4. O agente trabalha ali. A sua pasta e a sua branch atual não são alteradas.
@@ -97,7 +112,15 @@ Alguns detalhes importantes:
 - Portas e bancos de dados são os mesmos para todas as sessões. Só os arquivos ficam isolados.
 - Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
 - Uma sessão que já passou pelo merge pode ser retomada e passar por outro.
-- Fazer o merge de uma sessão, encerrá-la ou removê-la da lista não apaga a branch nem o worktree. Para apagar, use `git worktree remove` e `git branch -D`.
+- Fazer o merge de uma sessão, encerrá-la ou removê-la da lista não apaga a branch nem o worktree. Para liberar espaço, abra as configurações e escolha os worktrees que quer apagar: a branch fica, e retomar a sessão traz a pasta de volta. O Boughs não apaga um worktree com mudanças sem commit.
+
+### Configurações
+
+Abra pela engrenagem ou com `Cmd+,`. Você escolhe o idioma, inglês ou português, os avisos, quanto tempo a linha do tempo mostra e se o uso aparece no rodapé. Também vê qual Claude Code e qual Git estão em uso e quanto espaço os worktrees ocupam.
+
+### Atualizações
+
+Uma cópia que veio de um release avisa no rodapé quando há uma versão nova e só instala quando você pede. As suas sessões, worktrees e configurações ficam. As sessões abertas são encerradas, e você pode retomá-las. Se a versão nova mudar o banco de dados, o Boughs antes salva uma cópia dele na pasta `backups`. Por enquanto, os releases são só para Macs com Apple silicon. Uma cópia compilada a partir do código não os acompanha bem: a versão dela é sempre 0.1.0.
 
 ### Uso dos seus planos
 
@@ -115,6 +138,7 @@ O Boughs nunca lê as suas credenciais. No Windows, o uso do Claude ainda não a
 | Nova sessão | `Cmd+N` | `Ctrl+Shift+N` |
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
 | Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
+| Abrir as configurações | `Cmd+,` | `Ctrl+Shift+,` |
 | Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
 
 ### Onde ficam os seus dados
@@ -138,7 +162,10 @@ O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, d
 - [x] Uso dos planos do Claude e do Codex
 - [x] Diff e merge
 - [x] Retomar sessões, mesmo depois de reabrir o app
-- [ ] Configurações e interface em português
+- [x] Configurações e interface em português
+- [x] Atualizações por dentro do app
+- [x] Instalador para macOS
+- [ ] Instaladores para Windows e Linux
 - [ ] Codex e OpenCode
 
 ## Desenvolvimento

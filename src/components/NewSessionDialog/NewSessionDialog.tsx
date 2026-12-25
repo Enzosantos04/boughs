@@ -3,7 +3,8 @@ import type { AgentKind } from "../../api/agents";
 import { useAgents } from "../../hooks/useAgents";
 import { useCreateSession } from "../../hooks/useCreateSession";
 import { useOpenProject } from "../../hooks/useOpenProject";
-import { text } from "../../i18n/en";
+import { errorMessage } from "../../format";
+import { text } from "../../i18n";
 import { AgentPicker } from "../AgentPicker/AgentPicker";
 import { Button } from "../Button/Button";
 import styles from "./NewSessionDialog.module.css";
@@ -78,7 +79,7 @@ export function NewSessionDialog({ projectPath, onCreated, onClose }: NewSession
         <AgentPicker agents={agents} value={agent} onChange={setChosenAgent} />
         {error && (
           <p role="alert" className={styles.error}>
-            {String(error)}
+            {errorMessage(error)}
           </p>
         )}
         <footer className={styles.footer}>

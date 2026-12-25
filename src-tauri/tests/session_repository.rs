@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use boughs_lib::{
     domain::{
         agent::AgentKind,
@@ -6,9 +8,13 @@ use boughs_lib::{
     },
     error::AppError,
     infra::database,
-    repositories::{session_repository::SessionRepository, usage_repository::UsageRepository},
+    repositories::{
+        session_repository::SessionRepository, settings_repository::SettingsRepository,
+        usage_repository::UsageRepository,
+    },
     services::{
-        session_service::SessionService, usage_service::UsageService,
+        notification_service::NotificationService, session_service::SessionService,
+        settings_service::SettingsService, usage_service::UsageService,
         worktree_service::WorktreeService,
     },
 };
@@ -25,11 +31,21 @@ async fn start(dir: &TempDir, repository: &SessionRepository) -> SessionService 
     let pool = database::open(&dir.path().join("data").join("boughs.db"))
         .await
         .unwrap();
-    let usage = UsageService::new(UsageRepository::new(pool)).into();
-    let worktrees = WorktreeService::new(dir.path().join("worktrees")).into();
-    SessionService::start(repository.clone(), worktrees, usage)
+    let settings = SettingsService::load(SettingsRepository::new(pool.clone()))
         .await
-        .unwrap()
+        .unwrap();
+    let notifications = Arc::new(NotificationService::new(Arc::new(settings)).0);
+    let usage = UsageService::new(UsageRepository::new(pool), notifications.clone()).into();
+    let worktrees = WorktreeService::new(dir.path().join("worktrees")).into();
+    SessionService::start(
+        repository.clone(),
+        worktrees,
+        Arc::default(),
+        usage,
+        notifications,
+    )
+    .await
+    .unwrap()
 }
 
 fn session(path: &str) -> Session {

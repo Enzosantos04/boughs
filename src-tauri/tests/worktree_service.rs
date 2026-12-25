@@ -4,7 +4,9 @@ mod common;
 
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
-use boughs_lib::{error::AppError, services::worktree_service::WorktreeService};
+use boughs_lib::{
+    domain::worktree::KeepReason, error::AppError, services::worktree_service::WorktreeService,
+};
 use common::{git, repository};
 use tempfile::TempDir;
 
@@ -114,4 +116,64 @@ async fn rejects_folders_it_cannot_branch_from() {
     assert!(matches!(result, Err(AppError::DetachedHead)));
 
     assert!(is_empty(&data));
+}
+
+#[tokio::test]
+async fn frees_the_space_of_a_worktree_without_losing_work() {
+    let (repo, data) = (repository(), TempDir::new().unwrap());
+    let service = service(&data);
+    let (root, worktree) = service.create(text(repo.path()), None).await.unwrap();
+    let dir = Path::new(&worktree.path);
+    let kept = async || {
+        let found = service.inspect(vec![worktree.clone()]).await.unwrap();
+        found[0].map(|(_, kept)| kept)
+    };
+    let delete = async || service.delete(root.clone(), worktree.clone()).await;
+    let restore = async || service.restore(root.clone(), worktree.clone()).await;
+
+    fs::write(dir.join("work.txt"), "work").unwrap();
+    assert_eq!(kept().await, Some(Some(KeepReason::Uncommitted)));
+    assert!(matches!(delete().await, Err(AppError::WorktreeHasChanges)));
+
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "--quiet", "-m", "work"]);
+    git(dir, &["switch", "--quiet", "--detach"]);
+    assert_eq!(kept().await, Some(Some(KeepReason::OtherBranch)));
+    assert!(matches!(
+        delete().await,
+        Err(AppError::WorktreeOnOtherBranch)
+    ));
+
+    git(dir, &["switch", "--quiet", &worktree.branch]);
+    assert_eq!(kept().await, Some(None));
+    delete().await.unwrap();
+    assert!(!dir.exists());
+    assert_eq!(kept().await, None);
+
+    restore().await.unwrap();
+    assert_eq!(fs::read_to_string(dir.join("work.txt")).unwrap(), "work");
+    assert_eq!(git(dir, &["branch", "--show-current"]), worktree.branch);
+    // With the folder in place, there is nothing to do.
+    restore().await.unwrap();
+
+    delete().await.unwrap();
+    git(repo.path(), &["branch", "--quiet", "-D", &worktree.branch]);
+    assert!(matches!(restore().await, Err(AppError::FolderMissing(_))));
+}
+
+#[tokio::test]
+async fn measures_the_space_of_a_worktree() {
+    let (repo, data) = (repository(), TempDir::new().unwrap());
+    let service = service(&data);
+    let (_, worktree) = service.create(text(repo.path()), None).await.unwrap();
+    let size = async || {
+        service.inspect(vec![worktree.clone()]).await.unwrap()[0]
+            .unwrap()
+            .0
+    };
+    let before = size().await;
+    let inner = Path::new(&worktree.path).join("inner");
+    fs::create_dir(&inner).unwrap();
+    fs::write(inner.join("large"), vec![1; 1 << 20]).unwrap();
+    assert!(size().await >= before + (1 << 20));
 }

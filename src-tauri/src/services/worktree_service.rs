@@ -7,10 +7,10 @@ use crate::{
     domain::{
         diff::{Diff, FileDiff},
         project::Project,
-        worktree::Worktree,
+        worktree::{KeepReason, Worktree},
     },
     error::AppError,
-    infra::git::Git,
+    infra::{disk, git::Git},
     services::blocking,
 };
 
@@ -37,6 +37,16 @@ impl WorktreeService {
             merging: Mutex::default(),
             comparing: Semaphore::new(PARALLEL_DIFFS),
         }
+    }
+
+    /// Where the worktrees are.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// Where git is. Fails if it is not installed.
+    pub async fn git_program(&self) -> Result<PathBuf, AppError> {
+        Ok(self.git().await?.program().to_path_buf())
     }
 
     /// The repository that contains `folder`, if sessions can start from it.
@@ -132,6 +142,55 @@ impl WorktreeService {
         blocking(move || merge(&git, &repo_path, &worktree, message.as_deref())).await
     }
 
+    /// The space each one takes and why it has to stay, if it does. `None` if
+    /// its folder is gone.
+    pub async fn inspect(
+        &self,
+        worktrees: Vec<Worktree>,
+    ) -> Result<Vec<Option<(u64, Option<KeepReason>)>>, AppError> {
+        let git = self.git().await?;
+        blocking(move || {
+            let inspect = |worktree: &Worktree| {
+                let path = Path::new(&worktree.path);
+                path.is_dir()
+                    .then(|| (disk::folder_size(path), keep_reason(&git, worktree)))
+            };
+            Ok(worktrees.iter().map(inspect).collect())
+        })
+        .await
+    }
+
+    /// Deletes the folder and keeps the branch, so `restore` can bring it back.
+    /// Refuses if something would be lost, except for files that git ignores.
+    pub async fn delete(&self, repo_path: String, worktree: Worktree) -> Result<(), AppError> {
+        let git = self.git().await?;
+        blocking(move || {
+            require_folder(&repo_path)?;
+            require_folder(&worktree.path)?;
+            match keep_reason(&git, &worktree) {
+                Some(KeepReason::OtherBranch) => Err(AppError::WorktreeOnOtherBranch),
+                Some(KeepReason::Uncommitted) => Err(AppError::WorktreeHasChanges),
+                // If git could not read it, it will not delete it either, and says why.
+                _ => git.remove_clean_worktree(&repo_path, &worktree),
+            }
+        })
+        .await
+    }
+
+    /// Creates the folder again if it was deleted, with what is in the branch.
+    pub async fn restore(&self, repo_path: String, worktree: Worktree) -> Result<(), AppError> {
+        let git = self.git().await?;
+        blocking(move || {
+            if Path::new(&worktree.path).is_dir() {
+                return Ok(());
+            }
+            // The repository or the branch may be gone too.
+            git.restore_worktree(&repo_path, &worktree)
+                .map_err(|_| AppError::FolderMissing(worktree.path))
+        })
+        .await
+    }
+
     /// Only for a worktree nobody has used yet: whatever is in the folder is lost.
     pub async fn discard(&self, repo_path: String, worktree: Worktree) -> Result<(), AppError> {
         let git = self.git().await?;
@@ -156,6 +215,19 @@ fn require_folder(path: &str) -> Result<(), AppError> {
         Ok(())
     } else {
         Err(AppError::FolderMissing(path.to_string()))
+    }
+}
+
+fn keep_reason(git: &Git, worktree: &Worktree) -> Option<KeepReason> {
+    match git.current_branch(&worktree.path) {
+        Ok(Some(branch)) if branch == worktree.branch => {}
+        Ok(_) => return Some(KeepReason::OtherBranch),
+        Err(_) => return Some(KeepReason::Unknown),
+    }
+    match git.has_changes(&worktree.path, true) {
+        Ok(false) => None,
+        Ok(true) => Some(KeepReason::Uncommitted),
+        Err(_) => Some(KeepReason::Unknown),
     }
 }
 

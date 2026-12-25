@@ -1,6 +1,8 @@
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
+/// From here on, the user may want to slow down.
+pub const HIGH_PERCENT: f64 = 80.0;
 const FIVE_HOURS: u32 = 5 * 60;
 const SEVEN_DAYS: u32 = 7 * 24 * 60;
 
@@ -11,6 +13,12 @@ pub struct UsageWindow {
     pub minutes: u32,
     pub used_percent: f64,
     pub resets_at: DateTime<Utc>,
+}
+
+impl UsageWindow {
+    pub fn is_high(&self) -> bool {
+        self.used_percent >= HIGH_PERCENT
+    }
 }
 
 /// A window and when the agent reported it.

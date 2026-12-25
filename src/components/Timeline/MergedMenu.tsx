@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { Session } from "../../api/sessions";
 import { formatMoment, sessionTitle } from "../../format";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import styles from "./MergedMenu.module.css";
 
 interface MergedMenuProps {

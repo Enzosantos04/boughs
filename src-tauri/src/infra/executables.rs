@@ -14,6 +14,7 @@ const MIN_CLAUDE: [u32; 3] = [2, 1, 335];
 #[derive(Debug, Clone)]
 pub struct ClaudeExecutable {
     pub program: PathBuf,
+    pub version: String,
     /// PATH handed to Claude, so it can find git, node and the like.
     pub search_path: OsString,
 }
@@ -35,9 +36,10 @@ pub fn find_codex() -> Result<CodexExecutable, AppError> {
 
 pub fn find_claude() -> Result<ClaudeExecutable, AppError> {
     let (program, search_path) = locate("claude")?;
-    check_version(&program, &search_path)?;
+    let version = check_version(&program, &search_path)?;
     Ok(ClaudeExecutable {
         program,
+        version,
         search_path,
     })
 }
@@ -50,7 +52,8 @@ pub fn locate(name: &'static str) -> Result<(PathBuf, OsString), AppError> {
     Ok((program, search_path))
 }
 
-fn check_version(program: &Path, search_path: &OsString) -> Result<(), AppError> {
+/// Returns the version, if it is new enough.
+fn check_version(program: &Path, search_path: &OsString) -> Result<String, AppError> {
     let mut command = Command::new(program);
     command
         .arg("--version")
@@ -68,7 +71,7 @@ fn check_version(program: &Path, search_path: &OsString) -> Result<(), AppError>
             minimum: format_version(MIN_CLAUDE),
         });
     }
-    Ok(())
+    Ok(format_version(version))
 }
 
 /// Parses the start of "2.1.358 (Claude Code)".

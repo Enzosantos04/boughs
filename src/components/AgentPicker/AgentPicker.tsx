@@ -1,5 +1,5 @@
 import type { Agent, AgentKind } from "../../api/agents";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import styles from "./AgentPicker.module.css";
 
 interface AgentPickerProps {

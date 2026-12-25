@@ -1,10 +1,10 @@
 import type { Session } from "../../api/sessions";
 import { useActiveSession } from "../../context/ActiveSessionContext";
-import { failureSentence, folderName } from "../../format";
+import { errorMessage, failureSentence, folderName } from "../../format";
 import { useDiff } from "../../hooks/useDiff";
 import { useResumeSession } from "../../hooks/useResumeSession";
 import { useStopSession } from "../../hooks/useStopSession";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import { Button } from "../Button/Button";
 import { ChangedFiles } from "../ChangedFiles/ChangedFiles";
 import { Terminal } from "../Terminal/Terminal";
@@ -67,7 +67,7 @@ export function SessionPanel({ session, removing, onRemove }: SessionPanelProps)
         <div className={styles.actions}>
           {error && (
             <p role="alert" className={styles.error}>
-              {String(error)}
+              {errorMessage(error)}
             </p>
           )}
           {endedAt ? (

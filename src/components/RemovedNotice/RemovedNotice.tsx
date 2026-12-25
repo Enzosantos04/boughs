@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { Session } from "../../api/sessions";
 import { sessionTitle } from "../../format";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import { Button } from "../Button/Button";
 import styles from "./RemovedNotice.module.css";
 

@@ -40,6 +40,15 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgyQkZFMkVBMzAwRjQ2RjcKUldUM1JnOHc2dUsvZ2paVFhvSzQvOGwySk1NMGtERTlPRDg0UVBTMHp6ZXRkQWl4SE9PR0lLTWsK",
+      "endpoints": ["https://github.com/Enzosantos04/boughs/releases/latest/download/latest.json"]
+    }
   }
 }

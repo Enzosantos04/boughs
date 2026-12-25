@@ -1,6 +1,6 @@
 import type { ChangedFile } from "../../api/diff";
 import { fileName, parentFolder } from "../../format";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import styles from "./ChangedFiles.module.css";
 import { LineCounts } from "./LineCounts";
 

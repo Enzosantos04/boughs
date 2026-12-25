@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import logo from "../../assets/logo.svg";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import { hasOverlayTitleBar, shortcutLabels } from "../../platform";
+import { SettingsButton } from "../SettingsButton/SettingsButton";
 import styles from "./TopBar.module.css";
 
 /** Doubles as the window's title bar on macOS, so its empty areas drag the window. */
@@ -33,6 +34,7 @@ export function TopBar({ onHome, children }: { onHome?: () => void; children?: R
       {/* Tells it apart from the installed app. */}
       {import.meta.env.DEV && <span className={styles.dev}>dev</span>}
       {children}
+      <SettingsButton />
     </header>
   );
 }

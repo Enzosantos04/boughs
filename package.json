@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit && tsc --noEmit --composite false -p tsconfig.node.json",
-    "lint": "eslint --max-warnings 0"
+    "lint": "eslint --max-warnings 0",
+    "release": "gh workflow run release.yml --ref main"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",

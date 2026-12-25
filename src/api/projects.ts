@@ -17,6 +17,15 @@ export interface RecentProject {
   openedAt: string;
 }
 
+/** A repository where the user has run Claude Code. */
+export interface SuggestedProject {
+  path: string;
+  /** With `~` for the user's folder. */
+  shortPath: string;
+  /** ISO 8601, in UTC. */
+  usedAt: string;
+}
+
 export function getProject(folder: string) {
   return invoke<Project>("get_project", { folder });
 }
@@ -29,4 +38,9 @@ export function openProject(folder: string) {
 /** Most recently opened first. */
 export function listProjects() {
   return invoke<RecentProject[]>("list_projects");
+}
+
+/** For the first run. The last used first. */
+export function listSuggestedProjects() {
+  return invoke<SuggestedProject[]>("list_suggested_projects");
 }

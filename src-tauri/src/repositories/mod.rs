@@ -1,3 +1,4 @@
 pub mod project_repository;
 pub mod session_repository;
+pub mod settings_repository;
 pub mod usage_repository;

@@ -1,7 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getSettings } from "./api/settings";
 import { App } from "./App";
+import { settingsKey } from "./hooks/useSettings";
+import { setLanguage } from "./i18n";
 import "@xterm/xterm/css/xterm.css";
 import "./styles/variables.css";
 import "./styles/global.css";
@@ -21,10 +24,17 @@ const queryClient = new QueryClient({
   },
 });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </StrictMode>,
-);
+/** The settings come first: they tell the language of the first screen. */
+async function start() {
+  const settings = await queryClient.fetchQuery({ queryKey: settingsKey, queryFn: getSettings });
+  setLanguage(settings.language);
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}
+
+void start();
