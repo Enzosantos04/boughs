@@ -25,6 +25,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 
 - **Isolated sessions.** Every session gets its own git worktree and branch, created from the last commit of your current branch.
 - **Timeline.** Sessions branch off the trunk when they start and run until now, so you can see at a glance what is open and since when.
+- **Live status.** Claude Code tells Boughs when it is working, waiting on you or finished. A thick line means it is working, and a session that needs you stands out.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
 - **Several projects.** Switch between repositories while sessions keep running in the others.
@@ -32,11 +33,11 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 
 ## Screens
 
-These are screens from the app, with sample data.
+These are screens from the app, with a made-up project.
 
 ### Session
 
-Select a session to open its terminal inside the timeline. The others shrink to make room.
+Select a session to open its terminal inside the timeline. The others shrink to make room. Here, Claude waits for permission to run the tests.
 
 ![An open session, with its terminal and details](docs/images/session.png)
 
@@ -115,7 +116,7 @@ Some details worth knowing:
 - [x] Several sessions, stored in SQLite
 - [x] One worktree and branch per session
 - [x] Timeline interface
-- [ ] Live status: working, waiting on you, finished
+- [x] Live status: working, waiting on you, finished
 - [ ] Home screen with every project
 - [ ] Diff and merge
 - [ ] Resume sessions after reopening the app
