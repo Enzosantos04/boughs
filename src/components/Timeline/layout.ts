@@ -1,13 +1,19 @@
 import type { Session } from "../../api/sessions";
+import type { TimelineRange } from "../../api/settings";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-const RANGES = [
-  { length: 2 * HOUR, tick: 20 * MINUTE },
-  { length: 8 * HOUR, tick: 2 * HOUR },
-  { length: 24 * HOUR, tick: 4 * HOUR },
-];
+interface Range {
+  length: number;
+  tick: number;
+}
+
+const RANGES: Record<TimelineRange, Range> = {
+  twoHours: { length: 2 * HOUR, tick: 20 * MINUTE },
+  eightHours: { length: 8 * HOUR, tick: 2 * HOUR },
+  oneDay: { length: 24 * HOUR, tick: 4 * HOUR },
+};
 
 const TRUNK_BOTTOM = 56;
 
@@ -80,14 +86,22 @@ interface LayoutInput {
   /** Oldest first, so that no line crosses another. */
   sessions: Session[];
   openId: string | null;
+  range: TimelineRange;
   width: number;
   height: number;
   now: number;
 }
 
-export function computeLayout({ sessions, openId, width, height, now }: LayoutInput): TimelineLayout {
+export function computeLayout({
+  sessions,
+  openId,
+  range,
+  width,
+  height,
+  now,
+}: LayoutInput): TimelineLayout {
   const nowX = Math.round(width - Math.min(376, Math.max(260, width * 0.294)));
-  const scale = createScale({ sessions, now, left: 0, nowX });
+  const scale = createScale({ range, now, left: 0, nowX });
 
   // A merged session only gets a line of its own while it is open.
   const ownLines = sessions.filter(({ id, mergedAt }) => !mergedAt || id === openId);
@@ -121,21 +135,18 @@ export function computeLayout({ sessions, openId, width, height, now }: LayoutIn
   };
 }
 
-/** The shortest range that shows where every open session started. */
 export function createScale({
-  sessions,
+  range: name,
   now,
   left,
   nowX,
 }: {
-  sessions: Session[];
+  range: TimelineRange;
   now: number;
   left: number;
   nowX: number;
 }): Scale {
-  const open = sessions.filter(({ endedAt, mergedAt }) => !endedAt && !mergedAt);
-  const oldest = Math.min(now, ...open.map(({ createdAt }) => Date.parse(createdAt)));
-  const range = RANGES.find(({ length }) => now - oldest < length) ?? RANGES[RANGES.length - 1];
+  const range = RANGES[name];
   const toX = (time: number) => nowX - ((now - time) / range.length) * (nowX - left);
   return { left, nowX, toX, ticks: ticks(now, range, toX, nowX) };
 }
@@ -222,7 +233,7 @@ function openRows(count: number, openIndex: number, available: number) {
 /** Marks on round local times, such as 14:20 and 14:40. */
 function ticks(
   now: number,
-  { length, tick }: (typeof RANGES)[number],
+  { length, tick }: Range,
   toX: (time: number) => number,
   nowX: number,
 ) {
