@@ -5,7 +5,7 @@ pub mod infra;
 pub mod repositories;
 pub mod services;
 
-use controllers::{agent_controller, session_controller};
+use controllers::{agent_controller, project_controller, session_controller};
 use error::AppError;
 use infra::database;
 use repositories::session_repository::SessionRepository;
@@ -24,6 +24,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             agent_controller::list_agents,
+            project_controller::get_project,
             session_controller::create_session,
             session_controller::list_sessions,
             session_controller::write_session,
