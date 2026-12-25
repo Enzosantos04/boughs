@@ -5,6 +5,7 @@ import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
 import { Legend } from "../../components/Legend/Legend";
 import { createScale } from "../../components/Timeline/layout";
+import { TitleBar } from "../../components/TitleBar/TitleBar";
 import { formatTime } from "../../format";
 import { useFolderDrop } from "../../hooks/useFolderDrop";
 import { useNow } from "../../hooks/useNow";
@@ -13,7 +14,7 @@ import { useSessions } from "../../hooks/useSessions";
 import { useShortcut } from "../../hooks/useShortcut";
 import { useSize } from "../../hooks/useSize";
 import { text } from "../../i18n/en";
-import { hasOverlayTitleBar, shortcutLabels } from "../../platform";
+import { shortcutLabels } from "../../platform";
 import styles from "./HomeView.module.css";
 import { ProjectRow } from "./ProjectRow";
 
@@ -53,11 +54,7 @@ export function HomeView({ projects }: { projects: RecentProject[] }) {
 
   return (
     <div className={styles.view}>
-      <div
-        className={styles.titleBar}
-        data-overlay={hasOverlayTitleBar || undefined}
-        data-tauri-drag-region
-      />
+      <TitleBar />
       <main className={styles.main}>
         <header className={styles.header}>
           <img className={styles.logo} src={logo} alt="" />
