@@ -97,7 +97,15 @@ Some details worth knowing:
 - Ports and databases are shared by every session. Only the files are isolated.
 - To merge, your folder must be on the branch the session started from, without uncommitted changes. If it is not, Boughs says so and changes nothing.
 - A merged session can be resumed and merged again.
-- Merging a session, ending it or removing it from the list keeps its branch and worktree. To delete them, use `git worktree remove` and `git branch -D`.
+- Merging a session, ending it or removing it from the list keeps its branch and worktree. To free up the space, open the settings and choose the worktrees to delete: the branch stays, and resuming the session brings the folder back. Boughs does not delete one with changes that are not in a commit.
+
+### Settings
+
+Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
+
+### Updates
+
+A copy that came from a release tells you in the footer when there is a new version, and only installs it when you ask. Your sessions, worktrees and settings stay. Open sessions end, and you can resume them. If the new version changes the database, Boughs first saves a copy of it in the `backups` folder. For now, releases are only for Macs with Apple silicon. A copy built from source does not follow them well: its version is always 0.1.0.
 
 ### Usage of your plans
 
@@ -115,6 +123,7 @@ Boughs never reads your credentials. On Windows, the usage of Claude is not show
 | New session | `Cmd+N` | `Ctrl+Shift+N` |
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
 | Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
+| Open the settings | `Cmd+,` | `Ctrl+Shift+,` |
 | Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |
 
 ### Where your data is
@@ -138,7 +147,9 @@ Boughs never reads your credentials. On Windows, the usage of Claude is not show
 - [x] Usage of the Claude and Codex plans
 - [x] Diff and merge
 - [x] Resume sessions, even after reopening the app
-- [ ] Settings and interface in Portuguese
+- [x] Settings and interface in Portuguese
+- [x] Updates from inside the app
+- [ ] Installers
 - [ ] Codex and OpenCode
 
 ## Development
