@@ -3,6 +3,8 @@ use tauri::{
     ipc::{Channel, InvokeResponseBody},
 };
 
+use tokio::sync::mpsc;
+
 use crate::{
     controllers::{
         dto::{SessionDto, SessionExitDto, TerminalSizeDto},
@@ -25,7 +27,30 @@ pub async fn create_session(
 ) -> Result<SessionId, AppError> {
     let folder = valid_folder(repo_path)?;
     let prompt = Some(prompt.trim().to_string()).filter(|prompt| !prompt.is_empty());
-    let (session, mut events) = service.create(agent, prompt, folder, size.into()).await?;
+    let (session, events) = service.create(agent, prompt, folder, size.into()).await?;
+    forward(events, output, exit);
+    Ok(session.id)
+}
+
+/// Opens a session that has ended, with its conversation.
+#[tauri::command]
+pub async fn resume_session(
+    service: State<'_, SessionService>,
+    id: SessionId,
+    size: TerminalSizeDto,
+    output: Channel<InvokeResponseBody>,
+    exit: Channel<SessionExitDto>,
+) -> Result<(), AppError> {
+    let events = service.resume(id, size.into()).await?;
+    forward(events, output, exit);
+    Ok(())
+}
+
+fn forward(
+    mut events: mpsc::Receiver<SessionEvent>,
+    output: Channel<InvokeResponseBody>,
+    exit: Channel<SessionExitDto>,
+) {
     tauri::async_runtime::spawn(async move {
         while let Some(event) = events.recv().await {
             let sent = match event {
@@ -37,7 +62,6 @@ pub async fn create_session(
             }
         }
     });
-    Ok(session.id)
 }
 
 #[tauri::command]
