@@ -19,7 +19,7 @@ Boughs is a desktop app for working with several coding agents at once. Each ses
 The name means *branches*, as in a tree, and rhymes with "cows".
 
 > [!NOTE]
-> Boughs is in early development. There are no installers yet, so you [run it from source](#getting-started). The [roadmap](#roadmap) shows what works today and what comes next.
+> Boughs is in early development. There is an [installer](#install) for Macs with Apple silicon. On other systems, you [run it from source](#run-from-source). The [roadmap](#roadmap) shows what works today and what comes next.
 
 ## Features
 
@@ -63,11 +63,26 @@ Choose a git repository to begin.
 | --- | --- |
 | [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer, already signed in |
 | Git | Any recent version |
+
+### Install
+
+For Macs with Apple silicon:
+
+1. Download [`Boughs.dmg`](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs.dmg).
+2. Open it and drag Boughs to Applications.
+3. Open Boughs. The first time, macOS blocks it, because the app is not notarized by Apple. Go to System Settings, Privacy & Security, and choose Open Anyway.
+
+From then on, Boughs [updates itself](#updates) when you ask.
+
+### Run from source
+
+You also need:
+
+| Tool | Version |
+| --- | --- |
 | Node.js | 22.12 or newer |
 | Rust | Stable, 1.101 is the version used in CI |
 | Tauri system libraries | See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system |
-
-### Run from source
 
 ```sh
 git clone https://github.com/Enzosantos04/boughs.git
@@ -149,7 +164,8 @@ Boughs never reads your credentials. On Windows, the usage of Claude is not show
 - [x] Resume sessions, even after reopening the app
 - [x] Settings and interface in Portuguese
 - [x] Updates from inside the app
-- [ ] Installers
+- [x] Installer for macOS
+- [ ] Installers for Windows and Linux
 - [ ] Codex and OpenCode
 
 ## Development
