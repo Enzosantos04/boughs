@@ -1,4 +1,7 @@
-use std::{env, path::Path};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -6,12 +9,12 @@ use crate::{
     domain::{
         agent::AgentKind,
         diff::{ChangedFile, Diff, DiffLine, FileDiff, Hunk},
-        project::{Project, RecentProject},
+        project::{Project, RecentProject, SuggestedProject},
         session::{
             Activity, SessionId, SessionOverview, SessionStatus, StatusChange, TerminalSize,
         },
         usage::Usage,
-        worktree::Worktree,
+        worktree::{KeepReason, StoredWorktree, Worktree},
     },
     error::AppError,
 };
@@ -67,6 +70,24 @@ impl From<RecentProject> for RecentProjectDto {
             path: project.path,
             branch: project.branch,
             opened_at: project.opened_at.to_rfc3339(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestedProjectDto {
+    path: String,
+    short_path: String,
+    used_at: String,
+}
+
+impl From<SuggestedProject> for SuggestedProjectDto {
+    fn from(project: SuggestedProject) -> Self {
+        Self {
+            short_path: short_path(&project.path, env::home_dir().as_deref()),
+            path: project.path,
+            used_at: project.used_at.to_rfc3339(),
         }
     }
 }
@@ -162,6 +183,57 @@ impl From<Worktree> for WorktreeDto {
             path: worktree.path,
             branch: worktree.branch,
             base_branch: worktree.base_branch,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeFolderDto {
+    short_path: String,
+}
+
+impl WorktreeFolderDto {
+    pub fn new(folder: &Path) -> Self {
+        let home = env::home_dir();
+        Self {
+            short_path: short_path(&folder.to_string_lossy(), home.as_deref()),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredWorktreeDto {
+    session_id: SessionId,
+    prompt: Option<String>,
+    repo_path: String,
+    branch: Option<String>,
+    /// Last thing that happened in the session.
+    updated_at: String,
+    merged: bool,
+    /// In bytes.
+    size: u64,
+    kept: Option<KeepReason>,
+}
+
+impl From<StoredWorktree> for StoredWorktreeDto {
+    fn from(
+        StoredWorktree {
+            session,
+            size,
+            kept,
+        }: StoredWorktree,
+    ) -> Self {
+        Self {
+            session_id: session.id,
+            prompt: session.prompt,
+            repo_path: session.repo_path,
+            branch: session.worktree.map(|worktree| worktree.branch),
+            updated_at: session.updated_at.to_rfc3339(),
+            merged: session.merged_at.is_some(),
+            size,
+            kept,
         }
     }
 }
@@ -285,18 +357,29 @@ pub struct ProgramsDto {
 
 #[derive(Debug, Serialize)]
 pub struct ProgramDto {
+    /// `None` if it cannot be used.
+    path: Option<String>,
     version: Option<String>,
     /// Why it cannot be used.
-    error: Option<String>,
+    error: Option<AppError>,
 }
 
 impl ProgramDto {
-    pub fn new(result: Result<Option<String>, AppError>) -> Self {
-        let (version, error) = match result {
-            Ok(version) => (version, None),
-            Err(error) => (None, Some(error.to_string())),
-        };
-        Self { version, error }
+    /// From the path of the program and its version, if it matters.
+    pub fn new(result: Result<(PathBuf, Option<String>), AppError>) -> Self {
+        let home = env::home_dir();
+        match result {
+            Ok((path, version)) => Self {
+                path: Some(short_path(&path.to_string_lossy(), home.as_deref())),
+                version,
+                error: None,
+            },
+            Err(error) => Self {
+                path: None,
+                version: None,
+                error: Some(error),
+            },
+        }
     }
 }
 
