@@ -2,7 +2,7 @@ import { useId } from "react";
 import type { Session } from "../../api/sessions";
 import { folderName } from "../../format";
 import { useProjects } from "../../hooks/useProjects";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import styles from "./ProjectMenu.module.css";
 
 interface ProjectMenuProps {
