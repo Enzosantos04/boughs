@@ -1,6 +1,7 @@
 pub mod claude;
 pub mod codex;
 pub mod database;
+pub mod disk;
 pub mod executables;
 pub mod git;
 pub mod hook_server;
