@@ -65,6 +65,8 @@ pub enum AppError {
     Pty(String),
     #[error("Database failed: {0}")]
     Database(String),
+    #[error("Could not update Boughs: {0}")]
+    Update(String),
     #[error("Internal error: {0}")]
     Internal(String),
 }
