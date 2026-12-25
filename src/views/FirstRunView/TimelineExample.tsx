@@ -4,7 +4,7 @@ import { placeLine, type Scale } from "../../components/Timeline/layout";
 import { LoopDrawing } from "../../components/Timeline/LoopDrawing";
 import { formatTime, statusSentence } from "../../format";
 import { useSize } from "../../hooks/useSize";
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import styles from "./TimelineExample.module.css";
 
 const MINUTE = 60_000;
