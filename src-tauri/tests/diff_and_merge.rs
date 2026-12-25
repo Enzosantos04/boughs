@@ -164,7 +164,7 @@ async fn shows_the_lines_of_each_file() {
         git(fixture.repo.path(), &["config", name, value]);
     }
     fixture.write("file.txt", "one\n2\nthree\n");
-    fixture.write("*.txt", "\nstar");
+    fixture.write("[f]ile.txt", "\nstar");
     fs::rename(
         fixture.session().join("old.txt"),
         fixture.session().join("moved.txt"),
@@ -193,9 +193,9 @@ async fn shows_the_lines_of_each_file() {
             line(Some(3), Some(3), "three"),
         ]
     );
-    // Only this file, not every one that ends in `.txt`.
+    // Not `file.txt`, which the name would match as a pattern.
     assert_eq!(
-        lines("*.txt", None).await,
+        lines("[f]ile.txt", None).await,
         [line(None, Some(1), ""), line(None, Some(2), "star")]
     );
     assert_eq!(lines("moved.txt", Some("old.txt")).await, []);
