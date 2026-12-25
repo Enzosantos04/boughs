@@ -18,6 +18,21 @@ pub struct ClaudeExecutable {
     pub search_path: OsString,
 }
 
+#[derive(Debug, Clone)]
+pub struct CodexExecutable {
+    pub program: PathBuf,
+    /// PATH handed to Codex, which may need node.
+    pub search_path: OsString,
+}
+
+pub fn find_codex() -> Result<CodexExecutable, AppError> {
+    let (program, search_path) = locate("codex")?;
+    Ok(CodexExecutable {
+        program,
+        search_path,
+    })
+}
+
 pub fn find_claude() -> Result<ClaudeExecutable, AppError> {
     let (program, search_path) = locate("claude")?;
     check_version(&program, &search_path)?;
