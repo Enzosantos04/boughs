@@ -2,8 +2,8 @@ use portable_pty::CommandBuilder;
 
 use crate::{domain::session::Session, infra::executables::ClaudeExecutable};
 
-/// Marcas que o Claude Code deixa nos processos filhos. Se o Boughs for aberto de
-/// dentro de uma sessão, a nova não pode se achar filha daquela.
+/// Markers Claude Code leaves on its child processes. If Boughs is opened from
+/// inside a session, a new session must not think it is a child of that one.
 const PARENT_SESSION_VARS: [&str; 12] = [
     "CLAUDECODE",
     "CLAUDE_CODE_CHILD_NOTES_DIR",
