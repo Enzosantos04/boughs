@@ -8,6 +8,8 @@
 
 [![CI](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml)
 
+**Baixar:** [macOS (Apple silicon)](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs.dmg) · [Windows (64 bits)](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs-setup.exe)
+
 [English](README.md) | Português
 
 </div>
@@ -19,7 +21,7 @@ O Boughs é um app de desktop para trabalhar com vários agentes de código ao m
 O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 > [!NOTE]
-> O Boughs está no começo do desenvolvimento. Há um [instalador](#instalar) para Macs com Apple silicon. Nos outros sistemas, é preciso [rodar a partir do código](#rodar-a-partir-do-código). O [roteiro](#roteiro) mostra o que já funciona e o que vem a seguir.
+> O Boughs está no começo do desenvolvimento. Há [instaladores](#instalar) para Macs com Apple silicon e para Windows. Nos outros sistemas, é preciso [rodar a partir do código](#rodar-a-partir-do-código). O [roteiro](#roteiro) mostra o que já funciona e o que vem a seguir.
 
 ## Recursos
 
@@ -35,7 +37,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 ## Telas
 
-Telas do app, com um projeto fictício. Por enquanto, a interface está só em inglês.
+Telas do app em inglês, com um projeto fictício. A interface também tem português, nas [configurações](#configurações).
 
 ### Sessão
 
@@ -66,11 +68,17 @@ Escolha um repositório git para começar.
 
 ### Instalar
 
-Para Macs com Apple silicon:
+**No macOS**, com Apple silicon:
 
 1. Baixe o [`Boughs.dmg`](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs.dmg).
 2. Abra o arquivo e arraste o Boughs para Aplicativos.
 3. Abra o Boughs. Na primeira vez, o macOS bloqueia, porque o app não é notarizado pela Apple. Vá em Ajustes do Sistema, Privacidade e Segurança, e escolha Abrir Mesmo Assim.
+
+**No Windows**, 10 ou 11, de 64 bits:
+
+1. Baixe o [`Boughs-setup.exe`](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs-setup.exe).
+2. Abra o arquivo. O Windows pode bloquear, porque o instalador não tem uma assinatura paga. Escolha Mais informações e depois Executar assim mesmo.
+3. Siga os passos. Ele instala só para o seu usuário e não pede administrador.
 
 Daí em diante, o Boughs [se atualiza](#atualizações) quando você pedir.
 
@@ -95,7 +103,7 @@ Para gerar o app para o seu sistema, rode `npm run tauri build`.
 
 ### Plataformas
 
-O Boughs é desenvolvido e usado no macOS. No Linux, ele compila e passa em todos os testes automáticos. No Windows, ele compila, mas os testes de terminal e de worktree ainda não rodam lá.
+O Boughs é desenvolvido e usado no macOS. No Linux, ele compila e passa em todos os testes automáticos. No Windows, ele tem instalador e passa na maior parte dos testes, mas é novidade lá e foi bem menos usado.
 
 ## Como funciona
 
@@ -120,16 +128,16 @@ Abra pela engrenagem ou com `Cmd+,`. Você escolhe o idioma, inglês ou portugu�
 
 ### Atualizações
 
-Uma cópia que veio de um release avisa no rodapé quando há uma versão nova e só instala quando você pede. As suas sessões, worktrees e configurações ficam. As sessões abertas são encerradas, e você pode retomá-las. Se a versão nova mudar o banco de dados, o Boughs antes salva uma cópia dele na pasta `backups`. Por enquanto, os releases são só para Macs com Apple silicon. Uma cópia compilada a partir do código não os acompanha bem: a versão dela é sempre 0.1.0.
+Uma cópia que veio de um release avisa no rodapé quando há uma versão nova e só instala quando você pede. As suas sessões, worktrees e configurações ficam. As sessões abertas são encerradas, e você pode retomá-las. Se a versão nova mudar o banco de dados, o Boughs antes salva uma cópia dele na pasta `backups`. Por enquanto, os releases são só para Macs com Apple silicon e para Windows. Uma cópia compilada a partir do código não os acompanha bem: a versão dela é sempre 0.1.0.
 
 ### Uso dos seus planos
 
 O rodapé mostra quanto você já usou de cada limite e quanto falta para ele renovar.
 
-- **Claude:** o Claude Code informa isso à linha de status dele depois de cada resposta, só para assinantes. Nas sessões que abre, o Boughs entra na linha de status e mantém a que você já tem. Os seus arquivos de configuração não são alterados.
+- **Claude:** o Claude Code informa isso à linha de status dele depois de cada resposta, só para assinantes. Nas sessões que abre, o Boughs entra na linha de status e mantém a que você já tem. Os seus arquivos de configuração não são alterados. No Windows, se a sua linha de status juntar vários comandos, o Boughs não mexe nela, e o uso não chega por essas sessões.
 - **Codex:** só aparece se você tiver o Codex instalado e com o login feito, em qualquer plano com limite de uso. O Boughs pergunta ao comando `codex`, e isso não gasta tokens.
 
-O Boughs nunca lê as suas credenciais. No Windows, o uso do Claude ainda não aparece.
+O Boughs nunca lê as suas credenciais.
 
 ### Atalhos de teclado
 
@@ -165,7 +173,8 @@ O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, d
 - [x] Configurações e interface em português
 - [x] Atualizações por dentro do app
 - [x] Instalador para macOS
-- [ ] Instaladores para Windows e Linux
+- [x] Instalador para Windows
+- [ ] Instalador para Linux
 - [ ] Codex e OpenCode
 
 ## Desenvolvimento
