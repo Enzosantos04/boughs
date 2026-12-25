@@ -1,0 +1,93 @@
+import { useState } from "react";
+import { Button } from "../../components/Button/Button";
+import { NewSessionDialog } from "../../components/NewSessionDialog/NewSessionDialog";
+import { SessionPanel } from "../../components/SessionPanel/SessionPanel";
+import { Timeline } from "../../components/Timeline/Timeline";
+import { ProjectMenu } from "../../components/TopBar/ProjectMenu";
+import { TopBar } from "../../components/TopBar/TopBar";
+import { useActiveSession } from "../../context/ActiveSessionContext";
+import { useOpenProject } from "../../hooks/useOpenProject";
+import { useProject } from "../../hooks/useProject";
+import { useSessions } from "../../hooks/useSessions";
+import { useShortcut } from "../../hooks/useShortcut";
+import { text } from "../../i18n/en";
+import { shortcutLabels } from "../../platform";
+import styles from "./TimelineView.module.css";
+
+/** With more sessions than this, the top bar sums them up. */
+const SUMMARY_FROM = 6;
+
+export function TimelineView({ projectPath }: { projectPath: string }) {
+  const { activeSessionId, setActiveSessionId } = useActiveSession();
+  const { data: allSessions = [], error: sessionsError } = useSessions();
+  const { data: project, error: projectError } = useProject(projectPath);
+  const openProject = useOpenProject();
+  const [composing, setComposing] = useState(false);
+
+  // Rust lists the newest first.
+  const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
+  const active = sessions.find(({ id }) => id === activeSessionId);
+  const ended = sessions.filter(({ endedAt }) => endedAt).length;
+  const error = sessionsError ?? openProject.error ?? projectError;
+
+  useShortcut("n", () => setComposing(true));
+  useShortcut("ArrowUp", () => setActiveSessionId(null));
+
+  return (
+    <div className={styles.view}>
+      <TopBar>
+        <ProjectMenu
+          projectPath={projectPath}
+          sessions={allSessions}
+          onChooseFolder={() => openProject.mutate(undefined)}
+        />
+        {sessions.length >= SUMMARY_FROM && (
+          <span className={styles.summary}>
+            <span>{text.runningCount(sessions.length - ended)}</span>
+            <span>{text.endedCount(ended)}</span>
+          </span>
+        )}
+        <Button className={styles.newSession} onClick={() => setComposing(true)}>
+          <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden>
+            <path d="M5.5 0v11M0 5.5h11" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+          {text.newSession}
+          <kbd>{shortcutLabels.newSession}</kbd>
+        </Button>
+      </TopBar>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {String(error)}
+        </p>
+      )}
+      <main className={styles.main}>
+        <Timeline
+          sessions={sessions}
+          branch={project?.branch ?? null}
+          openId={active?.id ?? null}
+          composing={composing}
+          onToggle={(id) => setActiveSessionId(id === activeSessionId ? null : id)}
+        >
+          {active && <SessionPanel key={active.id} session={active} />}
+        </Timeline>
+        {sessions.length === 0 && !composing && (
+          <div className={styles.empty}>
+            <p className={styles.emptyTitle}>{text.noSessions}</p>
+            <p>{text.noSessionsHint}</p>
+          </div>
+        )}
+      </main>
+      {composing && (
+        <NewSessionDialog
+          projectPath={projectPath}
+          onCreated={(id) => {
+            // Together, so that the terminal can take the focus the dialog was holding.
+            setComposing(false);
+            setActiveSessionId(id);
+          }}
+          onClose={() => setComposing(false)}
+        />
+      )}
+    </div>
+  );
+}
