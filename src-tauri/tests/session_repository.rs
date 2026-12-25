@@ -1,7 +1,7 @@
 use boughs_lib::{
     domain::{
         agent::AgentKind,
-        session::{Session, SessionId, SessionStatus},
+        session::{Session, SessionId, SessionStatus, StatusChange},
         worktree::Worktree,
     },
     error::AppError,
@@ -9,7 +9,9 @@ use boughs_lib::{
     repositories::session_repository::SessionRepository,
     services::{session_service::SessionService, worktree_service::WorktreeService},
 };
+use chrono::Utc;
 use tempfile::TempDir;
+use uuid::Uuid;
 
 async fn open(dir: &TempDir) -> SessionRepository {
     let path = dir.path().join("data").join("boughs.db");
@@ -28,6 +30,23 @@ fn session(path: &str) -> Session {
         path.into(),
         worktree,
     )
+}
+
+fn change(status: SessionStatus) -> StatusChange {
+    StatusChange {
+        status,
+        at: Utc::now(),
+    }
+}
+
+async fn history(repository: &SessionRepository, id: SessionId) -> Vec<SessionStatus> {
+    let changes = repository.status_changes().await.unwrap();
+    changes
+        .get(&id)
+        .into_iter()
+        .flatten()
+        .map(|change| change.status)
+        .collect()
 }
 
 #[tokio::test]
@@ -66,7 +85,7 @@ async fn updates_and_deletes_only_the_given_session() {
     repository.insert(&second).await.unwrap();
 
     repository
-        .update_status(first.id, SessionStatus::Stopped)
+        .change_status(first.id, change(SessionStatus::Stopped))
         .await
         .unwrap();
     let sessions = repository.list().await.unwrap();
@@ -77,7 +96,56 @@ async fn updates_and_deletes_only_the_given_session() {
 
     assert!(repository.delete(first.id).await.unwrap());
     assert!(!repository.delete(first.id).await.unwrap());
-    assert_eq!(repository.list().await.unwrap(), [second]);
+    assert_eq!(repository.list().await.unwrap()[0].id, second.id);
+    assert_eq!(repository.list().await.unwrap().len(), 1);
+    assert_eq!(history(&repository, first.id).await, []);
+    assert_eq!(
+        history(&repository, second.id).await,
+        [SessionStatus::Starting]
+    );
+}
+
+#[tokio::test]
+async fn records_the_history_until_the_session_stops() {
+    use SessionStatus::*;
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let (first, second) = (session("/a"), session("/b"));
+    repository.insert(&first).await.unwrap();
+    repository.insert(&second).await.unwrap();
+
+    let last = change(NeedsYou);
+    for change in [change(Working), last] {
+        repository.change_status(first.id, change).await.unwrap();
+    }
+    let changes = repository.status_changes().await.unwrap();
+    assert_eq!(changes[&first.id].last(), Some(&last));
+
+    repository.stop_all().await.unwrap();
+    let late = change(Working);
+    repository.change_status(first.id, late).await.unwrap();
+    repository.stop_all().await.unwrap();
+    assert_eq!(
+        history(&repository, first.id).await,
+        [Starting, Working, NeedsYou, Stopped]
+    );
+    assert_eq!(history(&repository, second.id).await, [Starting, Stopped]);
+    assert_eq!(repository.list().await.unwrap()[1].status, Stopped);
+}
+
+#[tokio::test]
+async fn follows_the_conversation_after_a_clear() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let session = session("/a");
+    repository.insert(&session).await.unwrap();
+    let conversation_id = Uuid::new_v4();
+    repository
+        .change_conversation(session.id, conversation_id)
+        .await
+        .unwrap();
+    let sessions = repository.list().await.unwrap();
+    assert_eq!(sessions[0].claude_session_id, conversation_id);
 }
 
 #[tokio::test]
