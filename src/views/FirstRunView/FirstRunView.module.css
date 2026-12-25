@@ -9,89 +9,137 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  justify-content: space-evenly;
-  gap: 32px;
   overflow: hidden auto;
 }
 
-.intro,
-.guideTitle {
-  padding: 0 11%;
+.start {
+  display: grid;
+  flex-shrink: 0;
+  padding: 28px 11% 31px;
+  gap: 48px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo {
+  width: 50px;
+  height: 50px;
+  margin-left: -3px;
 }
 
 .title {
-  margin-bottom: 8px;
-  font-size: 22px;
+  margin: 20px 0 12px;
+  font-size: 30px;
   font-weight: 600;
+  line-height: 38px;
+  white-space: pre-line;
 }
 
-.hint {
-  max-width: 450px;
+.intro {
+  max-width: 460px;
   color: var(--color-text-muted);
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 20px;
+  text-wrap: pretty;
+}
+
+.muted,
+.result {
+  color: var(--color-text-muted);
+}
+
+/* Keeps its height while the programs are being checked. */
+.programs {
+  display: flex;
+  min-height: 17px;
+  flex-wrap: wrap;
+  padding: 0;
+  margin-top: 40px;
+  gap: 8px 24px;
+  list-style: none;
+}
+
+.program {
+  display: flex;
+  gap: 6px;
+}
+
+.program[data-missing] {
+  flex-basis: 100%;
+}
+
+.programName {
+  white-space: nowrap;
+}
+
+.program[data-missing] .result {
+  user-select: text;
+}
+
+.mark {
+  flex-shrink: 0;
+  margin-top: 3px;
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+.program[data-missing] .mark {
+  stroke: var(--color-danger);
 }
 
 .choose {
   display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.drop {
+  display: flex;
+  min-height: 160px;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  padding: 20px;
+  border: 1px dashed var(--color-now);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  gap: 4px;
+  text-align: center;
+}
+
+.drop[data-over] {
+  border-color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+
+.dropTitle {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chooseFolder {
+  display: flex;
+  align-items: center;
   margin-top: 16px;
+  gap: 8px;
+}
+
+.chooseFolder kbd {
+  color: var(--color-now);
+  font: inherit;
 }
 
 .error {
   margin-top: 12px;
   color: var(--color-danger);
   user-select: text;
-}
-
-.guideTitle {
-  margin-bottom: 32px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.example {
-  position: relative;
-  flex-shrink: 0;
-  aspect-ratio: 1280 / 210;
-}
-
-.example span {
-  position: absolute;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-
-.example .trunkName {
-  color: var(--color-text);
-  font-weight: 500;
-}
-
-.drawing {
-  width: 100%;
-  height: 100%;
-  fill: var(--color-text);
-}
-
-.trunk,
-.idle,
-.working {
-  fill: none;
-}
-
-.trunk {
-  stroke: var(--color-text);
-  stroke-width: 4;
-}
-
-.idle {
-  stroke: var(--color-line);
-  stroke-width: 2;
-}
-
-.working {
-  stroke: var(--color-text);
-  stroke-linecap: round;
-  stroke-width: 8;
 }
