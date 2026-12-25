@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { SessionStatus } from "../../api/sessions";
 import { Button } from "../../components/Button/Button";
 import { DiffPanel } from "../../components/DiffPanel/DiffPanel";
+import { Footer } from "../../components/Footer/Footer";
 import { Legend } from "../../components/Legend/Legend";
 import { NewSessionDialog } from "../../components/NewSessionDialog/NewSessionDialog";
 import { RemovedNotice } from "../../components/RemovedNotice/RemovedNotice";
@@ -131,7 +132,9 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
           </div>
         )}
       </main>
-      <Legend />
+      <Footer>
+        <Legend />
+      </Footer>
       {removeSession.isSuccess && (
         <RemovedNotice
           key={removeSession.variables.id}
