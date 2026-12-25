@@ -4,6 +4,7 @@ O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code e
 
 ## Idioma
 
+- **Interface:** inglês por padrão. O português será uma opção. Os textos ficam em `src/i18n/`, e as mensagens de erro, em `error.rs`.
 - **Código:** tudo em inglês, incluindo nomes, comentários, testes, mensagens internas e commits.
 - **Divulgação:** em português do Brasil e em inglês.
 
@@ -64,15 +65,17 @@ SQLite         PTY, git, claude, servidor de hooks
 
 ```
 src/
-  views/                      telas: nova sessão, sessões, diff, configurações
-  components/                 terminal, sidebar, botões
-  hooks/                      useAgents, useSessions, useCreateSession, useTerminal
-  context/                    só estado de UI: sessão ativa, tema
+  views/                      telas: linha do tempo, primeiro uso
+  components/                 linha do tempo, painel da sessão, nova sessão, terminal
+  hooks/                      useSessions, useCreateSession, useProject, useTerminal
+  context/                    só estado de UI: sessão ativa, projeto aberto
+  i18n/                       textos da interface
   api/                        único lugar que chama invoke, com os tipos dos DTOs
   styles/                     variáveis e CSS global
 src-tauri/migrations/
   0001_create_sessions.sql
   0002_add_worktree_to_sessions.sql
+  0003_add_prompt_to_sessions.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -80,6 +83,7 @@ src-tauri/src/
   controllers/
     session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
+    project_controller.rs     raiz e branch atual do repositório escolhido
     diff_controller.rs        ver diff, fazer merge
     dto.rs
   services/
@@ -92,6 +96,7 @@ src-tauri/src/
     session.rs                Session, SessionId, SessionStatus
     worktree.rs               Worktree
     event.rs                  SessionEvent
+    project.rs                Project
   infra/
     database.rs               abre o SQLite, configura o WAL e roda as migrations
     pty.rs                    abre o terminal, lê e escreve
@@ -105,11 +110,13 @@ src-tauri/src/
 ## Frontend
 
 - **Views, não pages:** são telas de um app desktop, sem URLs.
-- **Tela principal:** sidebar com as sessões e um terminal por vez. Grade de terminais fica para depois.
-- **Nova sessão:** o usuário escolhe o agente e a pasta. Nada abre antes de ele clicar em "Iniciar sessão". A lista de agentes vem do Rust.
+- **Tela principal:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca.
+- **Terminal:** clicar em uma sessão abre o terminal dela no meio da linha do tempo, um por vez.
+- **Período visível:** 2, 8 ou 24 horas, o menor que mostre o começo de todas as sessões abertas.
+- **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
 - **TanStack Query:** cuida de sessões e diffs. Os eventos de status do Rust atualizam o cache.
-- **Terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
+- **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
 
@@ -171,7 +178,7 @@ Portas e bancos ainda podem colidir entre sessões. Na v1, isso fica por conta d
 
 Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão não apaga o worktree: ele só é removido quando o usuário mandar.
 
-- A pasta se chama `<repositório>-<código>`, e a branch, `boughs/<código>`. O código são 8 caracteres aleatórios.
+- A pasta se chama `<repositório>-<código>`, e a branch, `boughs/<primeiras palavras do pedido>-<código>`. O código são 8 caracteres aleatórios.
 - A sessão parte do último commit da branch atual. Mudanças sem commit ficam só na pasta do usuário.
 - Se o usuário escolher uma subpasta, vale a raiz do repositório.
 - O Boughs recusa pastas sem git, repositórios sem commits e HEAD fora de uma branch.
@@ -209,6 +216,7 @@ CREATE TABLE sessions (
     agent             TEXT NOT NULL,
     claude_session_id TEXT NOT NULL,
     repo_path         TEXT NOT NULL,
+    prompt            TEXT,
     worktree_path     TEXT UNIQUE,
     branch            TEXT,
     base_branch       TEXT,
@@ -224,10 +232,9 @@ CREATE TABLE sessions (
 - `agent`: qual agente roda na sessão. Na v1, sempre `claude`.
 - `claude_session_id`: UUID gerado pelo Boughs e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, o Boughs atualiza o valor.
 - `created_at` e `updated_at`: ISO 8601, em UTC.
-
 - `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em sessões criadas antes da etapa 3.
-
-O `prompt` entra quando a tela de nova sessão tiver esse campo.
+- `prompt`: primeira mensagem para o agente, acrescentada na migration 0003. Fica vazio se a sessão começou sem ela.
+- `updated_at` muda junto com o status, então em uma sessão `Stopped` é o horário em que ela terminou.
 
 ### O que não vai para o banco
 
