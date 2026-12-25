@@ -101,6 +101,10 @@
   padding-top: 4px;
 }
 
+.choose[data-loading] {
+  visibility: hidden;
+}
+
 .drop {
   display: flex;
   min-height: 160px;
@@ -121,6 +125,16 @@
   background: var(--color-surface-hover);
 }
 
+/* Leaves room for the list. */
+.drop[data-small] {
+  min-height: 84px;
+  flex: 0 0 auto;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+}
+
 .dropTitle {
   font-size: 13px;
   font-weight: 600;
@@ -133,6 +147,10 @@
   gap: 8px;
 }
 
+.drop[data-small] .chooseFolder {
+  margin-top: 0;
+}
+
 .chooseFolder kbd {
   color: var(--color-now);
   font: inherit;
@@ -142,4 +160,59 @@
   margin-top: 12px;
   color: var(--color-danger);
   user-select: text;
+}
+
+.suggestionsTitle {
+  margin: 24px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.suggestions {
+  padding: 0;
+  list-style: none;
+}
+
+.suggestions li + li {
+  border-top: 1px solid var(--color-surface-hover);
+}
+
+.suggestion {
+  display: grid;
+  width: 100%;
+  height: 39px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  gap: 14px;
+  grid-template-columns: minmax(0, 106px) minmax(0, 1fr) auto auto;
+  text-align: left;
+}
+
+.suggestion:hover .path,
+.suggestion:hover .muted {
+  color: var(--color-text);
+}
+
+.suggestion svg {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+.name,
+.path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path {
+  color: var(--color-text-muted);
+  font: 11px/1.4 var(--font-mono);
 }
