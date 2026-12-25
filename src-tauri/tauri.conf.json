@@ -14,11 +14,14 @@
       {
         "create": false,
         "title": "Boughs",
-        "backgroundColor": "#16181d",
-        "width": 1100,
-        "height": 720,
-        "minWidth": 640,
-        "minHeight": 400
+        "backgroundColor": "#111112",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 14, "y": 24 },
+        "width": 1280,
+        "height": 800,
+        "minWidth": 860,
+        "minHeight": 560
       }
     ],
     "security": {
