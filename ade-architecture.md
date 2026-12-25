@@ -80,6 +80,7 @@ src-tauri/migrations/
   0005_add_merged_at_to_sessions.sql
   0006_add_removed_at_to_sessions.sql
   0007_create_projects.sql
+  0008_create_usage.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -89,18 +90,22 @@ src-tauri/src/
     agent_controller.rs       listar os agentes
     project_controller.rs     abrir e listar projetos
     diff_controller.rs        ver o diff, fazer merge
+    usage_controller.rs       uso dos planos do Claude e do Codex
     dto.rs
   services/
     session_service.rs        ciclo de vida das sessões
     project_service.rs        abrir, lembrar e listar projetos
+    usage_service.rs          guarda o uso do Claude, pergunta o do Codex
     worktree_service.rs       criar, comparar, fazer merge e remover
   repositories/
     session_repository.rs
     project_repository.rs
+    usage_repository.rs
   domain/
     agent.rs                  AgentKind
     session.rs                Session, SessionId, SessionStatus, StatusChange
-    hook.rs                   HookNotice, HookEvent, ToolUse
+    usage.rs                  UsageWindow e a leitura do que cada agente informa
+    hook.rs                   SessionReport, HookNotice, HookEvent, ToolUse
     status_tracker.rs         calcula o status a partir dos avisos
     worktree.rs               Worktree
     diff.rs                   Diff, FileDiff e a leitura da saída do `git diff`
@@ -112,6 +117,8 @@ src-tauri/src/
     session_actor.rs          uma task por sessão, dona do processo
     claude.rs                 monta o comando e a configuração de hooks
     git.rs                    executa o comando git
+    codex.rs                  pergunta o uso ao `codex app-server`
+    status_line.rs            entra na linha de status do Claude Code e mantém a do usuário
     executables.rs            localiza `claude` e `git` e confere a versão
     hook_server.rs            recebe os avisos do Claude Code
 ```
@@ -129,6 +136,7 @@ src-tauri/src/
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
 - **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo. Nada avisa que um arquivo mudou, então o diff é lido de novo quando o status muda, quando a janela ganha o foco e a cada 10 segundos enquanto o agente trabalha.
 - **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
+- **Uso dos planos:** fica no rodapé de todas as telas. O do Claude chega pela linha de status, só depois de uma resposta, e o Rust emite `usage-changed`. O do Codex é perguntado ao abrir, ao focar a janela e a cada 5 minutos.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
 
