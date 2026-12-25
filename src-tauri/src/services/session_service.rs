@@ -169,6 +169,11 @@ impl SessionService {
         opened
     }
 
+    /// Fails if it is not installed or is too old.
+    pub async fn claude_version(&self) -> Result<String, AppError> {
+        Ok(self.claude().await?.version.clone())
+    }
+
     async fn claude(&self) -> Result<&ClaudeExecutable, AppError> {
         // Only success is cached: after an error, the user can install it and try again.
         self.claude
