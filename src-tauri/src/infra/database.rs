@@ -7,7 +7,7 @@ use sqlx::{
 
 use crate::error::AppError;
 
-/// Abre o banco, criando o arquivo se preciso, e roda as migrations.
+/// Opens the database, creating the file if needed, and runs the migrations.
 pub async fn open(path: &Path) -> Result<SqlitePool, AppError> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|error| AppError::Database(error.to_string()))?;
