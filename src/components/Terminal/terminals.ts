@@ -53,7 +53,7 @@ export function registerTerminal(sessionId: string, terminal: TerminalInstance) 
   xterm.attachCustomKeyEventHandler((event) => {
     if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return true;
     event.preventDefault();
-    if (event.type === "keydown") send("\x1b\r");
+    if (event.type === "keydown") void send("\x1b\r");
     return false;
   });
 

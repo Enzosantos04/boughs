@@ -240,6 +240,16 @@ O `prompt` entra quando a tela de nova sessão tiver esse campo.
 
 Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
 
+## Verificação automática
+
+A esteira fica em `.github/workflows/ci.yml` e roda em cada push e pull request da `main` e da `development`.
+
+- **Frontend:** `npm run lint`, `npm run typecheck` e `npm run build`.
+- **Rust:** `cargo fmt --check`, `cargo clippy` com aviso virando erro e `cargo test`, no Linux.
+- **macOS e Windows:** clippy e testes, só em pull request para a `main`, porque gastam mais da cota do GitHub Actions.
+
+A `main` não aceita push direto: só pull request com a verificação `CI` aprovada. O teste que abre o Claude de verdade roda só na máquina do desenvolvedor, com `cargo test -- --ignored`.
+
 ## Ordem de implementação
 
 1. Um `claude` rodando em um PTY dentro da janela (feito)

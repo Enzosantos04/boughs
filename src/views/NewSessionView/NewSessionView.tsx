@@ -37,7 +37,7 @@ export function NewSessionView() {
             <span className={styles.path} title={repoPath ?? undefined}>
               {repoPath ?? "Nenhuma pasta escolhida"}
             </span>
-            <Button onClick={chooseFolder}>{repoPath ? "Trocar" : "Escolher"}</Button>
+            <Button onClick={() => void chooseFolder()}>{repoPath ? "Trocar" : "Escolher"}</Button>
           </div>
           <p className={styles.hint}>
             Precisa ser um repositório git. A sessão trabalha em uma cópia separada, a partir do
