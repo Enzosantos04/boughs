@@ -65,7 +65,7 @@ SQLite         PTY, git, claude, servidor de hooks
 
 ```
 src/
-  views/                      telas: linha do tempo, primeiro uso
+  views/                      telas: início, linha do tempo, primeiro uso
   components/                 linha do tempo, painel da sessão, nova sessão, terminal
   hooks/                      useSessions, useCreateSession, useProject, useTerminal
   context/                    só estado de UI: sessão ativa, projeto aberto
@@ -79,6 +79,7 @@ src-tauri/migrations/
   0004_create_status_changes.sql
   0005_add_merged_at_to_sessions.sql
   0006_add_removed_at_to_sessions.sql
+  0007_create_projects.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -86,14 +87,16 @@ src-tauri/src/
   controllers/
     session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
-    project_controller.rs     raiz e branch atual do repositório escolhido
+    project_controller.rs     abrir e listar projetos
     diff_controller.rs        ver o diff, fazer merge
     dto.rs
   services/
     session_service.rs        ciclo de vida das sessões
+    project_service.rs        abrir, lembrar e listar projetos
     worktree_service.rs       criar, comparar, fazer merge e remover
   repositories/
     session_repository.rs
+    project_repository.rs
   domain/
     agent.rs                  AgentKind
     session.rs                Session, SessionId, SessionStatus, StatusChange
@@ -102,7 +105,7 @@ src-tauri/src/
     worktree.rs               Worktree
     diff.rs                   Diff, FileDiff e a leitura da saída do `git diff`
     event.rs                  SessionEvent
-    project.rs                Project
+    project.rs                Project, RecentProject
   infra/
     database.rs               abre o SQLite, configura o WAL e roda as migrations
     pty.rs                    abre o terminal, lê e escreve
@@ -116,7 +119,8 @@ src-tauri/src/
 ## Frontend
 
 - **Views, não pages:** são telas de um app desktop, sem URLs.
-- **Tela principal:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca.
+- **Tela inicial:** o app sempre abre nela. Mostra todos os projetos já abertos, com uma linha do tempo pequena de cada um. Os que precisam do usuário vêm primeiro, depois os abertos mais recentemente. Sem nenhum projeto, aparece a tela de primeiro uso.
+- **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca.
 - **Terminal:** clicar em uma sessão abre o terminal dela no meio da linha do tempo, um por vez.
 - **Diff:** abre no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
 - **Sessão com merge:** sai das linhas e vira um arco embaixo da branch principal, da criação ao merge. As que ficaram fora do período visível continuam no menu "merged sessions".
