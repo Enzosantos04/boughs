@@ -1,5 +1,6 @@
 pub mod project_service;
 pub mod session_service;
+pub mod usage_service;
 pub mod worktree_service;
 
 use crate::error::AppError;
