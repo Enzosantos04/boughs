@@ -1,0 +1,97 @@
+.view {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.titleBar {
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.titleBar[data-overlay] {
+  height: 44px;
+}
+
+.main {
+  min-height: 0;
+  flex: 1;
+  padding: 44px max(24px, 9.7%) 32px;
+  overflow: hidden auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  margin-bottom: 48px;
+}
+
+.logo {
+  width: 50px;
+  height: 50px;
+  margin: 0 16px 0 -3px;
+}
+
+.title {
+  margin-right: 12px;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.muted,
+.drag {
+  color: var(--color-text-muted);
+}
+
+.drag {
+  margin-left: auto;
+}
+
+.openFolder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+}
+
+.openFolder kbd {
+  color: var(--color-text-muted);
+  font: inherit;
+}
+
+.error {
+  padding: 0 16px;
+  margin: -24px 0 24px;
+  color: var(--color-danger);
+  user-select: text;
+}
+
+.axis {
+  position: relative;
+  height: 28px;
+  color: var(--color-text-muted);
+}
+
+.axis span {
+  position: absolute;
+  top: 2px;
+  white-space: nowrap;
+}
+
+.axis .now {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.projects {
+  padding-left: 16px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+}
