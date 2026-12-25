@@ -17,14 +17,17 @@ export function useCreateSession() {
     mutationFn: async (input: NewSession) => {
       const terminal = createTerminal();
       try {
-        const session = await createSession({
+        const id = await createSession({
           ...input,
           size: { cols: terminal.xterm.cols, rows: terminal.xterm.rows },
           onOutput: (bytes) => terminal.xterm.write(bytes),
-          onExit: () => void queryClient.invalidateQueries({ queryKey: sessionsKey }),
+          onExit: () => {
+            terminal.end();
+            void queryClient.invalidateQueries({ queryKey: sessionsKey });
+          },
         });
-        registerTerminal(session.id, terminal);
-        return session;
+        registerTerminal(id, terminal);
+        return id;
       } catch (error) {
         terminal.xterm.dispose();
         throw error;
