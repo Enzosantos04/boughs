@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod diff;
 pub mod event;
 pub mod hook;
 pub mod project;
