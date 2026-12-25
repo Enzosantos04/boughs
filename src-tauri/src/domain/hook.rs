@@ -1,0 +1,117 @@
+use serde_json::Value;
+use uuid::Uuid;
+
+const DETAIL_CHARS: usize = 200;
+/// Input fields that best describe a tool call, in order of preference.
+const DETAIL_FIELDS: [&str; 7] = [
+    "command",
+    "file_path",
+    "notebook_path",
+    "pattern",
+    "url",
+    "query",
+    "description",
+];
+
+/// What Claude Code reports about a session.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HookNotice {
+    /// Changes when the user starts over with `/clear`.
+    pub conversation_id: Uuid,
+    /// Set when it comes from a subagent.
+    pub agent_id: Option<String>,
+    pub event: HookEvent,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum HookEvent {
+    PromptSubmitted,
+    ToolStarted(ToolUse),
+    /// Also covers questions and plans, which wait for the user in the same way.
+    PermissionRequested(ToolUse),
+    /// Whether it worked or not.
+    ToolFinished(ToolUse),
+    TurnFinished,
+    TurnFailed {
+        reason: String,
+    },
+    /// By the user, including when they deny a permission.
+    Interrupted,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolUse {
+    pub name: String,
+    pub input: Value,
+}
+
+impl ToolUse {
+    /// Tools that ask the user something in more than one step.
+    pub fn is_question(&self) -> bool {
+        matches!(self.name.as_str(), "AskUserQuestion" | "ExitPlanMode")
+    }
+
+    /// Claude Code adds the answers to the input of a question.
+    pub fn is_same_call(&self, other: &Self) -> bool {
+        self.name == other.name && (self.is_question() || self.input == other.input)
+    }
+
+    /// One line on what the call is about. Paths inside `dir` are relative to it.
+    pub fn detail(&self, dir: &str) -> Option<String> {
+        let text = match self.name.as_str() {
+            "AskUserQuestion" => self.input["questions"][0]["question"].as_str(),
+            _ => DETAIL_FIELDS
+                .iter()
+                .find_map(|field| self.input[field].as_str()),
+        }?;
+        let text = text
+            .strip_prefix(dir)
+            .and_then(|path| path.strip_prefix(['/', '\\']))
+            .unwrap_or(text);
+        let line = text.lines().find(|line| !line.trim().is_empty())?;
+        Some(line.trim().chars().take(DETAIL_CHARS).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn detail(name: &str, input: Value) -> Option<String> {
+        let tool = ToolUse {
+            name: name.into(),
+            input,
+        };
+        tool.detail("/work/tree")
+    }
+
+    #[test]
+    fn describes_tool_calls_in_one_line() {
+        assert_eq!(
+            detail(
+                "Bash",
+                json!({ "description": "Run", "command": "\n npm test\nls" })
+            ),
+            Some("npm test".into())
+        );
+        assert_eq!(
+            detail("Edit", json!({ "file_path": "/work/tree/src/a.ts" })),
+            Some("src/a.ts".into())
+        );
+        assert_eq!(
+            detail("Read", json!({ "file_path": "/work/trees/a.ts" })),
+            Some("/work/trees/a.ts".into())
+        );
+        assert_eq!(
+            detail(
+                "AskUserQuestion",
+                json!({ "questions": [{ "question": "Red?" }] })
+            ),
+            Some("Red?".into())
+        );
+        assert_eq!(detail("ExitPlanMode", json!({})), None);
+        assert_eq!(detail("Bash", Value::Null), None);
+    }
+}
