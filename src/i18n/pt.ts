@@ -41,6 +41,7 @@ export const pt: Text = {
     Git: (reason) => `O git falhou: ${reason}`,
     Pty: (reason) => `O terminal falhou: ${reason}`,
     Database: (reason) => `O banco de dados falhou: ${reason}`,
+    Update: (reason) => `Não foi possível atualizar o Boughs: ${reason}`,
     Internal: (reason) => `Erro interno: ${reason}`,
   },
 
@@ -222,6 +223,18 @@ export const pt: Text = {
   showUsage: "Mostrar o uso no rodapé",
   shortcuts: "Atalhos",
   collapseSession: "Recolher a sessão aberta",
+
+  updateAvailable: (version) => `Boughs ${version} disponível`,
+  update: "Atualizar",
+  updateHint: "As suas sessões, worktrees e configurações ficam. O Boughs fecha e abre de novo.",
+  updateEndsSessions: (count) =>
+    count === 1
+      ? "1 sessão aberta será encerrada. Você pode retomar depois da atualização."
+      : `${count} sessões abertas serão encerradas. Você pode retomar depois da atualização.`,
+  updateInterrupts: (count) =>
+    count === 1 ? "1 agente ainda está trabalhando." : `${count} agentes ainda estão trabalhando.`,
+  updateAndRestart: "Atualizar e reabrir",
+  downloading: (percent) => `Baixando… ${percent}%`,
 
   freeSpace: "Liberar espaço",
   freeSpaceHint:
