@@ -58,24 +58,40 @@ pub struct Session {
     pub agent: AgentKind,
     /// Claude Code conversation ID, used to resume.
     pub claude_session_id: Uuid,
+    /// First message to the agent, also used to name the session.
+    pub prompt: Option<String>,
     pub repo_path: String,
     /// `None` in sessions created before worktrees existed.
     pub worktree: Option<Worktree>,
     pub status: SessionStatus,
     pub created_at: DateTime<Utc>,
+    /// Last status change.
+    pub updated_at: DateTime<Utc>,
 }
 
 impl Session {
-    pub fn new(agent: AgentKind, repo_path: String, worktree: Worktree) -> Self {
+    pub fn new(
+        agent: AgentKind,
+        prompt: Option<String>,
+        repo_path: String,
+        worktree: Worktree,
+    ) -> Self {
+        let now = Utc::now();
         Self {
             id: SessionId::generate(),
             agent,
             claude_session_id: Uuid::new_v4(),
+            prompt,
             repo_path,
             worktree: Some(worktree),
             status: SessionStatus::Starting,
-            created_at: Utc::now(),
+            created_at: now,
+            updated_at: now,
         }
+    }
+
+    pub fn ended_at(&self) -> Option<DateTime<Utc>> {
+        (self.status == SessionStatus::Stopped).then_some(self.updated_at)
     }
 
     /// Folder the agent runs in.
