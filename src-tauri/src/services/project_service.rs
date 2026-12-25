@@ -22,6 +22,11 @@ impl ProjectService {
         }
     }
 
+    /// Fails if git is not installed.
+    pub async fn check_git(&self) -> Result<(), AppError> {
+        self.worktrees.check_git().await
+    }
+
     /// The repository that contains `folder`, if sessions can start from it.
     pub async fn find(&self, folder: String) -> Result<Project, AppError> {
         self.worktrees.project(folder).await
@@ -39,6 +44,10 @@ impl ProjectService {
     /// Most recently opened first.
     pub async fn list(&self) -> Result<Vec<RecentProject>, AppError> {
         let projects = self.repository.list().await?;
+        if projects.is_empty() {
+            // The first run must work without git, to say that it is missing.
+            return Ok(Vec::new());
+        }
         let paths = projects.iter().map(|(path, _)| path.clone()).collect();
         let branches = self.worktrees.current_branches(paths).await?;
         Ok(projects
