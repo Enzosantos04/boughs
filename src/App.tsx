@@ -3,6 +3,7 @@ import { ProjectProvider, useProjectSelection } from "./context/ProjectContext";
 import { useProjects } from "./hooks/useProjects";
 import { useSessions, useSessionUpdates } from "./hooks/useSessions";
 import { FirstRunView } from "./views/FirstRunView/FirstRunView";
+import { useUsageUpdates } from "./hooks/useUsage";
 import { HomeView } from "./views/HomeView/HomeView";
 import { TimelineView } from "./views/TimelineView/TimelineView";
 
@@ -18,6 +19,7 @@ export function App() {
 
 function CurrentView() {
   useSessionUpdates();
+  useUsageUpdates();
   const { selectedPath } = useProjectSelection();
   const { data: projects, isPending } = useProjects();
   const { isPending: isLoadingSessions } = useSessions();
