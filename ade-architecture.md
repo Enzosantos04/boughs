@@ -1,0 +1,240 @@
+# Arquitetura da ADE
+
+App desktop para rodar várias sessões do Claude Code em paralelo, cada uma isolada no seu git worktree.
+
+## Escopo da v1
+
+**Entra**
+
+- Criar, listar, interromper, encerrar e retomar sessões do Claude Code
+- Escolher o agente antes de abrir a sessão (na v1, só o Claude Code)
+- Terminal de cada sessão na tela
+- Um worktree e uma branch por sessão
+- Status da sessão: trabalhando, precisa de você, terminou
+- Ver o diff e fazer merge
+
+**Fica para depois**
+
+- Codex e OpenCode (aparecem na tela como "Em breve")
+- Servidor MCP, para um agente comandar outros
+- Daemon separado, para o agente continuar rodando com o app fechado
+
+## Stack
+
+| Parte | Tecnologia |
+|---|---|
+| Desktop | Tauri |
+| Frontend | React, TypeScript, TanStack Query e xterm.js |
+| Estilo | CSS Modules com variáveis CSS |
+| Backend | Rust e tokio |
+| Terminal | portable-pty |
+| Banco | SQLite com sqlx |
+| Git | Comando `git` instalado na máquina |
+| Agente | CLI oficial `claude` 2.1.335 ou mais novo, já logado pelo usuário |
+
+## Camadas do backend
+
+```
+React
+  ↓ invoke
+controllers      recebem a chamada, validam a entrada e devolvem DTO
+  ↓
+services         regras de negócio e orquestração
+  ↓          ↓
+repositories   infra
+SQLite         PTY, git, claude, servidor de hooks
+```
+
+`domain` guarda as entidades e os enums, e pode ser usado por todas as camadas.
+
+### Regras
+
+1. Controller só chama service. Não acessa banco, PTY nem git.
+2. Service não importa nada do Tauri. Ele emite eventos por um canal, e a camada de controllers repassa ao React.
+3. Repository só lê e grava no SQLite. Não tem regra de negócio.
+4. Infra só executa: abre processo, roda git, recebe hook. Não decide nada.
+5. O React não guarda a verdade. O estado oficial fica no Rust.
+
+## Estrutura de pastas
+
+```
+src/
+  views/                      telas: nova sessão, sessões, diff, configurações
+  components/                 terminal, sidebar, botões
+  hooks/                      useAgents, useSessions, useCreateSession, useTerminal
+  context/                    só estado de UI: sessão ativa, tema
+  api/                        único lugar que chama invoke, com os tipos dos DTOs
+  styles/                     variáveis e CSS global
+src-tauri/migrations/
+  0001_create_sessions.sql
+src-tauri/src/
+  main.rs                     só chama o lib.rs
+  lib.rs                      monta as dependências e inicia o Tauri
+  error.rs                    AppError
+  controllers/
+    session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar
+    agent_controller.rs       listar os agentes
+    diff_controller.rs        ver diff, fazer merge
+    dto.rs
+  services/
+    session_service.rs        ciclo de vida das sessões
+    worktree_service.rs       criar, comparar, fazer merge e remover
+  repositories/
+    session_repository.rs
+  domain/
+    agent.rs                  AgentKind
+    session.rs                Session, SessionId, SessionStatus
+    event.rs                  SessionEvent
+  infra/
+    database.rs               abre o SQLite, configura o WAL e roda as migrations
+    pty.rs                    abre o terminal, lê e escreve
+    session_actor.rs          uma task por sessão, dona do processo
+    claude.rs                 monta o comando e a configuração de hooks
+    git.rs                    executa o comando git
+    executables.rs            localiza `claude` e `git` e confere a versão
+    hook_server.rs            recebe os avisos do Claude Code
+```
+
+## Frontend
+
+- **Views, não pages:** são telas de um app desktop, sem URLs.
+- **Tela principal:** sidebar com as sessões e um terminal por vez. Grade de terminais fica para depois.
+- **Nova sessão:** o usuário escolhe o agente e a pasta. Nada abre antes de ele clicar em "Iniciar sessão". A lista de agentes vem do Rust.
+- **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
+- **TanStack Query:** cuida de sessões e diffs. Os eventos de status do Rust atualizam o cache.
+- **Terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
+- **Context:** só estado de UI. Dado que vem do Rust fica no Query.
+- **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
+
+## Fluxo: criar uma sessão
+
+1. O React chama `create_session` com agente, repositório e prompt.
+2. `session_controller` valida e chama `session_service`.
+3. `worktree_service` cria a branch e o worktree.
+4. `session_service` gera o `claude_session_id`, e `session_repository` salva a sessão como `Starting`.
+5. `infra/claude` monta o comando com `--session-id` e os hooks, e o `session_actor` abre o PTY na pasta do worktree.
+6. O terminal e o status passam a chegar ao React por canais separados.
+
+## Decisões
+
+### 1. Usar o CLI oficial do Claude
+
+A ADE executa o `claude` interativo dentro de um PTY. O login e a assinatura ficam com o CLI. A ADE nunca lê, guarda ou reutiliza o token.
+
+Não usar `--bare`: esse modo ignora a assinatura e não executa hooks.
+
+### 2. Terminal e status em canais separados
+
+- Terminal: bytes do PTY direto para o xterm.js, por um `Channel` do Tauri.
+- Status: vem dos hooks do Claude Code. A ADE não tenta adivinhar o status lendo a tela.
+
+| Hook | Status |
+|---|---|
+| `UserPromptSubmit` | `Working` |
+| `PermissionRequest` | `NeedsYou` |
+| `PostToolUse` | `Working` |
+| `PostToolUseFailure` | `Working` |
+| `Stop` | `Done` |
+| `StopFailure` | `Failed` |
+| `Interrupt` | `Done` |
+
+`Stop` não dispara quando o usuário aperta `Esc`; quem avisa é o `Interrupt`, que exige o Claude Code 2.1.335.
+
+Quando o processo termina, o `session_actor` avisa e a sessão vira `Stopped`, sem depender de hook.
+
+`Done` quer dizer que o turno terminou. O processo continua aberto e aceita outro prompt.
+
+### 3. Permissões respondidas no terminal
+
+Na v1, a ADE só avisa que a sessão precisa de você. A aprovação é feita no próprio terminal do Claude. Botões de aprovar e negar ficam para depois.
+
+### 4. Uma task por sessão
+
+Cada sessão tem um `session_actor`, que é o único dono do processo e recebe comandos por `mpsc`. Isso evita `Mutex` espalhado, e uma sessão travada não trava as outras. A leitura do PTY é bloqueante e roda em uma thread própria.
+
+### 5. Servidor de hooks só local
+
+Escuta apenas em `127.0.0.1` e exige um token por sessão, para outro programa não forjar avisos.
+
+### 6. Worktree isola arquivos, não o ambiente
+
+Portas e bancos ainda podem colidir entre sessões. Na v1, isso fica por conta do usuário.
+
+### 7. Worktrees na pasta de dados do app
+
+Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão não apaga o worktree: ele só é removido quando o usuário mandar.
+
+### 8. Commit e merge
+
+O diff compara o worktree com a `base_branch` e inclui o que ainda não tem commit, até arquivos novos. Se houver mudanças sem commit no merge, a ADE pede uma mensagem e faz o commit antes.
+
+O merge roda no repositório original, que precisa estar na `base_branch` e sem mudanças pendentes. Se não estiver, a ADE avisa e não faz nada. Em caso de conflito, ela aborta o merge e avisa.
+
+### 9. Confiança na pasta
+
+Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. A ADE não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. O comportamento em worktrees novos precisa ser testado na etapa 4.
+
+### 10. Localizar `claude` e `git`
+
+No macOS, um app aberto pelo Finder não herda o PATH do shell. Ao iniciar, a ADE localiza os dois executáveis e confere a versão do `claude`. Se faltar algo, mostra o que instalar ou atualizar.
+
+## Banco de dados
+
+Um único arquivo SQLite, `ade.db`, na pasta de dados do app. Na v1, tem uma tabela só.
+
+### Configuração
+
+- **sqlx:** acesso assíncrono, para o banco não travar o app.
+- **WAL ligado:** a leitura não bloqueia a escrita.
+- **Migrations:** arquivos em `src-tauri/migrations/`, executados ao abrir o app. Uma migration já publicada não é editada; cria-se outra.
+- **Acesso:** `infra/database.rs` cria o pool, e só os repositories fazem consultas.
+
+### Tabela `sessions`
+
+```sql
+CREATE TABLE sessions (
+    id                TEXT PRIMARY KEY,
+    agent             TEXT NOT NULL,
+    claude_session_id TEXT NOT NULL,
+    repo_path         TEXT NOT NULL,
+    worktree_path     TEXT NOT NULL UNIQUE,
+    branch            TEXT NOT NULL,
+    base_branch       TEXT NOT NULL,
+    prompt            TEXT NOT NULL,
+    status            TEXT NOT NULL CHECK (status IN (
+        'Starting', 'Working', 'NeedsYou', 'Done', 'Failed', 'Stopped'
+    )),
+    created_at        TEXT NOT NULL,
+    updated_at        TEXT NOT NULL
+);
+```
+
+- `id`: UUID gerado pela ADE.
+- `agent`: qual agente roda na sessão. Na v1, sempre `claude`.
+- `claude_session_id`: UUID gerado pela ADE e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, a ADE atualiza o valor.
+- `base_branch`: usada no diff e no merge.
+- `created_at` e `updated_at`: ISO 8601, em UTC.
+
+### O que não vai para o banco
+
+- **Saída do terminal:** fica só em memória, enquanto a sessão está aberta.
+- **Histórico da conversa:** o Claude Code já guarda, e o `--resume` recupera.
+- **Diff:** é calculado pelo git na hora.
+- **Token ou credencial:** nunca.
+
+### Ao abrir o app
+
+Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
+
+## Em aberto
+
+- **Nome do app:** definir antes da primeira release, porque o identificador do Tauri determina a pasta onde fica o banco.
+
+## Ordem de implementação
+
+1. Um `claude` rodando em um PTY dentro da janela (feito)
+2. Várias sessões, com SQLite
+3. Um worktree por sessão
+4. Status por hooks
+5. Diff e merge
+6. Retomar sessões depois de reabrir o app

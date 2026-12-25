@@ -1,0 +1,10 @@
+.frame {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3);
+}
+
+.container {
+  height: 100%;
+  overflow: hidden;
+}

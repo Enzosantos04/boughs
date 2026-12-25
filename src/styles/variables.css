@@ -1,0 +1,24 @@
+:root {
+  color-scheme: dark;
+
+  /* Igual ao backgroundColor do tauri.conf.json, que aparece ao redimensionar a janela. */
+  --color-bg: #16181d;
+  --color-surface: #1e2127;
+  --color-surface-hover: #2a2e36;
+  --color-border: #343943;
+  --color-text: #e4e6eb;
+  --color-text-muted: #9aa1ad;
+  --color-accent: #e08a5f;
+  --color-on-accent: #1b1210;
+  --color-danger: #f08080;
+  --color-selection: #44506a;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+
+  --radius: 6px;
+
+  --font-ui: system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+}
