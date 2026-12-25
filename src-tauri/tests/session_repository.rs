@@ -6,8 +6,11 @@ use boughs_lib::{
     },
     error::AppError,
     infra::database,
-    repositories::session_repository::SessionRepository,
-    services::{session_service::SessionService, worktree_service::WorktreeService},
+    repositories::{session_repository::SessionRepository, usage_repository::UsageRepository},
+    services::{
+        session_service::SessionService, usage_service::UsageService,
+        worktree_service::WorktreeService,
+    },
 };
 use chrono::Utc;
 use tempfile::TempDir;
@@ -16,6 +19,17 @@ use uuid::Uuid;
 async fn open(dir: &TempDir) -> SessionRepository {
     let path = dir.path().join("data").join("boughs.db");
     SessionRepository::new(database::open(&path).await.unwrap())
+}
+
+async fn start(dir: &TempDir, repository: &SessionRepository) -> SessionService {
+    let pool = database::open(&dir.path().join("data").join("boughs.db"))
+        .await
+        .unwrap();
+    let usage = UsageService::new(UsageRepository::new(pool)).into();
+    let worktrees = WorktreeService::new(dir.path().join("worktrees")).into();
+    SessionService::start(repository.clone(), worktrees, usage)
+        .await
+        .unwrap()
 }
 
 fn session(path: &str) -> Session {
@@ -148,12 +162,7 @@ async fn service_stops_interrupted_sessions_and_removes_them() {
     let interrupted = session("/a");
     repository.insert(&interrupted).await.unwrap();
 
-    let service = SessionService::start(
-        repository.clone(),
-        WorktreeService::new(dir.path().join("worktrees")),
-    )
-    .await
-    .unwrap();
+    let service = start(&dir, &repository).await;
     assert_eq!(
         repository.list().await.unwrap()[0].status,
         SessionStatus::Stopped
@@ -232,10 +241,7 @@ async fn does_not_resume_without_the_folder() {
     let repository = open(&dir).await;
     let session = session("/a");
     repository.insert(&session).await.unwrap();
-    let worktrees = WorktreeService::new(dir.path().join("worktrees"));
-    let service = SessionService::start(repository.clone(), worktrees)
-        .await
-        .unwrap();
+    let service = start(&dir, &repository).await;
     let size = TerminalSize { cols: 80, rows: 24 };
     let resumed = service.resume(session.id, size).await;
     assert!(matches!(resumed, Err(AppError::FolderMissing(_))));

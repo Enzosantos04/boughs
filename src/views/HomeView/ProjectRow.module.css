@@ -1,0 +1,145 @@
+.item {
+  position: relative;
+}
+
+/* A line between projects, except next to the selected one. */
+.item + .item:not([data-selected])::before {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 16px;
+  left: 16px;
+  height: 1px;
+  background: var(--color-surface-hover);
+  content: "";
+  pointer-events: none;
+}
+
+.item[data-selected] + .item::before {
+  display: none;
+}
+
+/* The highlight and the "Open" button show where the focus is. */
+.row {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+
+.row:focus-visible {
+  outline: none;
+}
+
+.item[data-selected] .row {
+  background: var(--color-surface);
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.grid {
+  stroke: var(--color-surface-hover);
+}
+
+.nowLine {
+  stroke: var(--color-now);
+}
+
+.trunk {
+  position: absolute;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateY(-50%);
+}
+
+.trunk::after {
+  height: 3px;
+  flex: 1;
+  background: var(--color-text);
+  content: "";
+}
+
+.branch {
+  overflow: hidden;
+  max-width: 130px;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project,
+.summary {
+  position: absolute;
+  top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.project {
+  left: 16px;
+}
+
+.summary {
+  right: 16px;
+}
+
+.project > *,
+.summary > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.path {
+  color: var(--color-text-muted);
+  font: 11px/1.4 var(--font-mono);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.summary > .counts {
+  white-space: normal;
+}
+
+.waiting {
+  font-weight: 600;
+}
+
+.waiting[data-status="Failed"] {
+  color: var(--color-danger);
+}
+
+.open {
+  position: absolute;
+  right: 16px;
+  bottom: 18px;
+  display: flex;
+  height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-weight: 500;
+}

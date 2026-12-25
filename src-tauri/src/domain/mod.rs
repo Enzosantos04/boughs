@@ -5,4 +5,5 @@ pub mod hook;
 pub mod project;
 pub mod session;
 pub mod status_tracker;
+pub mod usage;
 pub mod worktree;

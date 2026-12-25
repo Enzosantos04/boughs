@@ -6,6 +6,27 @@ export interface Project {
   branch: string;
 }
 
+/** A project the user has opened before. */
+export interface RecentProject {
+  path: string;
+  /** With `~` for the user's folder. */
+  shortPath: string;
+  /** `null` if the folder is gone or is not on a branch. */
+  branch: string | null;
+  /** ISO 8601, in UTC. */
+  openedAt: string;
+}
+
 export function getProject(folder: string) {
   return invoke<Project>("get_project", { folder });
+}
+
+/** Like `getProject`, and remembers that the user opened it. */
+export function openProject(folder: string) {
+  return invoke<Project>("open_project", { folder });
+}
+
+/** Most recently opened first. */
+export function listProjects() {
+  return invoke<RecentProject[]>("list_projects");
 }

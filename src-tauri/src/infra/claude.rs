@@ -9,11 +9,11 @@ use uuid::Uuid;
 
 use crate::{
     domain::session::Session,
-    infra::{executables::ClaudeExecutable, hook_server::HookEndpoint},
+    infra::{executables::ClaudeExecutable, hook_server::HookEndpoint, status_line},
 };
 
 /// The token goes in the environment because other users can see command lines.
-const TOKEN_VAR: &str = "BOUGHS_HOOK_TOKEN";
+pub const TOKEN_VAR: &str = "BOUGHS_HOOK_TOKEN";
 const HOOK_TIMEOUT_SECONDS: u32 = 5;
 const HOOK_EVENTS: [&str; 8] = [
     "UserPromptSubmit",
@@ -51,10 +51,13 @@ pub enum Conversation {
 
 /// Whether Claude Code has a saved conversation with this ID. Blocks.
 pub fn has_conversation(id: Uuid) -> bool {
-    let folder = env::var_os("CLAUDE_CONFIG_DIR")
+    config_dir().is_some_and(|folder| is_saved_in(&folder, id))
+}
+
+fn config_dir() -> Option<PathBuf> {
+    env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
-        .or_else(|| env::home_dir().map(|home| home.join(".claude")));
-    folder.is_some_and(|folder| is_saved_in(&folder, id))
+        .or_else(|| env::home_dir().map(|home| home.join(".claude")))
 }
 
 /// Each project has a folder, named after its path in a way that may change.
@@ -68,6 +71,7 @@ fn is_saved_in(config: &Path, id: Uuid) -> bool {
         .any(|project| project.path().join(&file).is_file())
 }
 
+/// Blocks, because it reads the user's settings.
 pub fn command(
     claude: &ClaudeExecutable,
     session: &Session,
@@ -79,8 +83,10 @@ pub fn command(
         Conversation::New => ("--session-id", session.prompt.as_ref()),
         Conversation::Resumed => ("--resume", None),
     };
+    let folder = Path::new(session.working_dir());
+    let status_line = status_line::setting(config_dir().as_deref(), folder, &hooks.status_url);
     command.args([id_option, &session.claude_session_id.to_string()]);
-    command.args(["--settings", &settings(hooks).to_string()]);
+    command.args(["--settings", &settings(hooks, status_line).to_string()]);
     if let Some(prompt) = prompt {
         // After `--`, a prompt that starts with a dash is not read as an option.
         command.args(["--", prompt]);
@@ -96,8 +102,9 @@ pub fn command(
     command
 }
 
-/// Claude Code adds these hooks to the ones the user already has.
-fn settings(hooks: &HookEndpoint) -> Value {
+/// Claude Code adds these hooks to the ones the user already has. The status
+/// line replaces the user's, so it must include it.
+fn settings(hooks: &HookEndpoint, status_line: Option<Value>) -> Value {
     let handler = json!([{
         "hooks": [{
             "type": "http",
@@ -108,7 +115,11 @@ fn settings(hooks: &HookEndpoint) -> Value {
         }]
     }]);
     let events = HOOK_EVENTS.map(|event| (event.to_string(), handler.clone()));
-    json!({ "hooks": Value::Object(events.into_iter().collect()) })
+    let mut settings = json!({ "hooks": Value::Object(events.into_iter().collect()) });
+    if let Some(status_line) = status_line {
+        settings["statusLine"] = status_line;
+    }
+    settings
 }
 
 #[cfg(test)]

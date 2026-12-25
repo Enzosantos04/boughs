@@ -1,0 +1,67 @@
+.line {
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 2;
+}
+
+.working {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-linecap: round;
+}
+
+.failedLine {
+  fill: none;
+  stroke: var(--color-line-failed);
+  stroke-width: 2;
+}
+
+.cross {
+  fill: none;
+  stroke: var(--color-bg);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.dot,
+.end {
+  fill: var(--color-text);
+}
+
+[data-status="Stopped"] > .line {
+  stroke: var(--color-line-ended);
+}
+
+[data-status="Stopped"] > .dot {
+  fill: var(--color-text-muted);
+}
+
+[data-status="Stopped"] > .working {
+  stroke: var(--color-text-muted);
+}
+
+[data-status="Failed"] > .end {
+  fill: var(--color-line-failed);
+}
+
+[data-status="Stopped"] > .end {
+  fill: var(--color-bg);
+  stroke: var(--color-text-muted);
+  stroke-width: 2;
+}
+
+[data-merged] > .end {
+  fill: var(--color-text-muted);
+}
+
+.loop .line {
+  stroke: #6a6a69;
+}
+
+.loop .working {
+  stroke: #858480;
+}
+
+.loopStart {
+  fill: var(--color-text-muted);
+}

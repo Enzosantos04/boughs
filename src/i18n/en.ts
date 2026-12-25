@@ -3,6 +3,32 @@ export const text = {
   newSession: "New session",
   chooseFolder: "Choose folder",
   chooseFolderEllipsis: "Choose folder…",
+  used: "Used",
+  usageLater: "Usage appears after the first response",
+  usagePlans: "Claude Code only reports it for Claude subscriptions.",
+  usageDetail: (usage: {
+    name: string;
+    limit: string;
+    percent: number;
+    remaining: string;
+    updatedAt: string;
+  }) =>
+    `${usage.name}, ${usage.limit}: ${usage.percent}% used, resets in ${usage.remaining}. Updated at ${usage.updatedAt}.`,
+  limitHours: (count: number) => `${count} ${count === 1 ? "hour" : "hours"}`,
+  limitDays: (count: number) => `${count} ${count === 1 ? "day" : "days"}`,
+
+  allProjects: "All projects",
+  projects: "Projects",
+  openFolder: "Open folder",
+  dragOr: "Drag a folder here or",
+  open: "Open",
+  nothingRunning: "Nothing running",
+  endedSessions: (count: number) => `${count} ended ${count === 1 ? "session" : "sessions"}`,
+  lastMerge: (time: string) => `Last merge at ${time}`,
+  openedAt: (time: string) => `Opened at ${time}`,
+  openedYesterday: "Opened yesterday",
+  openedOn: (day: string) => `Opened on ${day}`,
+  projectUnavailable: "The folder is gone or is not on a branch",
   switchProject: "Switch project",
   openCount: (count: number) => `${count} open`,
   needsYouCount: (count: number) => `${count} ${count === 1 ? "needs" : "need"} you`,

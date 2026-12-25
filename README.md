@@ -99,13 +99,23 @@ Some details worth knowing:
 - A merged session can be resumed and merged again.
 - Merging a session, ending it or removing it from the list keeps its branch and worktree. To delete them, use `git worktree remove` and `git branch -D`.
 
+### Usage of your plans
+
+The footer shows how much of each limit you used and how long until it resets.
+
+- **Claude:** Claude Code reports it to its status line after each response, only for Claude subscriptions. In the sessions it opens, Boughs adds itself to the status line and keeps the one you already have. Your settings files are not changed.
+- **Codex:** it only appears if you have Codex installed and signed in, with any plan that has usage limits. Boughs asks the `codex` command, which uses no tokens.
+
+Boughs never reads your credentials. On Windows, the usage of Claude is not shown yet.
+
 ### Keyboard shortcuts
 
 | Action | macOS | Windows and Linux |
 | --- | --- | --- |
 | New session | `Cmd+N` | `Ctrl+Shift+N` |
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
-| Collapse the open session | `Cmd+Up` | `Ctrl+Shift+Up` |
+| Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
+| Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |
 
 ### Where your data is
 
@@ -115,6 +125,8 @@ Some details worth knowing:
 | Linux | `~/.local/share/dev.boughs.desktop` |
 | Windows | `%APPDATA%\dev.boughs.desktop` |
 
+`npm run tauri dev` uses a separate folder, `dev.boughs.desktop.dev`, so developing Boughs does not touch the sessions of the installed app.
+
 ## Roadmap
 
 - [x] Claude Code in a terminal inside the app
@@ -122,7 +134,8 @@ Some details worth knowing:
 - [x] One worktree and branch per session
 - [x] Timeline interface
 - [x] Live status: working, waiting on you, finished
-- [ ] Home screen with every project
+- [x] Home screen with every project
+- [x] Usage of the Claude and Codex plans
 - [x] Diff and merge
 - [x] Resume sessions, even after reopening the app
 - [ ] Settings and interface in Portuguese

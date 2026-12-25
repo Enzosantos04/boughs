@@ -1,23 +1,17 @@
-import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { useEffect } from "react";
 import { Button } from "../../components/Button/Button";
+import { Footer } from "../../components/Footer/Footer";
 import { TopBar } from "../../components/TopBar/TopBar";
+import { useFolderDrop } from "../../hooks/useFolderDrop";
 import { useOpenProject } from "../../hooks/useOpenProject";
-import { useSessions } from "../../hooks/useSessions";
+import { useProjects } from "../../hooks/useProjects";
 import { text } from "../../i18n/en";
 import styles from "./FirstRunView.module.css";
 
 export function FirstRunView() {
-  const { error: sessionsError } = useSessions();
+  const { error: projectsError } = useProjects();
   const { mutate: openProject, isPending, error: openError } = useOpenProject();
-  const error = openError ?? sessionsError;
-
-  useEffect(() => {
-    const listening = getCurrentWebview().onDragDropEvent(({ payload }) => {
-      if (payload.type === "drop" && payload.paths[0]) openProject(payload.paths[0]);
-    });
-    return () => void listening.then((stop) => stop());
-  }, [openProject]);
+  const error = openError ?? projectsError;
+  useFolderDrop(openProject);
 
   return (
     <div className={styles.view}>
@@ -58,6 +52,7 @@ export function FirstRunView() {
           </div>
         </section>
       </main>
+      <Footer />
     </div>
   );
 }

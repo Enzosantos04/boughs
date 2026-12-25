@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { SessionStatus } from "../../api/sessions";
 import { Button } from "../../components/Button/Button";
 import { DiffPanel } from "../../components/DiffPanel/DiffPanel";
+import { Footer } from "../../components/Footer/Footer";
+import { Legend } from "../../components/Legend/Legend";
 import { NewSessionDialog } from "../../components/NewSessionDialog/NewSessionDialog";
 import { RemovedNotice } from "../../components/RemovedNotice/RemovedNotice";
 import { SessionPanel } from "../../components/SessionPanel/SessionPanel";
@@ -9,6 +11,7 @@ import { Timeline } from "../../components/Timeline/Timeline";
 import { ProjectMenu } from "../../components/TopBar/ProjectMenu";
 import { TopBar } from "../../components/TopBar/TopBar";
 import { useActiveSession } from "../../context/ActiveSessionContext";
+import { useProjectSelection } from "../../context/ProjectContext";
 import { useOpenProject } from "../../hooks/useOpenProject";
 import { useProject } from "../../hooks/useProject";
 import { useRemoveSession } from "../../hooks/useRemoveSession";
@@ -36,6 +39,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
   const { data: allSessions = [], error: sessionsError } = useSessions();
   const { data: project, error: projectError } = useProject(projectPath);
   const openProject = useOpenProject();
+  const { selectProject } = useProjectSelection();
   const resumeSession = useResumeSession();
   const removeSession = useRemoveSession();
   const restoreSession = useRestoreSession();
@@ -54,14 +58,20 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
     projectError;
 
   useShortcut("n", () => setComposing(true));
-  useShortcut("ArrowUp", () => setActiveSessionId(null));
+  // One level up: from the session to the timeline, and from there to every project.
+  useShortcut("ArrowUp", () => {
+    if (composing) return;
+    if (active) setActiveSessionId(null);
+    else selectProject(null);
+  });
 
   return (
     <div className={styles.view}>
-      <TopBar>
+      <TopBar onHome={() => selectProject(null)}>
         <ProjectMenu
           projectPath={projectPath}
           sessions={allSessions}
+          onOpen={(path) => openProject.mutate(path)}
           onChooseFolder={() => openProject.mutate(undefined)}
         />
         {unmerged.length >= SUMMARY_FROM && (
@@ -122,10 +132,9 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
           </div>
         )}
       </main>
-      <footer className={styles.legend}>
-        <span className={styles.working}>{text.legendWorking}</span>
-        <span className={styles.idle}>{text.legendIdle}</span>
-      </footer>
+      <Footer>
+        <Legend />
+      </Footer>
       {removeSession.isSuccess && (
         <RemovedNotice
           key={removeSession.variables.id}

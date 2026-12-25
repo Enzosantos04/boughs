@@ -15,8 +15,11 @@ use boughs_lib::{
     },
     error::AppError,
     infra::{database, pty, session_actor},
-    repositories::session_repository::SessionRepository,
-    services::{session_service::SessionService, worktree_service::WorktreeService},
+    repositories::{session_repository::SessionRepository, usage_repository::UsageRepository},
+    services::{
+        session_service::SessionService, usage_service::UsageService,
+        worktree_service::WorktreeService,
+    },
 };
 use portable_pty::CommandBuilder;
 use tempfile::TempDir;
@@ -27,8 +30,9 @@ const LIMIT: Duration = Duration::from_secs(20);
 
 async fn service(dir: &TempDir) -> SessionService {
     let pool = database::open(&dir.path().join("boughs.db")).await.unwrap();
-    let worktrees = WorktreeService::new(dir.path().join("worktrees"));
-    SessionService::start(SessionRepository::new(pool), worktrees)
+    let worktrees = WorktreeService::new(dir.path().join("worktrees")).into();
+    let usage = UsageService::new(UsageRepository::new(pool.clone())).into();
+    SessionService::start(SessionRepository::new(pool), worktrees, usage)
         .await
         .unwrap()
 }

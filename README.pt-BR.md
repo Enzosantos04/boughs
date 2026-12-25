@@ -99,13 +99,23 @@ Alguns detalhes importantes:
 - Uma sessão que já passou pelo merge pode ser retomada e passar por outro.
 - Fazer o merge de uma sessão, encerrá-la ou removê-la da lista não apaga a branch nem o worktree. Para apagar, use `git worktree remove` e `git branch -D`.
 
+### Uso dos seus planos
+
+O rodapé mostra quanto você já usou de cada limite e quanto falta para ele renovar.
+
+- **Claude:** o Claude Code informa isso à linha de status dele depois de cada resposta, só para assinantes. Nas sessões que abre, o Boughs entra na linha de status e mantém a que você já tem. Os seus arquivos de configuração não são alterados.
+- **Codex:** só aparece se você tiver o Codex instalado e com o login feito, em qualquer plano com limite de uso. O Boughs pergunta ao comando `codex`, e isso não gasta tokens.
+
+O Boughs nunca lê as suas credenciais. No Windows, o uso do Claude ainda não aparece.
+
 ### Atalhos de teclado
 
 | Ação | macOS | Windows e Linux |
 | --- | --- | --- |
 | Nova sessão | `Cmd+N` | `Ctrl+Shift+N` |
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
-| Recolher a sessão aberta | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
+| Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
+| Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
 
 ### Onde ficam os seus dados
 
@@ -115,6 +125,8 @@ Alguns detalhes importantes:
 | Linux | `~/.local/share/dev.boughs.desktop` |
 | Windows | `%APPDATA%\dev.boughs.desktop` |
 
+O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, desenvolver o Boughs não mexe nas sessões do app instalado.
+
 ## Roteiro
 
 - [x] Claude Code em um terminal dentro do app
@@ -122,7 +134,8 @@ Alguns detalhes importantes:
 - [x] Um worktree e uma branch por sessão
 - [x] Interface de linha do tempo
 - [x] Status ao vivo: trabalhando, esperando você, terminou
-- [ ] Tela inicial com todos os projetos
+- [x] Tela inicial com todos os projetos
+- [x] Uso dos planos do Claude e do Codex
 - [x] Diff e merge
 - [x] Retomar sessões, mesmo depois de reabrir o app
 - [ ] Configurações e interface em português

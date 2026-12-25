@@ -1,6 +1,8 @@
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::domain::usage::UsageWindow;
+
 const DETAIL_CHARS: usize = 200;
 /// Input fields that best describe a tool call, in order of preference.
 const DETAIL_FIELDS: [&str; 7] = [
@@ -12,6 +14,14 @@ const DETAIL_FIELDS: [&str; 7] = [
     "query",
     "description",
 ];
+
+/// What reaches Boughs from a session.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SessionReport {
+    Notice(HookNotice),
+    /// About the account, not only about the session.
+    Usage(Vec<UsageWindow>),
+}
 
 /// What Claude Code reports about a session.
 #[derive(Debug, Clone, PartialEq)]

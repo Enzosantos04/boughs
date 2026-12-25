@@ -1,4 +1,4 @@
-//! Receives the notices Claude Code sends through its HTTP hooks. It only
+//! Receives what Claude Code sends through its HTTP hooks and status line. It only
 //! listens on this computer, and each session has its own token.
 
 use std::{
@@ -21,23 +21,26 @@ use uuid::Uuid;
 
 use crate::{
     domain::{
-        hook::{HookEvent, HookNotice, ToolUse},
+        hook::{HookEvent, HookNotice, SessionReport, ToolUse},
         session::SessionId,
+        usage,
     },
     error::AppError,
 };
 
-const NOTICE_QUEUE: usize = 256;
+const REPORT_QUEUE: usize = 256;
 /// Notices carry the whole output of a tool, such as a large file.
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 type Tokens = Arc<Mutex<HashMap<SessionId, String>>>;
-type Notices = mpsc::Sender<(SessionId, HookNotice)>;
+type Reports = mpsc::Sender<(SessionId, SessionReport)>;
 
-/// Where one session sends its notices.
+/// Where one session sends its reports.
 #[derive(Debug, Clone)]
 pub struct HookEndpoint {
     pub url: String,
+    /// For the data of the status line.
+    pub status_url: String,
     pub token: String,
 }
 
@@ -48,26 +51,29 @@ pub struct HookServer {
 
 impl HookServer {
     /// Must be called from within a tokio runtime.
-    pub async fn start() -> Result<(Self, mpsc::Receiver<(SessionId, HookNotice)>), AppError> {
+    pub async fn start() -> Result<(Self, mpsc::Receiver<(SessionId, SessionReport)>), AppError> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .await
             .map_err(server_error)?;
         let address = listener.local_addr().map_err(server_error)?;
         let tokens = Tokens::default();
-        let (notices_tx, notices_rx) = mpsc::channel(NOTICE_QUEUE);
+        let (reports_tx, reports_rx) = mpsc::channel(REPORT_QUEUE);
         let router = Router::new()
-            .route("/sessions/{id}", post(receive))
+            .route("/sessions/{id}", post(receive_notice))
+            .route("/sessions/{id}/status", post(receive_status))
             .layer(DefaultBodyLimit::max(BODY_LIMIT))
-            .with_state((tokens.clone(), notices_tx));
+            .with_state((tokens.clone(), reports_tx));
         tokio::spawn(async move { axum::serve(listener, router).await });
-        Ok((Self { address, tokens }, notices_rx))
+        Ok((Self { address, tokens }, reports_rx))
     }
 
     pub fn open(&self, id: SessionId) -> HookEndpoint {
         let token = Uuid::new_v4().to_string();
         lock(&self.tokens).insert(id, token.clone());
+        let url = format!("http://{}/sessions/{id}", self.address);
         HookEndpoint {
-            url: format!("http://{}/sessions/{id}", self.address),
+            status_url: format!("{url}/status"),
+            url,
             token,
         }
     }
@@ -91,34 +97,51 @@ struct Payload {
 }
 
 /// Claude Code waits for the response, so it goes out as soon as the notice is queued.
-async fn receive(
-    State((tokens, notices)): State<(Tokens, Notices)>,
+async fn receive_notice(
+    State((tokens, reports)): State<(Tokens, Reports)>,
     Path(id): Path<String>,
     headers: HeaderMap,
     body: Bytes,
 ) -> StatusCode {
-    let Some(id) = id
-        .parse()
-        .ok()
-        .filter(|id| authorized(&tokens, id, &headers))
-    else {
+    let Some(id) = authorize(&tokens, &id, &headers) else {
         return StatusCode::UNAUTHORIZED;
     };
     let Ok(payload) = serde_json::from_slice(&body) else {
         return StatusCode::BAD_REQUEST;
     };
     if let Some(notice) = notice(payload) {
-        let _ = notices.send((id, notice)).await;
+        let _ = reports.send((id, SessionReport::Notice(notice))).await;
     }
     StatusCode::OK
 }
 
-fn authorized(tokens: &Tokens, id: &SessionId, headers: &HeaderMap) -> bool {
+async fn receive_status(
+    State((tokens, reports)): State<(Tokens, Reports)>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> StatusCode {
+    let Some(id) = authorize(&tokens, &id, &headers) else {
+        return StatusCode::UNAUTHORIZED;
+    };
+    let Ok(status) = serde_json::from_slice(&body) else {
+        return StatusCode::BAD_REQUEST;
+    };
+    let windows = usage::from_claude(&status);
+    if !windows.is_empty() {
+        let _ = reports.send((id, SessionReport::Usage(windows))).await;
+    }
+    StatusCode::OK
+}
+
+/// The session, if the request has its token.
+fn authorize(tokens: &Tokens, id: &str, headers: &HeaderMap) -> Option<SessionId> {
+    let id = id.parse().ok()?;
     let sent = headers
         .get(AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
-    sent.is_some() && sent == lock(tokens).get(id).map(String::as_str)
+    (sent.is_some() && sent == lock(tokens).get(&id).map(String::as_str)).then_some(id)
 }
 
 fn notice(payload: Payload) -> Option<HookNotice> {

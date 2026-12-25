@@ -1,16 +1,17 @@
-use std::time::Duration;
+use std::{process::Stdio, time::Duration};
 
 use boughs_lib::{
     domain::{
-        hook::{HookEvent, HookNotice},
+        hook::{HookEvent, HookNotice, SessionReport},
         session::SessionId,
     },
-    infra::hook_server::HookServer,
+    infra::{claude::TOKEN_VAR, hook_server::HookServer, status_line},
 };
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
+    process::Command,
     sync::mpsc::Receiver,
     time::timeout,
 };
@@ -42,11 +43,20 @@ fn body(event: &str, fields: Value) -> String {
     body.to_string()
 }
 
-async fn next(notices: &mut Receiver<(SessionId, HookNotice)>) -> (SessionId, HookNotice) {
-    timeout(Duration::from_secs(5), notices.recv())
+async fn next_report(
+    reports: &mut Receiver<(SessionId, SessionReport)>,
+) -> (SessionId, SessionReport) {
+    timeout(Duration::from_secs(5), reports.recv())
         .await
         .expect("timed out")
         .unwrap()
+}
+
+async fn next(reports: &mut Receiver<(SessionId, SessionReport)>) -> (SessionId, HookNotice) {
+    match next_report(reports).await {
+        (id, SessionReport::Notice(notice)) => (id, notice),
+        report => panic!("{report:?}"),
+    }
 }
 
 #[tokio::test]
@@ -94,4 +104,46 @@ async fn rejects_notices_without_the_token_of_the_session() {
     let unknown = body("Notification", json!({}));
     assert_eq!(post(&to_second.url, &to_second.token, &unknown).await, 200);
     assert!(notices.try_recv().is_err());
+}
+
+/// Runs the app the way Claude Code runs a status line.
+#[tokio::test]
+async fn forwards_the_usage_and_keeps_the_data_for_the_status_line() {
+    let (server, mut reports) = HookServer::start().await.unwrap();
+    let id = SessionId::generate();
+    let to = server.open(id);
+    let run = async |token: &str, status: String| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_Boughs"))
+            .args([status_line::ARGUMENT, &to.status_url])
+            .env(TOKEN_VAR, token)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(status.as_bytes()).await.unwrap();
+        drop(stdin);
+        let output = child.wait_with_output().await.unwrap();
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), status);
+    };
+
+    let limit = json!({ "used_percentage": 16, "resets_at": 1_798_248_000 });
+    let status = json!({ "rate_limits": { "five_hour": limit } }).to_string();
+    run(&to.token, status.clone()).await;
+    let (from, report) = next_report(&mut reports).await;
+    assert_eq!(from, id);
+    let SessionReport::Usage(windows) = report else {
+        panic!("{report:?}");
+    };
+    assert_eq!((windows[0].minutes, windows[0].used_percent), (300, 16.0));
+
+    // Nothing to tell before the first response, and nothing without the token.
+    run(&to.token, json!({ "model": {} }).to_string()).await;
+    run("", status.clone()).await;
+    assert!(reports.try_recv().is_err());
+
+    // The status line of the user must work even if Boughs is gone.
+    server.close(id);
+    run(&to.token, status).await;
 }

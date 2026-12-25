@@ -1,8 +1,7 @@
 import { useId } from "react";
 import type { Session } from "../../api/sessions";
-import { useActiveSession } from "../../context/ActiveSessionContext";
-import { useProjectSelection } from "../../context/ProjectContext";
 import { folderName } from "../../format";
+import { useProjects } from "../../hooks/useProjects";
 import { text } from "../../i18n/en";
 import styles from "./ProjectMenu.module.css";
 
@@ -10,14 +9,14 @@ interface ProjectMenuProps {
   projectPath: string;
   /** From every project. */
   sessions: Session[];
+  onOpen: (path: string) => void;
   onChooseFolder: () => void;
 }
 
-export function ProjectMenu({ projectPath, sessions, onChooseFolder }: ProjectMenuProps) {
+export function ProjectMenu({ projectPath, sessions, onOpen, onChooseFolder }: ProjectMenuProps) {
   const id = useId();
-  const { selectProject } = useProjectSelection();
-  const { setActiveSessionId } = useActiveSession();
-  const paths = [...new Set([projectPath, ...sessions.map(({ repoPath }) => repoPath)])];
+  const { data: projects = [] } = useProjects();
+  const paths = [...new Set([projectPath, ...projects.map(({ path }) => path)])];
   // Another project asking for the user matters more than how many sessions it has.
   const summary = (path: string) => {
     const open = sessions.filter(({ repoPath, endedAt }) => repoPath === path && !endedAt);
@@ -51,9 +50,7 @@ export function ProjectMenu({ projectPath, sessions, onChooseFolder }: ProjectMe
             aria-current={path === projectPath}
             title={path}
             onClick={() => {
-              if (path === projectPath) return;
-              setActiveSessionId(null);
-              selectProject(path);
+              if (path !== projectPath) onOpen(path);
             }}
           >
             <span className={styles.name}>{folderName(path)}</span>
