@@ -3,7 +3,8 @@ import type { ChangedFile } from "../../api/diff";
 import type { Session } from "../../api/sessions";
 import { useActiveSession } from "../../context/ActiveSessionContext";
 import { useDiff, useFileDiff } from "../../hooks/useDiff";
-import { text } from "../../i18n/en";
+import { errorMessage } from "../../format";
+import { text } from "../../i18n";
 import { Button } from "../Button/Button";
 import { ChangedFiles } from "../ChangedFiles/ChangedFiles";
 import styles from "./DiffPanel.module.css";
@@ -32,7 +33,7 @@ export function DiffPanel({ session, initialPath }: DiffPanelProps) {
       <div className={styles.empty}>
         {error ? (
           <p role="alert" className={styles.error}>
-            {String(error)}
+            {errorMessage(error)}
           </p>
         ) : (
           diff && <p>{text.noChanges}</p>
@@ -70,7 +71,7 @@ function FileContent({ session, file }: { session: Session; file: ChangedFile })
   if (error) {
     return (
       <p role="alert" className={`${styles.note} ${styles.error}`}>
-        {String(error)}
+        {errorMessage(error)}
       </p>
     );
   }
