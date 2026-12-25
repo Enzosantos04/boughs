@@ -7,6 +7,7 @@ use crate::domain::{
     diff::{ChangedFile, Diff, DiffLine, FileDiff, Hunk},
     project::{Project, RecentProject},
     session::{Activity, SessionId, SessionOverview, SessionStatus, StatusChange, TerminalSize},
+    usage::Usage,
     worktree::Worktree,
 };
 
@@ -266,6 +267,27 @@ impl From<TerminalSizeDto> for TerminalSize {
         Self {
             cols: size.cols.max(1),
             rows: size.rows.max(1),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageDto {
+    /// Length of the limit.
+    minutes: u32,
+    used_percent: f64,
+    resets_at: String,
+    updated_at: String,
+}
+
+impl From<Usage> for UsageDto {
+    fn from(Usage { window, updated_at }: Usage) -> Self {
+        Self {
+            minutes: window.minutes,
+            used_percent: window.used_percent,
+            resets_at: window.resets_at.to_rfc3339(),
+            updated_at: updated_at.to_rfc3339(),
         }
     }
 }
