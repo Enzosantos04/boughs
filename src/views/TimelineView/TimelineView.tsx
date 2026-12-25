@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SessionStatus } from "../../api/sessions";
 import { Button } from "../../components/Button/Button";
+import { DiffPanel } from "../../components/DiffPanel/DiffPanel";
 import { NewSessionDialog } from "../../components/NewSessionDialog/NewSessionDialog";
 import { SessionPanel } from "../../components/SessionPanel/SessionPanel";
 import { Timeline } from "../../components/Timeline/Timeline";
@@ -28,7 +29,7 @@ const SUMMARY: [SessionStatus, (count: number) => string][] = [
 ];
 
 export function TimelineView({ projectPath }: { projectPath: string }) {
-  const { activeSessionId, setActiveSessionId } = useActiveSession();
+  const { activeSessionId, activeDiff, setActiveSessionId, openDiff } = useActiveSession();
   const { data: allSessions = [], error: sessionsError } = useSessions();
   const { data: project, error: projectError } = useProject(projectPath);
   const openProject = useOpenProject();
@@ -37,6 +38,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
 
   // Rust lists the newest first.
   const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
+  const unmerged = sessions.filter(({ mergedAt }) => !mergedAt);
   const active = sessions.find(({ id }) => id === activeSessionId);
   const error = sessionsError ?? resumeSession.error ?? openProject.error ?? projectError;
 
@@ -51,10 +53,10 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
           sessions={allSessions}
           onChooseFolder={() => openProject.mutate(undefined)}
         />
-        {sessions.length >= SUMMARY_FROM && (
+        {unmerged.length >= SUMMARY_FROM && (
           <span className={styles.summary}>
             {SUMMARY.map(([status, label]) => {
-              const count = sessions.filter((session) => session.status === status).length;
+              const count = unmerged.filter((session) => session.status === status).length;
               return (
                 count > 0 && (
                   <span key={status} data-status={status}>
@@ -83,12 +85,19 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
           sessions={sessions}
           branch={project?.branch ?? null}
           openId={active?.id ?? null}
+          reviewing={activeDiff !== null}
           composing={composing}
           onResume={(id) => resumeSession.mutate(id)}
           resumingId={resumeSession.isPending ? resumeSession.variables : null}
+          onViewDiff={openDiff}
           onToggle={(id) => setActiveSessionId(id === activeSessionId ? null : id)}
         >
-          {active && <SessionPanel key={active.id} session={active} />}
+          {active &&
+            (activeDiff ? (
+              <DiffPanel key={active.id} session={active} initialPath={activeDiff.path} />
+            ) : (
+              <SessionPanel key={active.id} session={active} />
+            ))}
         </Timeline>
         {sessions.length === 0 && !composing && (
           <div className={styles.empty}>
