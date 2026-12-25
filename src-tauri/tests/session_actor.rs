@@ -4,6 +4,7 @@ mod common;
 
 use std::{
     path::Path,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -15,9 +16,13 @@ use boughs_lib::{
     },
     error::AppError,
     infra::{database, pty, session_actor},
-    repositories::{session_repository::SessionRepository, usage_repository::UsageRepository},
+    repositories::{
+        session_repository::SessionRepository, settings_repository::SettingsRepository,
+        usage_repository::UsageRepository,
+    },
     services::{
-        session_service::SessionService, usage_service::UsageService,
+        notification_service::NotificationService, session_service::SessionService,
+        settings_service::SettingsService, usage_service::UsageService,
         worktree_service::WorktreeService,
     },
 };
@@ -31,10 +36,20 @@ const LIMIT: Duration = Duration::from_secs(20);
 async fn service(dir: &TempDir) -> SessionService {
     let pool = database::open(&dir.path().join("boughs.db")).await.unwrap();
     let worktrees = WorktreeService::new(dir.path().join("worktrees")).into();
-    let usage = UsageService::new(UsageRepository::new(pool.clone())).into();
-    SessionService::start(SessionRepository::new(pool), worktrees, usage)
+    let settings = SettingsService::load(SettingsRepository::new(pool.clone()))
         .await
-        .unwrap()
+        .unwrap();
+    let notifications = Arc::new(NotificationService::new(Arc::new(settings)).0);
+    let usage = UsageService::new(UsageRepository::new(pool.clone()), notifications.clone()).into();
+    SessionService::start(
+        SessionRepository::new(pool),
+        worktrees,
+        Arc::default(),
+        usage,
+        notifications,
+    )
+    .await
+    .unwrap()
 }
 
 fn shell(script: &str) -> pty::PtyProcess {
