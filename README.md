@@ -105,7 +105,8 @@ Some details worth knowing:
 | --- | --- | --- |
 | New session | `Cmd+N` | `Ctrl+Shift+N` |
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
-| Collapse the open session | `Cmd+Up` | `Ctrl+Shift+Up` |
+| Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
+| Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |
 
 ### Where your data is
 
@@ -115,6 +116,8 @@ Some details worth knowing:
 | Linux | `~/.local/share/dev.boughs.desktop` |
 | Windows | `%APPDATA%\dev.boughs.desktop` |
 
+`npm run tauri dev` uses a separate folder, `dev.boughs.desktop.dev`, so developing Boughs does not touch the sessions of the installed app.
+
 ## Roadmap
 
 - [x] Claude Code in a terminal inside the app
@@ -122,7 +125,7 @@ Some details worth knowing:
 - [x] One worktree and branch per session
 - [x] Timeline interface
 - [x] Live status: working, waiting on you, finished
-- [ ] Home screen with every project
+- [x] Home screen with every project
 - [x] Diff and merge
 - [x] Resume sessions, even after reopening the app
 - [ ] Settings and interface in Portuguese
