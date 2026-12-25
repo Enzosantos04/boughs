@@ -1,6 +1,7 @@
 import type { Session } from "../../api/sessions";
 import { failureSentence, folderName } from "../../format";
 import { useRemoveSession } from "../../hooks/useRemoveSession";
+import { useResumeSession } from "../../hooks/useResumeSession";
 import { useStopSession } from "../../hooks/useStopSession";
 import { text } from "../../i18n/en";
 import { Button } from "../Button/Button";
@@ -12,12 +13,15 @@ export function SessionPanel({ session }: { session: Session }) {
   const stopSession = useStopSession();
   const removeSession = useRemoveSession();
   const { id, worktree, status, endedAt } = session;
-  const error = stopSession.error ?? removeSession.error;
+  const resumeSession = useResumeSession();
+  const terminal = getTerminal(id);
+  const error = resumeSession.error ?? stopSession.error ?? removeSession.error;
+  const busy = resumeSession.isPending || removeSession.isPending;
 
   return (
     <>
-      {getTerminal(id) ? (
-        <Terminal sessionId={id} />
+      {terminal ? (
+        <Terminal terminal={terminal} />
       ) : (
         <p className={styles.gone}>{text.terminalGone}</p>
       )}
@@ -52,9 +56,14 @@ export function SessionPanel({ session }: { session: Session }) {
           {endedAt ? (
             <>
               <p className={styles.muted}>{text.removeHint}</p>
-              <Button disabled={removeSession.isPending} onClick={() => removeSession.mutate(id)}>
-                {text.remove}
-              </Button>
+              <div className={styles.buttons}>
+                <Button variant="primary" disabled={busy} onClick={() => resumeSession.mutate(id)}>
+                  {resumeSession.isPending ? text.resuming : text.resume}
+                </Button>
+                <Button variant="quiet" disabled={busy} onClick={() => removeSession.mutate(id)}>
+                  {text.remove}
+                </Button>
+              </div>
             </>
           ) : (
             <Button
