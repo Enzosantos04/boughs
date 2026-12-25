@@ -1,0 +1,25 @@
+.bar {
+  display: flex;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 24px 0 14px;
+}
+
+/* Room for the macOS window buttons. */
+.bar[data-overlay] {
+  padding-left: 92px;
+}
+
+.logo {
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
+  pointer-events: none;
+}
+
+.name {
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
