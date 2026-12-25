@@ -2,23 +2,31 @@
   color-scheme: dark;
 
   /* Same as backgroundColor in tauri.conf.json, which shows while the window is resized. */
-  --color-bg: #16181d;
-  --color-surface: #1e2127;
-  --color-surface-hover: #2a2e36;
-  --color-border: #343943;
-  --color-text: #e4e6eb;
-  --color-text-muted: #9aa1ad;
-  --color-accent: #e08a5f;
-  --color-on-accent: #1b1210;
-  --color-danger: #f08080;
-  --color-selection: #44506a;
+  --color-bg: #111112;
+  --color-terminal: #0a0a0b;
+  --color-surface: #1c1c1d;
+  --color-surface-hover: #29292b;
+  --color-border: #38383a;
+  --color-text: #ecebe7;
+  --color-text-muted: #9b9a96;
+  --color-accent: #ffffff;
+  --color-on-accent: #111112;
+  --color-danger: #e5807c;
+  --color-selection: #3d3d40;
+
+  --color-grid: #1c1c1d;
+  --color-now: #6f6e6b;
+  --color-line: #8a8986;
+  --color-line-ended: #5a5a5b;
 
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
+  --space-4: 16px;
 
   --radius: 6px;
+  --radius-large: 12px;
 
   --font-ui: system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --font-mono: Menlo, ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
 }
