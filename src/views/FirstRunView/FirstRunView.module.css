@@ -1,0 +1,97 @@
+.view {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.main {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 32px;
+  overflow: hidden auto;
+}
+
+.intro,
+.guideTitle {
+  padding: 0 11%;
+}
+
+.title {
+  margin-bottom: 8px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.hint {
+  max-width: 450px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.choose {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.error {
+  margin-top: 12px;
+  color: var(--color-danger);
+  user-select: text;
+}
+
+.guideTitle {
+  margin-bottom: 32px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.example {
+  position: relative;
+  flex-shrink: 0;
+  aspect-ratio: 1280 / 210;
+}
+
+.example span {
+  position: absolute;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.example .trunkName {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.drawing {
+  width: 100%;
+  height: 100%;
+  fill: var(--color-text);
+}
+
+.trunk,
+.idle,
+.working {
+  fill: none;
+}
+
+.trunk {
+  stroke: var(--color-text);
+  stroke-width: 4;
+}
+
+.idle {
+  stroke: var(--color-line);
+  stroke-width: 2;
+}
+
+.working {
+  stroke: var(--color-text);
+  stroke-linecap: round;
+  stroke-width: 8;
+}
