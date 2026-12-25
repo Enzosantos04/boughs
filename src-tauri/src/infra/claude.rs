@@ -2,7 +2,7 @@ use portable_pty::CommandBuilder;
 
 use crate::{domain::session::Session, infra::executables::ClaudeExecutable};
 
-/// Marcas que o Claude Code deixa nos processos filhos. Se a ADE for aberta de
+/// Marcas que o Claude Code deixa nos processos filhos. Se o Boughs for aberto de
 /// dentro de uma sessão, a nova não pode se achar filha daquela.
 const PARENT_SESSION_VARS: [&str; 12] = [
     "CLAUDECODE",

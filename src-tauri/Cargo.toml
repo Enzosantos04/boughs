@@ -1,5 +1,5 @@
 [package]
-name = "my-ade"
+name = "boughs"
 version = "0.1.0"
 description = "App desktop para rodar sessões do Claude Code em paralelo"
 edition = "2024"
@@ -10,7 +10,7 @@ edition = "2024"
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "my_ade_lib"
+name = "boughs_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

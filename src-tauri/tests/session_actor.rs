@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use my_ade_lib::{
+use boughs_lib::{
     domain::{
         agent::AgentKind,
         event::SessionEvent,
@@ -21,7 +21,7 @@ const SIZE: TerminalSize = TerminalSize { cols: 80, rows: 24 };
 const LIMIT: Duration = Duration::from_secs(20);
 
 async fn service(dir: &TempDir) -> SessionService {
-    let pool = database::open(&dir.path().join("ade.db")).await.unwrap();
+    let pool = database::open(&dir.path().join("boughs.db")).await.unwrap();
     SessionService::start(SessionRepository::new(pool))
         .await
         .unwrap()

@@ -100,15 +100,15 @@ fn shell_path() -> Option<OsString> {
         time::Duration,
     };
 
-    const START: &[u8] = b"__ADE_PATH_START__";
-    const END: &[u8] = b"__ADE_PATH_END__";
+    const START: &[u8] = b"__BOUGHS_PATH_START__";
+    const END: &[u8] = b"__BOUGHS_PATH_END__";
 
     let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
     let mut command = Command::new(shell);
     command
         .args([
             "-ilc",
-            "printf __ADE_PATH_START__; printenv PATH; printf __ADE_PATH_END__",
+            "printf __BOUGHS_PATH_START__; printenv PATH; printf __BOUGHS_PATH_END__",
         ])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

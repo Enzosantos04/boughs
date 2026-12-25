@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "my-ade",
+  "productName": "Boughs",
   "version": "0.1.0",
-  "identifier": "dev.myade.desktop",
+  "identifier": "dev.boughs.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "create": false,
-        "title": "my-ade",
+        "title": "Boughs",
         "backgroundColor": "#16181d",
         "width": 1100,
         "height": 720,

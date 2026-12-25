@@ -36,7 +36,7 @@ pub fn run() {
 }
 
 fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
-    let path = app.path().app_data_dir()?.join("ade.db");
+    let path = app.path().app_data_dir()?.join("boughs.db");
     let sessions = tauri::async_runtime::block_on(async {
         let pool = database::open(&path).await?;
         SessionService::start(SessionRepository::new(pool)).await

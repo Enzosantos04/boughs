@@ -1,6 +1,6 @@
-# Arquitetura da ADE
+# Arquitetura do Boughs
 
-App desktop para rodar várias sessões do Claude Code em paralelo, cada uma isolada no seu git worktree.
+O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code em paralelo, cada uma isolada no seu git worktree.
 
 ## Escopo da v1
 
@@ -119,14 +119,14 @@ src-tauri/src/
 
 ### 1. Usar o CLI oficial do Claude
 
-A ADE executa o `claude` interativo dentro de um PTY. O login e a assinatura ficam com o CLI. A ADE nunca lê, guarda ou reutiliza o token.
+O Boughs executa o `claude` interativo dentro de um PTY. O login e a assinatura ficam com o CLI. O Boughs nunca lê, guarda ou reutiliza o token.
 
 Não usar `--bare`: esse modo ignora a assinatura e não executa hooks.
 
 ### 2. Terminal e status em canais separados
 
 - Terminal: bytes do PTY direto para o xterm.js, por um `Channel` do Tauri.
-- Status: vem dos hooks do Claude Code. A ADE não tenta adivinhar o status lendo a tela.
+- Status: vem dos hooks do Claude Code. O Boughs não tenta adivinhar o status lendo a tela.
 
 | Hook | Status |
 |---|---|
@@ -146,7 +146,7 @@ Quando o processo termina, o `session_actor` avisa e a sessão vira `Stopped`, s
 
 ### 3. Permissões respondidas no terminal
 
-Na v1, a ADE só avisa que a sessão precisa de você. A aprovação é feita no próprio terminal do Claude. Botões de aprovar e negar ficam para depois.
+Na v1, o Boughs só avisa que a sessão precisa de você. A aprovação é feita no próprio terminal do Claude. Botões de aprovar e negar ficam para depois.
 
 ### 4. Uma task por sessão
 
@@ -166,21 +166,21 @@ Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão n
 
 ### 8. Commit e merge
 
-O diff compara o worktree com a `base_branch` e inclui o que ainda não tem commit, até arquivos novos. Se houver mudanças sem commit no merge, a ADE pede uma mensagem e faz o commit antes.
+O diff compara o worktree com a `base_branch` e inclui o que ainda não tem commit, até arquivos novos. Se houver mudanças sem commit no merge, o Boughs pede uma mensagem e faz o commit antes.
 
-O merge roda no repositório original, que precisa estar na `base_branch` e sem mudanças pendentes. Se não estiver, a ADE avisa e não faz nada. Em caso de conflito, ela aborta o merge e avisa.
+O merge roda no repositório original, que precisa estar na `base_branch` e sem mudanças pendentes. Se não estiver, o Boughs avisa e não faz nada. Em caso de conflito, ele aborta o merge e avisa.
 
 ### 9. Confiança na pasta
 
-Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. A ADE não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. O comportamento em worktrees novos precisa ser testado na etapa 4.
+Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. O Boughs não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. O comportamento em worktrees novos precisa ser testado na etapa 4.
 
 ### 10. Localizar `claude` e `git`
 
-No macOS, um app aberto pelo Finder não herda o PATH do shell. Ao iniciar, a ADE localiza os dois executáveis e confere a versão do `claude`. Se faltar algo, mostra o que instalar ou atualizar.
+No macOS, um app aberto pelo Finder não herda o PATH do shell. Ao iniciar, o Boughs localiza os dois executáveis e confere a versão do `claude`. Se faltar algo, mostra o que instalar ou atualizar.
 
 ## Banco de dados
 
-Um único arquivo SQLite, `ade.db`, na pasta de dados do app. Na v1, tem uma tabela só.
+Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. Na v1, tem uma tabela só.
 
 ### Configuração
 
@@ -205,9 +205,9 @@ CREATE TABLE sessions (
 );
 ```
 
-- `id`: UUID gerado pela ADE.
+- `id`: UUID gerado pelo Boughs.
 - `agent`: qual agente roda na sessão. Na v1, sempre `claude`.
-- `claude_session_id`: UUID gerado pela ADE e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, a ADE atualiza o valor.
+- `claude_session_id`: UUID gerado pelo Boughs e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, o Boughs atualiza o valor.
 - `created_at` e `updated_at`: ISO 8601, em UTC.
 
 A etapa 3 acrescenta, em outra migration, `worktree_path` (único), `branch` e `base_branch`, usada no diff e no merge. O `prompt` entra quando a tela de nova sessão tiver esse campo.
@@ -222,10 +222,6 @@ A etapa 3 acrescenta, em outra migration, `worktree_path` (único), `branch` e `
 ### Ao abrir o app
 
 Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga a pasta nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
-
-## Em aberto
-
-- **Nome do app:** definir antes da primeira release, porque o identificador do Tauri determina a pasta onde fica o banco.
 
 ## Ordem de implementação
 

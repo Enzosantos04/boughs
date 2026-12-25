@@ -1,4 +1,4 @@
-use my_ade_lib::{
+use boughs_lib::{
     domain::{
         agent::AgentKind,
         session::{Session, SessionId, SessionStatus},
@@ -11,7 +11,7 @@ use my_ade_lib::{
 use tempfile::TempDir;
 
 async fn open(dir: &TempDir) -> SessionRepository {
-    let path = dir.path().join("dados").join("ade.db");
+    let path = dir.path().join("dados").join("boughs.db");
     SessionRepository::new(database::open(&path).await.unwrap())
 }
 
