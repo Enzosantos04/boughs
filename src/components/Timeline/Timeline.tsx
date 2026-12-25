@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import type { Session } from "../../api/sessions";
 import {
   failureSentence,
@@ -16,7 +16,9 @@ import { text } from "../../i18n/en";
 import { shortcutLabels } from "../../platform";
 import { Button } from "../Button/Button";
 import { LineCounts } from "../ChangedFiles/LineCounts";
+import { LaneDrawing } from "./LaneDrawing";
 import { computeLayout, type Lane, type Loop, type TimelineLayout } from "./layout";
+import { LoopDrawing } from "./LoopDrawing";
 import { MergedMenu } from "./MergedMenu";
 import styles from "./Timeline.module.css";
 
@@ -222,7 +224,7 @@ function LaneRow({
           </span>
           <span className={styles.status}>
             {open && titleWidth !== null
-              ? `${text.collapse} ${shortcutLabels.collapse}`
+              ? `${text.collapse} ${shortcutLabels.up}`
               : mergedAt
                 ? text.merged
                 : text.status[status]}
@@ -389,9 +391,7 @@ function Drawing({
   openId: string | null;
   returning: boolean;
 }) {
-  const curve = compact ? 16 : 26;
-  const dot = compact ? 7 : 10;
-  const thickness = compact ? 6 : 9;
+  const size = compact ? "compact" : "roomy";
   const returnX = width - RETURN_MARGIN;
 
   return (
@@ -401,54 +401,22 @@ function Drawing({
       ))}
       <line className={styles.nowLine} x1={nowX} x2={nowX} y1={0} y2={height} />
       <line className={styles.trunk} x1={0} x2={nowX} y1={trunkY} y2={trunkY} />
-      {lanes.map(({ session, y, startX, endX, startVisible, working, statusX }) => {
+      {lanes.map((lane) => {
+        const { session, y, endX } = lane;
         const open = session.id === openId;
-        const radius = Math.min(curve, endX - startX);
-        const curveEnd = startVisible ? startX + radius : 0;
-        const path = startVisible
-          ? `M${startX} ${trunkY}V${y + radius}Q${startX} ${y} ${startX + radius} ${y}H${endX}`
-          : `M0 ${y}H${endX}`;
         return (
-          <g
-            key={session.id}
-            data-status={session.status}
-            data-merged={session.mergedAt ? true : undefined}
-          >
-            <path className={styles.line} d={path} />
+          <Fragment key={session.id}>
             {open && returning && (
               <path
                 className={styles.returning}
-                d={`M${endX + 15} ${y}H${returnX - curve}Q${returnX} ${y} ${returnX} ${y + curve}V${trunkY - 14}`}
+                d={`M${endX + 15} ${y}H${returnX - 16}Q${returnX} ${y} ${returnX} ${y + 16}V${trunkY - 14}`}
               />
             )}
-            {session.status === "Failed" && (
-              <path className={styles.failedLine} d={`M${Math.max(statusX, curveEnd)} ${y}H${endX}`} />
-            )}
-            {working.map(({ from, to }, index) => {
-              // The round ends go past the points by half the thickness.
-              const start = Math.max(from, curveEnd) + thickness / 2;
-              if (to <= curveEnd) return null;
-              return (
-                <path
-                  key={index}
-                  className={styles.working}
-                  strokeWidth={thickness}
-                  d={`M${start} ${y}H${Math.max(start + 0.01, to - thickness / 2)}`}
-                />
-              );
-            })}
-            {startVisible && <circle className={styles.dot} cx={startX} cy={trunkY} r={7} />}
             {open && panel && !session.endedAt && (
               <line className={styles.openLine} x1={nowX} x2={nowX} y1={y} y2={panel.top} />
             )}
-            <circle className={styles.end} cx={endX} cy={y} r={open ? 10 : dot} />
-            {session.status === "Failed" && (
-              <path
-                className={styles.cross}
-                d={`M${endX - 3} ${y - 3}l6 6m0 -6l-6 6`}
-              />
-            )}
-          </g>
+            <LaneDrawing lane={lane} trunkY={trunkY} size={size} highlighted={open} />
+          </Fragment>
         );
       })}
       {returning && (
@@ -458,46 +426,8 @@ function Drawing({
         </>
       )}
       {loops.map((loop) => (
-        <LoopDrawing key={loop.session.id} loop={loop} trunkY={trunkY} compact={compact} />
+        <LoopDrawing key={loop.session.id} loop={loop} trunkY={trunkY} size={size} />
       ))}
     </svg>
-  );
-}
-
-function LoopDrawing({
-  loop: { y, startX, endX, startVisible, working },
-  trunkY,
-  compact,
-}: {
-  loop: Loop;
-  trunkY: number;
-  compact: boolean;
-}) {
-  const radius = Math.min(compact ? 14 : 26, (endX - startX) / 2);
-  const thickness = compact ? 5 : 7;
-  const from = startVisible ? startX + radius : 0;
-  const to = endX - radius;
-  const start = startVisible
-    ? `M${startX} ${trunkY}V${y - radius}Q${startX} ${y} ${from} ${y}`
-    : `M0 ${y}`;
-  return (
-    <g className={styles.loopDrawing}>
-      <path className={styles.line} d={`${start}H${to}Q${endX} ${y} ${endX} ${y - radius}V${trunkY}`} />
-      {working.map((part, index) => {
-        const partStart = Math.max(part.from, from) + thickness / 2;
-        const partEnd = Math.min(part.to, to) - thickness / 2;
-        if (partEnd <= partStart) return null;
-        return (
-          <path
-            key={index}
-            className={styles.working}
-            strokeWidth={thickness}
-            d={`M${partStart} ${y}H${partEnd}`}
-          />
-        );
-      })}
-      {startVisible && <circle className={styles.loopStart} cx={startX} cy={trunkY} r={7} />}
-      <circle className={styles.end} cx={endX} cy={trunkY} r={compact ? 8 : 10} />
-    </g>
   );
 }
