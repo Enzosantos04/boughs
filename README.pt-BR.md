@@ -19,7 +19,7 @@ O Boughs é um app de desktop para trabalhar com vários agentes de código ao m
 O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 > [!NOTE]
-> O Boughs está no começo do desenvolvimento. Ainda não há instaladores, então é preciso [rodar a partir do código](#como-começar). O [roteiro](#roteiro) mostra o que já funciona e o que vem a seguir.
+> O Boughs está no começo do desenvolvimento. Há um [instalador](#instalar) para Macs com Apple silicon. Nos outros sistemas, é preciso [rodar a partir do código](#rodar-a-partir-do-código). O [roteiro](#roteiro) mostra o que já funciona e o que vem a seguir.
 
 ## Recursos
 
@@ -63,11 +63,26 @@ Escolha um repositório git para começar.
 | --- | --- |
 | [Claude Code](https://code.claude.com/docs) | 2.1.335 ou mais nova, com o login já feito |
 | Git | Qualquer versão recente |
+
+### Instalar
+
+Para Macs com Apple silicon:
+
+1. Baixe o [`Boughs.dmg`](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs.dmg).
+2. Abra o arquivo e arraste o Boughs para Aplicativos.
+3. Abra o Boughs. Na primeira vez, o macOS bloqueia, porque o app não é notarizado pela Apple. Vá em Ajustes do Sistema, Privacidade e Segurança, e escolha Abrir Mesmo Assim.
+
+Daí em diante, o Boughs [se atualiza](#atualizações) quando você pedir.
+
+### Rodar a partir do código
+
+Você também precisa de:
+
+| Ferramenta | Versão |
+| --- | --- |
 | Node.js | 22.12 ou mais nova |
 | Rust | Estável, a CI usa a 1.101 |
 | Bibliotecas de sistema do Tauri | Veja os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/) para o seu sistema |
-
-### Rodar a partir do código
 
 ```sh
 git clone https://github.com/Enzosantos04/boughs.git
@@ -149,7 +164,8 @@ O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, d
 - [x] Retomar sessões, mesmo depois de reabrir o app
 - [x] Configurações e interface em português
 - [x] Atualizações por dentro do app
-- [ ] Instaladores
+- [x] Instalador para macOS
+- [ ] Instaladores para Windows e Linux
 - [ ] Codex e OpenCode
 
 ## Desenvolvimento
