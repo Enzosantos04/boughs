@@ -94,6 +94,7 @@ src-tauri/src/
     diff_controller.rs        ver o diff, fazer merge
     settings_controller.rs    ler e salvar as configurações
     worktree_controller.rs    ver o espaço dos worktrees e apagar
+    update_controller.rs      procurar e instalar a versão nova
     usage_controller.rs       uso dos planos do Claude e do Codex
     dto.rs
   services/
@@ -264,7 +265,8 @@ Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. As configuraç�
 
 - **sqlx:** acesso assíncrono, para o banco não travar o app.
 - **WAL ligado:** a leitura não bloqueia a escrita.
-- **Migrations:** arquivos em `src-tauri/migrations/`, executados ao abrir o app. Uma migration já publicada não é editada; cria-se outra.
+- **Migrations:** arquivos em `src-tauri/migrations/`, executados ao abrir o app. Uma migration já publicada não é editada; cria-se outra. Elas só acrescentam, para uma versão antiga do app conseguir abrir o banco de uma nova.
+- **Cópia de segurança:** antes de rodar uma migration em um banco que já existe, o Boughs salva uma cópia em `backups/`.
 - **Acesso:** `infra/database.rs` cria o pool, e só os repositories fazem consultas.
 
 ### Tabela `sessions`
@@ -334,6 +336,18 @@ A esteira fica em `.github/workflows/ci.yml` e roda em cada push e pull request 
 - **macOS e Windows:** `cargo clippy` e `cargo test`. No Windows, os testes que dependem de Unix ficam de fora.
 
 A `main` não aceita push direto: só pull request com a verificação `CI` aprovada. O teste que abre o Claude de verdade roda só na máquina do desenvolvedor, com `cargo test -- --ignored`.
+
+## Releases
+
+Com o trabalho já na `main`, rode `npm run release`. Para subir outra parte da versão, `npm run release -- -f bump=patch`. A esteira `.github/workflows/release.yml`:
+
+1. calcula a versão a partir do último release e espera a `CI` passar naquele commit;
+2. monta o app para macOS com Apple silicon;
+3. assina o pacote e publica no GitHub, com o `latest.json` que o app consulta.
+
+A versão não fica em um commit: os arquivos do projeto continuam em 0.1.0. A chave de assinatura fica no ambiente `release` do GitHub, que só a `main` acessa, e na máquina do desenvolvedor, em `~/.tauri/boughs.key`. Sem ela, os apps já instalados não aceitam mais atualizações.
+
+O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a cada hora. O aviso aparece no rodapé, e nada é instalado sem o usuário mandar. A atualização confere a assinatura, troca o app e abre de novo. As sessões abertas são encerradas e podem ser retomadas. O banco e os worktrees ficam fora do app e não são tocados. Rodando do código-fonte, o Boughs não procura atualizações.
 
 ## Ordem de implementação
 
