@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getSettings } from "./api/settings";
 import { App } from "./App";
 import { settingsKey } from "./hooks/useSettings";
@@ -9,11 +10,12 @@ import "@xterm/xterm/css/xterm.css";
 import "./styles/variables.css";
 import "./styles/global.css";
 
-// The default only notices a hidden window, not switching to another app and back.
+// The page is not always told when the user comes back to the app, but the window is.
 focusManager.setEventListener((setFocused) => {
-  const onFocus = () => setFocused();
-  window.addEventListener("focus", onFocus);
-  return () => window.removeEventListener("focus", onFocus);
+  const listening = getCurrentWindow().onFocusChanged(({ payload: isFocused }) => {
+    if (isFocused) setFocused();
+  });
+  return () => void listening.then((stop) => stop());
 });
 
 const queryClient = new QueryClient({
