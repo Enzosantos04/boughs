@@ -35,6 +35,7 @@ pub fn run() {
             session_controller::resize_session,
             session_controller::stop_session,
             session_controller::remove_session,
+            session_controller::restore_session,
             diff_controller::get_diff,
             diff_controller::get_file_diff,
             diff_controller::merge_session,
