@@ -158,8 +158,26 @@ async fn service_stops_interrupted_sessions_and_removes_them() {
         repository.list().await.unwrap()[0].status,
         SessionStatus::Stopped
     );
+    let before = service.list().await.unwrap();
     service.remove(interrupted.id).await.unwrap();
     assert!(service.list().await.unwrap().is_empty());
+    assert!(matches!(
+        service.remove(interrupted.id).await,
+        Err(AppError::SessionNotFound)
+    ));
+    let size = TerminalSize { cols: 80, rows: 24 };
+    assert!(matches!(
+        service.resume(interrupted.id, size).await,
+        Err(AppError::SessionNotFound)
+    ));
+
+    // Comes back with its history.
+    service.restore(interrupted.id).await.unwrap();
+    assert_eq!(service.list().await.unwrap(), before);
+    assert!(matches!(
+        service.restore(interrupted.id).await,
+        Err(AppError::SessionNotFound)
+    ));
     assert!(matches!(
         service.remove(SessionId::generate()).await,
         Err(AppError::SessionNotFound)
