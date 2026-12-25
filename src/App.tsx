@@ -1,10 +1,24 @@
 import { ActiveSessionProvider } from "./context/ActiveSessionContext";
-import { SessionsView } from "./views/SessionsView/SessionsView";
+import { ProjectProvider, useProjectSelection } from "./context/ProjectContext";
+import { useSessions } from "./hooks/useSessions";
+import { FirstRunView } from "./views/FirstRunView/FirstRunView";
+import { TimelineView } from "./views/TimelineView/TimelineView";
 
 export function App() {
   return (
-    <ActiveSessionProvider>
-      <SessionsView />
-    </ActiveSessionProvider>
+    <ProjectProvider>
+      <ActiveSessionProvider>
+        <CurrentView />
+      </ActiveSessionProvider>
+    </ProjectProvider>
   );
+}
+
+function CurrentView() {
+  const { selectedPath } = useProjectSelection();
+  const { data: sessions, isPending } = useSessions();
+  const projectPath = selectedPath ?? sessions?.[0]?.repoPath;
+
+  if (projectPath) return <TimelineView key={projectPath} projectPath={projectPath} />;
+  return isPending ? null : <FirstRunView />;
 }
