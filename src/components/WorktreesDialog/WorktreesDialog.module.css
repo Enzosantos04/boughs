@@ -1,0 +1,115 @@
+.dialog {
+  width: min(560px, calc(100vw - 112px));
+  max-height: calc(100vh - 112px);
+  flex-direction: column;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--radius-large);
+  margin: auto;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Only while open: `display` would show it closed too. */
+.dialog[open] {
+  display: flex;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.header {
+  display: flex;
+  height: 20px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header button {
+  padding-right: 0;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hint {
+  flex-shrink: 0;
+  margin: 8px 0 12px;
+  color: var(--color-text-muted);
+}
+
+.list {
+  min-height: 0;
+  padding: 0;
+  margin: 0 -8px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: var(--radius);
+  gap: 12px;
+}
+
+.row:not([data-kept]):hover {
+  background: var(--color-surface-hover);
+}
+
+.row[data-kept] .name,
+.row[data-kept] .size {
+  color: var(--color-text-muted);
+}
+
+.checkbox {
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--color-text);
+}
+
+.session {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.name,
+.session .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.size {
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  margin-top: 12px;
+  color: var(--color-danger);
+  user-select: text;
+}
+
+.footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  margin-top: 12px;
+}
+
+.submit {
+  margin-left: auto;
+}
