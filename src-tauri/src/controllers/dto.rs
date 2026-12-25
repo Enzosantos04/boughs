@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::{
     agent::AgentKind,
     project::Project,
-    session::{Session, SessionId, SessionStatus, TerminalSize},
+    session::{Activity, SessionId, SessionOverview, SessionStatus, StatusChange, TerminalSize},
     worktree::Worktree,
 };
 
@@ -52,10 +52,14 @@ pub struct SessionDto {
     status: SessionStatus,
     created_at: String,
     ended_at: Option<String>,
+    changes: Vec<StatusChangeDto>,
+    activity: Option<ActivityDto>,
+    failure: Option<String>,
 }
 
-impl From<Session> for SessionDto {
-    fn from(session: Session) -> Self {
+impl From<SessionOverview> for SessionDto {
+    fn from(overview: SessionOverview) -> Self {
+        let session = overview.session;
         let ended_at = session.ended_at().map(|at| at.to_rfc3339());
         Self {
             id: session.id,
@@ -66,6 +70,41 @@ impl From<Session> for SessionDto {
             status: session.status,
             created_at: session.created_at.to_rfc3339(),
             ended_at,
+            changes: overview.changes.into_iter().map(Into::into).collect(),
+            activity: overview.activity.map(Into::into),
+            failure: overview.failure,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusChangeDto {
+    status: SessionStatus,
+    at: String,
+}
+
+impl From<StatusChange> for StatusChangeDto {
+    fn from(change: StatusChange) -> Self {
+        Self {
+            status: change.status,
+            at: change.at.to_rfc3339(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityDto {
+    tool: String,
+    detail: Option<String>,
+}
+
+impl From<Activity> for ActivityDto {
+    fn from(activity: Activity) -> Self {
+        Self {
+            tool: activity.tool,
+            detail: activity.detail,
         }
     }
 }

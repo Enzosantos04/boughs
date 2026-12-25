@@ -44,12 +44,12 @@
   background: var(--color-bg);
   color: var(--color-text);
   font: 13px/1.5 var(--font-ui);
-  outline: none;
   resize: none;
 }
 
 .prompt:focus {
   border-color: var(--color-text-muted);
+  outline: none;
 }
 
 .prompt::placeholder {

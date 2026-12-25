@@ -1,8 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AgentKind } from "../api/agents";
 import { createSession } from "../api/sessions";
-import { createTerminal, registerTerminal } from "../components/Terminal/terminals";
-import { sessionsKey } from "./useSessions";
+import { openTerminal } from "./openTerminal";
 
 interface NewSession {
   agent: AgentKind;
@@ -14,22 +13,7 @@ export function useCreateSession() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: NewSession) => {
-      const terminal = createTerminal();
-      try {
-        const session = await createSession({
-          ...input,
-          size: { cols: terminal.xterm.cols, rows: terminal.xterm.rows },
-          onOutput: (bytes) => terminal.xterm.write(bytes),
-          onExit: () => void queryClient.invalidateQueries({ queryKey: sessionsKey }),
-        });
-        registerTerminal(session.id, terminal);
-        return session;
-      } catch (error) {
-        terminal.xterm.dispose();
-        throw error;
-      }
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionsKey }),
+    mutationFn: (input: NewSession) =>
+      openTerminal(queryClient, (connection) => createSession({ ...input, ...connection })),
   });
 }

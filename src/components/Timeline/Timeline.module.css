@@ -63,20 +63,47 @@
   stroke-width: 2;
 }
 
+.working {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-linecap: round;
+}
+
+.failedLine {
+  fill: none;
+  stroke: var(--color-line-failed);
+  stroke-width: 2;
+}
+
+.cross {
+  fill: none;
+  stroke: var(--color-bg);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
 .dot,
 .end {
   fill: var(--color-text);
 }
 
-[data-ended] > .line {
+[data-status="Stopped"] > .line {
   stroke: var(--color-line-ended);
 }
 
-[data-ended] > .dot {
+[data-status="Stopped"] > .dot {
   fill: var(--color-text-muted);
 }
 
-[data-ended] > .end {
+[data-status="Stopped"] > .working {
+  stroke: var(--color-text-muted);
+}
+
+[data-status="Failed"] > .end {
+  fill: var(--color-line-failed);
+}
+
+[data-status="Stopped"] > .end {
   fill: var(--color-bg);
   stroke: var(--color-text-muted);
   stroke-width: 2;
@@ -103,7 +130,7 @@
   outline-offset: -2px;
 }
 
-.lane[data-ended] {
+.lane[data-status="Stopped"] {
   color: var(--color-text-muted);
 }
 
@@ -130,9 +157,19 @@
 .compactDetails {
   position: absolute;
   top: 50%;
-  right: 24px;
+  right: 12px;
   display: flex;
+  padding: 0 12px 0 10px;
+  border-radius: var(--radius-large);
   transform: translateY(-50%);
+}
+
+.details > *,
+.title {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .details {
@@ -146,12 +183,6 @@
   gap: var(--space-4);
 }
 
-.title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .details .title {
   font-size: 13px;
 }
@@ -162,6 +193,94 @@
   color: var(--color-text-muted);
 }
 
+/* Over the lane, since a button cannot go inside another. */
+.resume {
+  position: absolute;
+  right: 24px;
+  transform: translateY(-50%);
+}
+
+.lane[data-status="Stopped"] .details {
+  right: 100px;
+}
+
+.activity,
+.request {
+  font: 11px/1.4 var(--font-mono);
+}
+
+.activity {
+  color: var(--color-text-muted);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* With the name of the session, the card would not fit in the row. */
+.title ~ .ask {
+  align-items: center;
+  flex-direction: row;
+}
+
+.request,
+.reason {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.action {
+  flex-shrink: 0;
+  align-self: flex-end;
+  margin-left: auto;
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-weight: 500;
+}
+
+.lane:hover .action {
+  background: var(--color-accent);
+}
+
+.lane[data-status="Done"] .details .status {
+  color: var(--color-text-muted);
+}
+
+/* Sessions that wait for the user stand out as cards. */
+.lane[data-status="NeedsYou"] .details,
+.lane[data-status="Failed"] .details {
+  padding-block: 9px;
+  background: var(--color-surface);
+}
+
+.lane[data-status="NeedsYou"]:not([data-open]) .compactDetails {
+  padding-block: 8px;
+  background: var(--color-surface);
+}
+
+.lane[data-status="NeedsYou"] .status,
+.lane[data-status="Failed"] .status {
+  font-weight: 600;
+}
+
+.lane[data-status="NeedsYou"] .status {
+  color: var(--color-text);
+}
+
+.lane[data-status="Failed"] .status {
+  color: var(--color-danger);
+}
+
+.lane[data-open] .compactDetails .status {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.lane[data-open] .above,
 .lane[data-open] .title {
   font-size: 13px;
   font-weight: 600;
@@ -189,6 +308,7 @@
 .timeline[data-composing] .axis,
 .timeline[data-composing] .drawing,
 .timeline[data-composing] .lane,
+.timeline[data-composing] .resume,
 .timeline[data-composing] .trunkName,
 .timeline[data-composing] .panel {
   opacity: 0.45;

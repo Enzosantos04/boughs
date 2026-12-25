@@ -1,7 +1,7 @@
 import type { Session } from "../../api/sessions";
-import { folderName } from "../../format";
-import { useNow } from "../../hooks/useNow";
+import { failureSentence, folderName } from "../../format";
 import { useRemoveSession } from "../../hooks/useRemoveSession";
+import { useResumeSession } from "../../hooks/useResumeSession";
 import { useStopSession } from "../../hooks/useStopSession";
 import { text } from "../../i18n/en";
 import { Button } from "../Button/Button";
@@ -9,26 +9,25 @@ import { Terminal } from "../Terminal/Terminal";
 import { getTerminal } from "../Terminal/terminals";
 import styles from "./SessionPanel.module.css";
 
-/** Until the hooks report the real status, only a new session gets the reminder. */
-const TRUST_REMINDER_MS = 2 * 60_000;
-
 export function SessionPanel({ session }: { session: Session }) {
-  const now = useNow();
   const stopSession = useStopSession();
   const removeSession = useRemoveSession();
-  const { id, worktree, endedAt } = session;
-  const error = stopSession.error ?? removeSession.error;
-  const isNew = !endedAt && now - Date.parse(session.createdAt) < TRUST_REMINDER_MS;
+  const { id, worktree, status, endedAt } = session;
+  const resumeSession = useResumeSession();
+  const terminal = getTerminal(id);
+  const error = resumeSession.error ?? stopSession.error ?? removeSession.error;
+  const busy = resumeSession.isPending || removeSession.isPending;
 
   return (
     <>
-      {getTerminal(id) ? (
-        <Terminal sessionId={id} />
+      {terminal ? (
+        <Terminal terminal={terminal} />
       ) : (
         <p className={styles.gone}>{text.terminalGone}</p>
       )}
       <aside className={styles.side}>
-        {isNew && (
+        {status === "Failed" && <p className={styles.error}>{failureSentence(session.failure)}</p>}
+        {status === "Starting" && (
           <div>
             <p className={styles.heading}>{text.mayBeWaiting}</p>
             <p className={styles.muted}>{text.mayBeWaitingHint}</p>
@@ -57,9 +56,14 @@ export function SessionPanel({ session }: { session: Session }) {
           {endedAt ? (
             <>
               <p className={styles.muted}>{text.removeHint}</p>
-              <Button disabled={removeSession.isPending} onClick={() => removeSession.mutate(id)}>
-                {text.remove}
-              </Button>
+              <div className={styles.buttons}>
+                <Button variant="primary" disabled={busy} onClick={() => resumeSession.mutate(id)}>
+                  {resumeSession.isPending ? text.resuming : text.resume}
+                </Button>
+                <Button variant="quiet" disabled={busy} onClick={() => removeSession.mutate(id)}>
+                  {text.remove}
+                </Button>
+              </div>
             </>
           ) : (
             <Button

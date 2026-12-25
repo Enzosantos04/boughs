@@ -10,7 +10,10 @@ use error::AppError;
 use infra::database;
 use repositories::session_repository::SessionRepository;
 use services::{session_service::SessionService, worktree_service::WorktreeService};
-use tauri::{App, Manager, WebviewWindowBuilder, webview::PageLoadEvent};
+use tauri::{App, Emitter, Manager, RunEvent, WebviewWindowBuilder, webview::PageLoadEvent};
+
+/// Tells the interface to read the sessions again.
+const SESSIONS_CHANGED: &str = "sessions-changed";
 
 pub fn run() {
     tauri::Builder::default()
@@ -26,14 +29,22 @@ pub fn run() {
             agent_controller::list_agents,
             project_controller::get_project,
             session_controller::create_session,
+            session_controller::resume_session,
             session_controller::list_sessions,
             session_controller::write_session,
             session_controller::resize_session,
             session_controller::stop_session,
             session_controller::remove_session,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start Tauri");
+        .build(tauri::generate_context!())
+        .expect("failed to start Tauri")
+        .run(|app, event| {
+            if matches!(event, RunEvent::Exit) {
+                // If it fails, the next startup marks them, with a later time.
+                let sessions = app.state::<SessionService>();
+                let _ = tauri::async_runtime::block_on(sessions.shutdown());
+            }
+        });
 }
 
 fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
@@ -44,6 +55,14 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         SessionService::start(SessionRepository::new(pool), worktrees).await
     })
     .map_err(|error: AppError| error.to_string())?;
+
+    let mut changes = sessions.changes();
+    let handle = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        while changes.changed().await.is_ok() {
+            let _ = handle.emit(SESSIONS_CHANGED, ());
+        }
+    });
     app.manage(sessions);
 
     // The window has `create: false` in tauri.conf.json: it only opens once the state is ready.

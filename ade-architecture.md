@@ -76,6 +76,7 @@ src-tauri/migrations/
   0001_create_sessions.sql
   0002_add_worktree_to_sessions.sql
   0003_add_prompt_to_sessions.sql
+  0004_create_status_changes.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -93,7 +94,9 @@ src-tauri/src/
     session_repository.rs
   domain/
     agent.rs                  AgentKind
-    session.rs                Session, SessionId, SessionStatus
+    session.rs                Session, SessionId, SessionStatus, StatusChange
+    hook.rs                   HookNotice, HookEvent, ToolUse
+    status_tracker.rs         calcula o status a partir dos avisos
     worktree.rs               Worktree
     event.rs                  SessionEvent
     project.rs                Project
@@ -115,7 +118,7 @@ src-tauri/src/
 - **Período visível:** 2, 8 ou 24 horas, o menor que mostre o começo de todas as sessões abertas.
 - **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
-- **TanStack Query:** cuida de sessões e diffs. Os eventos de status do Rust atualizam o cache.
+- **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo.
 - **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
@@ -146,13 +149,22 @@ Não usar `--bare`: esse modo ignora a assinatura e não executa hooks.
 |---|---|
 | `UserPromptSubmit` | `Working` |
 | `PermissionRequest` | `NeedsYou` |
-| `PostToolUse` | `Working` |
-| `PostToolUseFailure` | `Working` |
+| `PreToolUse` | não muda; mostra o que o agente está fazendo |
+| `PostToolUse` | `Working`, se era o pedido que esperava por você |
+| `PostToolUseFailure` | igual ao `PostToolUse` |
 | `Stop` | `Done` |
 | `StopFailure` | `Failed` |
 | `Interrupt` | `Done` |
 
 `Stop` não dispara quando o usuário aperta `Esc`; quem avisa é o `Interrupt`, que exige o Claude Code 2.1.335.
+
+Detalhes vistos no Claude Code 2.1.358:
+
+- Perguntas (`AskUserQuestion`) e planos (`ExitPlanMode`) também disparam `PermissionRequest`.
+- Nenhum hook avisa que a permissão foi aceita: o `PostToolUse` só vem quando a ferramenta termina, o que pode levar minutos. Por isso, Enter ou o número de uma opção no terminal já volta a sessão para `Working`. Perguntas têm várias etapas e esperam o `PostToolUse`.
+- Negar uma permissão dispara `Interrupt`.
+- Um subagente pode pedir permissão a qualquer momento. A sessão fica em `NeedsYou` enquanto houver algum pedido aberto.
+- `/clear` troca o ID da conversa, e o Boughs salva o novo.
 
 Quando o processo termina, o `session_actor` avisa e a sessão vira `Stopped`, sem depender de hook.
 
@@ -168,7 +180,9 @@ Cada sessão tem um `session_actor`, que é o único dono do processo e recebe c
 
 ### 5. Servidor de hooks só local
 
-Escuta apenas em `127.0.0.1` e exige um token por sessão, para outro programa não forjar avisos.
+Escuta apenas em `127.0.0.1` e exige um token por sessão, para outro programa não forjar avisos. O token vai em uma variável de ambiente, porque a linha de comando é visível para outros usuários do computador.
+
+Os hooks são passados em `--settings` e se somam aos que o usuário já tem; nenhum arquivo dele é alterado. Se o usuário limitar hooks HTTP (`allowedHttpHookUrls`, `disableAllHooks` ou o sandbox do Claude Code), os avisos podem não chegar e a sessão fica em `Starting`.
 
 ### 6. Worktree isola arquivos, não o ambiente
 
@@ -191,7 +205,7 @@ O merge roda no repositório original, que precisa estar na `base_branch` e sem 
 
 ### 9. Confiança na pasta
 
-Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. O Boughs não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. Em um worktree, o Claude mostra o caminho do repositório original e pergunta se o usuário confia nele (visto no 2.1.358). Falta conferir, na etapa 4, se aceitar uma vez vale para os próximos worktrees do mesmo repositório.
+Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hooks até o usuário aceitar. O Boughs não aceita por ele. Enquanto a sessão estiver em `Starting`, a tela orienta a conferir o terminal. Em um worktree, o Claude mostra o caminho do repositório original e pergunta se o usuário confia nele (visto no 2.1.358). Aceitar uma vez vale para os próximos worktrees do mesmo repositório.
 
 ### 10. Localizar `claude` e `git`
 
@@ -199,7 +213,7 @@ No macOS, um app aberto pelo Finder não herda o PATH do shell. Ao iniciar, o Bo
 
 ## Banco de dados
 
-Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. Na v1, tem uma tabela só.
+Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. Tem duas tabelas.
 
 ### Configuração
 
@@ -236,16 +250,33 @@ CREATE TABLE sessions (
 - `prompt`: primeira mensagem para o agente, acrescentada na migration 0003. Fica vazio se a sessão começou sem ela.
 - `updated_at` muda junto com o status, então em uma sessão `Stopped` é o horário em que ela terminou.
 
+### Tabela `status_changes`
+
+```sql
+CREATE TABLE status_changes (
+    id         INTEGER PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    status     TEXT NOT NULL,
+    changed_at TEXT NOT NULL
+);
+```
+
+Guarda cada mudança de status, com horário. É dela que sai o traço grosso (`Working`) e fino da linha do tempo. O que o agente está fazendo e o motivo de uma falha ficam só em memória.
+
 ### O que não vai para o banco
 
-- **Saída do terminal:** fica só em memória, enquanto a sessão está aberta.
+- **Saída do terminal:** fica só em memória, até fechar o app. O Claude Code apaga a tela dele ao sair, então a interface guarda a última e a mostra de volta.
 - **Histórico da conversa:** o Claude Code já guarda, e o `--resume` recupera.
 - **Diff:** é calculado pelo git na hora.
 - **Token ou credencial:** nunca.
 
-### Ao abrir o app
+### Ao fechar e abrir o app
 
-Sessões em `Starting`, `Working` ou `NeedsYou` são marcadas como `Stopped`, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
+Ao fechar, toda sessão aberta vira `Stopped`, com o horário certo. Se o app cair, isso acontece na próxima abertura, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa.
+
+### Ao retomar
+
+O `claude` abre no mesmo worktree com `--resume`, e a sessão volta como `Done`, porque nenhum hook dispara até o próximo pedido. Se ela nunca chegou a `Working`, não há conversa gravada: o `claude` começa de novo, com `--session-id` e o pedido original. Se a pasta não existe mais, o Boughs avisa e não faz nada.
 
 ## Verificação automática
 
@@ -262,6 +293,6 @@ A `main` não aceita push direto: só pull request com a verificação `CI` apro
 1. Um `claude` rodando em um PTY dentro da janela (feito)
 2. Várias sessões, com SQLite (feito)
 3. Um worktree por sessão (feito)
-4. Status por hooks
+4. Status por hooks (feito)
 5. Diff e merge
-6. Retomar sessões depois de reabrir o app
+6. Retomar sessões depois de reabrir o app (feito, antes da 5)

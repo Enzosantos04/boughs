@@ -13,6 +13,11 @@ edition = "2024"
 name = "boughs_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+# While developing, macOS shows the name of this file in the Dock and in the menu.
+[[bin]]
+name = "Boughs"
+path = "src/main.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -24,9 +29,11 @@ portable-pty = "0.9.0"
 thiserror = "2.0.24"
 which = "8.0.7"
 uuid = { version = "1.30.0", features = ["v4", "serde"] }
-tokio = { version = "1.55.0", features = ["macros", "rt", "sync", "time"] }
+tokio = { version = "1.55.0", features = ["macros", "net", "rt", "sync", "time"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "chrono"] }
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+serde_json = "1.0.157"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -39,7 +46,7 @@ strip = true
 
 [dev-dependencies]
 tempfile = "3.27.0"
-tokio = { version = "1.55.0", features = ["rt-multi-thread"] }
+tokio = { version = "1.55.0", features = ["io-util", "rt-multi-thread"] }
 
 [target."cfg(unix)".dependencies]
 libc = "0.2.192"

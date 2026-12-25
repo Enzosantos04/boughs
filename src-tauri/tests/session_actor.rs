@@ -8,7 +8,7 @@ use boughs_lib::{
     domain::{
         agent::AgentKind,
         event::SessionEvent,
-        session::{SessionStatus, TerminalSize},
+        session::{SessionOverview, SessionStatus, TerminalSize},
     },
     error::AppError,
     infra::{database, pty, session_actor},
@@ -137,11 +137,94 @@ async fn runs_two_real_claudes_side_by_side() {
     service.stop(first.id).unwrap();
     exit_code(&mut first_events).await;
     let sessions = service.list().await.unwrap();
-    assert_eq!(sessions[0].id, second.id);
-    assert_eq!(sessions[0].status, SessionStatus::Starting);
-    assert_eq!(sessions[1].status, SessionStatus::Stopped);
+    assert_eq!(sessions[0].session.id, second.id);
+    assert_eq!(sessions[0].session.status, SessionStatus::Starting);
+    assert_eq!(sessions[1].session.status, SessionStatus::Stopped);
     service.remove(first.id).await.unwrap();
 
     service.stop(second.id).unwrap();
     exit_code(&mut second_events).await;
+}
+
+/// Sends two short prompts to the real Claude Code. The repository must be one
+/// it already trusts, and it is left with one more branch:
+/// `BOUGHS_TEST_REPO=/path cargo test -- --ignored`
+#[tokio::test]
+#[ignore = "needs Claude Code installed and a trusted repository"]
+async fn follows_the_status_of_a_real_claude() {
+    use SessionStatus::*;
+    let Ok(repo) = std::env::var("BOUGHS_TEST_REPO") else {
+        eprintln!("skipped: BOUGHS_TEST_REPO is not set");
+        return;
+    };
+    let dir = TempDir::new().unwrap();
+    let service = service(&dir).await;
+    let prompt =
+        "Use the AskUserQuestion tool to ask me one question, \"Red or blue?\", then reply ok.";
+    let (session, mut events) = service
+        .create(AgentKind::Claude, Some(prompt.into()), repo, SIZE)
+        .await
+        .unwrap();
+    // Nothing else reads the output here, and a full queue would stop Claude.
+    let reader = tokio::spawn(async move { exit_code(&mut events).await });
+
+    let waiting = wait_for(&service, NeedsYou).await;
+    let activity = waiting.activity.unwrap();
+    assert_eq!(activity.tool, "AskUserQuestion");
+    assert_eq!(activity.detail.as_deref(), Some("Red or blue?"));
+
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    service.write(session.id, b"\r".to_vec()).unwrap();
+    wait_for(&service, Done).await;
+    service.stop(session.id).unwrap();
+    reader.await.unwrap();
+
+    let ended = wait_for(&service, Stopped).await;
+    let history: Vec<_> = ended.changes.iter().map(|change| change.status).collect();
+    assert_eq!(
+        history,
+        [Starting, Working, NeedsYou, Working, Done, Stopped]
+    );
+
+    // The same conversation opens again, waiting for a prompt.
+    let mut events = service.resume(session.id, SIZE).await.unwrap();
+    assert!(matches!(
+        service.resume(session.id, SIZE).await,
+        Err(AppError::SessionOpen)
+    ));
+    read_until(&mut events, "blue?").await;
+    let reader = tokio::spawn(async move { exit_code(&mut events).await });
+    wait_for(&service, Done).await;
+    service
+        .write(session.id, b"Reply with just: ok".to_vec())
+        .unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    service.write(session.id, b"\r".to_vec()).unwrap();
+    wait_for(&service, Working).await;
+    wait_for(&service, Done).await;
+    service.stop(session.id).unwrap();
+    reader.await.unwrap();
+    let ended = wait_for(&service, Stopped).await;
+    assert_eq!(ended.session.claude_session_id, session.claude_session_id);
+}
+
+async fn wait_for(service: &SessionService, status: SessionStatus) -> SessionOverview {
+    let mut changes = service.changes();
+    timeout(LIMIT, async {
+        loop {
+            let overview = service.list().await.unwrap().remove(0);
+            // The history is saved right after the status changes.
+            if overview.session.status == status
+                && overview.changes.last().map(|change| change.status) == Some(status)
+            {
+                return;
+            }
+            changes.changed().await.unwrap();
+        }
+    })
+    .await
+    .ok();
+    let last = service.list().await.unwrap().remove(0);
+    assert_eq!(last.session.status, status, "{last:?}");
+    last
 }

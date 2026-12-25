@@ -14,8 +14,8 @@ const TRUNK_BOTTOM = 56;
 const TRUNK_GAP = 60;
 const ROOMY = { first: 60, pitch: 100 };
 const COMPACT = { first: 32, pitch: 42 };
-/** Below this distance there is no room for the name above the line. */
-const ROOMY_MIN_PITCH = 80;
+/** Below this distance there is no room for the card of a session that needs the user. */
+const ROOMY_MIN_PITCH = 96;
 const OPEN = { first: 28, pitch: 34, selectedGap: 14, panelGap: 32, trunkGap: 40, minPanel: 280 };
 const MIN_TITLE_WIDTH = 220;
 
@@ -29,6 +29,10 @@ export interface Lane {
   startVisible: boolean;
   /** Room for the name above the line. `null` puts it to the right of "Now". */
   titleWidth: number | null;
+  /** When the agent was working. */
+  working: { from: number; to: number }[];
+  /** Where the last status began. */
+  statusX: number;
 }
 
 export interface TimelineLayout {
@@ -71,15 +75,23 @@ export function computeLayout({ sessions, openId, width, height, now }: LayoutIn
     const startX = Math.max(0, Math.min(start, nowX));
     const end = session.endedAt ? toX(Date.parse(session.endedAt)) : nowX;
     const titleWidth = nowX - startX - 48;
+    // Leaves room for the dot of a session that ended before the visible range.
+    const endX = Math.max(16, startX, Math.min(end, nowX));
+    const hasTitle = (!rows.compact || index === openIndex) && titleWidth >= MIN_TITLE_WIDTH;
+    const clamp = (x: number) => Math.max(startX, Math.min(x, endX));
+    const xs = session.changes.map(({ at }) => clamp(toX(Date.parse(at))));
     return {
       session,
       y: rows.ys[index],
       height: rows.pitch,
       startX,
-      // Leaves room for the dot of a session that ended before the visible range.
-      endX: Math.max(16, startX, Math.min(end, nowX)),
+      endX,
       startVisible: start >= 0,
-      titleWidth: !rows.compact && titleWidth >= MIN_TITLE_WIDTH ? titleWidth : null,
+      titleWidth: hasTitle ? titleWidth : null,
+      working: session.changes.flatMap(({ status }, change) =>
+        status === "Working" ? { from: xs[change], to: xs[change + 1] ?? endX } : [],
+      ),
+      statusX: xs.at(-1) ?? startX,
     };
   });
 

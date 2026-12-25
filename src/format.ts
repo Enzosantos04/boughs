@@ -1,4 +1,4 @@
-import type { Session } from "./api/sessions";
+import type { Activity, Session } from "./api/sessions";
 import { text } from "./i18n/en";
 
 const timeFormat = new Intl.DateTimeFormat("en", {
@@ -21,6 +21,15 @@ export function formatMoment(iso: string) {
     : `${time}, ${dayFormat.format(date)}`;
 }
 
+/** `null` for less than a minute. */
+export function formatDuration(milliseconds: number) {
+  const minutes = Math.floor(milliseconds / 60_000);
+  if (minutes < 1) return null;
+  if (minutes < 60) return text.minutes(minutes);
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? text.hours(hours) : text.days(Math.floor(hours / 24));
+}
+
 export function folderName(path: string) {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
@@ -28,4 +37,50 @@ export function folderName(path: string) {
 /** The first line of the prompt names the session. */
 export function sessionTitle({ prompt, worktree }: Session) {
   return prompt?.split("\n", 1)[0] ?? worktree?.branch ?? text.untitled;
+}
+
+/** Status in words, with how long it has been that way when it matters. */
+export function statusSentence({ status, changes, endedAt }: Session, now: number) {
+  const since = changes.at(-1)?.at;
+  const duration = since ? formatDuration(now - Date.parse(since)) : null;
+  switch (status) {
+    case "NeedsYou":
+      return duration ? text.waitingOnYouFor(duration) : text.waitingOnYou;
+    case "Done":
+      return duration ? text.finishedAgo(duration) : text.finishedNow;
+    case "Failed":
+      return duration ? text.failedAgo(duration) : text.failedNow;
+    case "Stopped":
+      return endedAt ? text.endedAt(formatMoment(endedAt)) : text.status.Stopped;
+    default:
+      return text.status[status];
+  }
+}
+
+/** What a session that needs the user is asking for. */
+export function requestSentence({ tool, detail }: Activity) {
+  switch (tool) {
+    case "AskUserQuestion":
+      return detail ?? text.status.NeedsYou;
+    case "ExitPlanMode":
+      return text.wantsPlanReview;
+    case "Bash":
+    case "PowerShell":
+      return detail ? text.wantsToRun(detail) : text.wantsToUse(tool);
+    case "Edit":
+    case "Write":
+    case "NotebookEdit":
+      return detail ? text.wantsToEdit(detail) : text.wantsToUse(tool);
+    default:
+      return text.wantsToUse(toolCall({ tool, detail }));
+  }
+}
+
+/** The way Claude Code writes it in the terminal. */
+export function toolCall({ tool, detail }: Activity) {
+  return detail ? `${tool}(${detail})` : tool;
+}
+
+export function failureSentence(code: string | null) {
+  return (code && text.failures[code]) || text.unknownFailure;
 }
