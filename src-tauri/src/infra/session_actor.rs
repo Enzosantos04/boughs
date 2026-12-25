@@ -1,5 +1,5 @@
-//! Uma task por sessão, única dona do processo. Leitura, escrita e espera do
-//! processo são bloqueantes, então cada uma roda em uma thread própria.
+//! One task per session, the sole owner of its process. Reading, writing and
+//! waiting on the process all block, so each runs on its own thread.
 
 use std::{
     io::{Read, Write},
@@ -21,7 +21,7 @@ use crate::{
 };
 
 const READ_BUFFER: usize = 16 * 1024;
-/// Limita a saída em memória: com a fila cheia, a leitura do PTY espera.
+/// Bounds the output held in memory: when the queue is full, PTY reads wait.
 const EVENT_QUEUE: usize = 256;
 const KILL_GRACE: Duration = Duration::from_secs(3);
 
@@ -56,7 +56,7 @@ impl SessionHandle {
     }
 }
 
-/// Precisa ser chamada dentro de um runtime tokio.
+/// Must be called from within a tokio runtime.
 pub fn spawn(process: PtyProcess) -> (SessionHandle, mpsc::Receiver<SessionEvent>) {
     let (commands_tx, commands_rx) = mpsc::unbounded_channel();
     let (events_tx, events_rx) = mpsc::channel(EVENT_QUEUE);
@@ -95,7 +95,7 @@ async fn run(
     let mut commands_open = true;
     let code = loop {
         tokio::select! {
-            // A saída vem primeiro, para não mandar sinal a um processo que já terminou.
+            // Exit is checked first, to avoid signaling a process that is already gone.
             biased;
             code = &mut exit => break code.ok().flatten(),
             command = commands.recv(), if commands_open => match command {
@@ -103,7 +103,7 @@ async fn run(
                     let _ = input.send(data);
                 }
                 Some(SessionCommand::Resize(size)) => resize(master.as_ref(), size),
-                // Sem nenhum handle ninguém mais controla o processo, então ele também encerra.
+                // With no handles left nobody controls the process, so it is stopped too.
                 stop_or_closed => {
                     commands_open = stop_or_closed.is_some();
                     if kill_deadline.is_none() {
@@ -123,7 +123,7 @@ async fn run(
 }
 
 fn resize(master: &dyn MasterPty, size: TerminalSize) {
-    // Falha aqui só deixa o terminal com o tamanho antigo.
+    // A failure here only leaves the terminal at its old size.
     let _ = master.resize(size.into());
 }
 
@@ -162,15 +162,15 @@ fn spawn_writer(mut writer: Box<dyn Write + Send>) -> std_mpsc::Sender<Vec<u8>> 
     input
 }
 
-/// No Unix, `kill` só manda SIGHUP, que o processo pode ignorar.
+/// On Unix, `kill` only sends SIGHUP, which the process may ignore.
 #[cfg(unix)]
 fn force_kill(pid: Option<u32>) {
     if let Some(pid) = pid.and_then(|pid| i32::try_from(pid).ok()) {
-        // SAFETY: `kill` só recebe inteiros e não acessa memória nossa.
+        // SAFETY: `kill` only takes integers and does not touch our memory.
         unsafe { libc::kill(pid, libc::SIGKILL) };
     }
 }
 
-/// No Windows, `kill` já é o TerminateProcess.
+/// On Windows, `kill` is already TerminateProcess.
 #[cfg(not(unix))]
 fn force_kill(_pid: Option<u32>) {}
