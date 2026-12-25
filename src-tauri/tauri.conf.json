@@ -43,6 +43,12 @@
     ],
     "macOS": {
       "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "languages": ["English", "PortugueseBR"]
+      }
     }
   },
   "plugins": {

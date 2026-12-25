@@ -4,7 +4,8 @@ import { findUpdate, installUpdate } from "../api/updates";
 
 /** Changing screens or coming back to the app checks again, but not more often than this. */
 const STALE_MS = 60_000;
-const INTERVAL_MS = 60 * 60_000;
+/** For when the user stays in the same screen. */
+const INTERVAL_MS = 10 * 60_000;
 
 /** The version of the update. Without a connection, there is nothing to say. */
 export function useUpdate() {

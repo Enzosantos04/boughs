@@ -8,6 +8,8 @@
 
 [![CI](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml)
 
+**Download:** [macOS (Apple silicon)](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs.dmg) · [Windows (64-bit)](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs-setup.exe)
+
 English | [Português](README.pt-BR.md)
 
 </div>
@@ -19,7 +21,7 @@ Boughs is a desktop app for working with several coding agents at once. Each ses
 The name means *branches*, as in a tree, and rhymes with "cows".
 
 > [!NOTE]
-> Boughs is in early development. There is an [installer](#install) for Macs with Apple silicon. On other systems, you [run it from source](#run-from-source). The [roadmap](#roadmap) shows what works today and what comes next.
+> Boughs is in early development. There are [installers](#install) for Macs with Apple silicon and for Windows. On other systems, you [run it from source](#run-from-source). The [roadmap](#roadmap) shows what works today and what comes next.
 
 ## Features
 
@@ -66,11 +68,17 @@ Choose a git repository to begin.
 
 ### Install
 
-For Macs with Apple silicon:
+**On macOS**, with Apple silicon:
 
 1. Download [`Boughs.dmg`](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs.dmg).
 2. Open it and drag Boughs to Applications.
 3. Open Boughs. The first time, macOS blocks it, because the app is not notarized by Apple. Go to System Settings, Privacy & Security, and choose Open Anyway.
+
+**On Windows**, 10 or 11, 64-bit:
+
+1. Download [`Boughs-setup.exe`](https://github.com/Enzosantos04/boughs/releases/latest/download/Boughs-setup.exe).
+2. Open it. Windows may block it, because the installer has no paid signature. Choose More info, then Run anyway.
+3. Follow the steps. It installs only for your user and does not ask for an administrator.
 
 From then on, Boughs [updates itself](#updates) when you ask.
 
@@ -95,7 +103,7 @@ To build the app for your system, run `npm run tauri build`.
 
 ### Platforms
 
-Boughs is developed and used on macOS. On Linux it compiles and passes the full automated tests. On Windows it compiles, but the terminal and worktree tests do not run there yet.
+Boughs is developed and used on macOS. On Linux it compiles and passes the full automated tests. On Windows it has an installer and passes most of the tests, but it is new there and was used much less.
 
 ## How it works
 
@@ -120,16 +128,16 @@ Open them with the gear or `Cmd+,`. You choose the language, English or Portugue
 
 ### Updates
 
-A copy that came from a release tells you in the footer when there is a new version, and only installs it when you ask. Your sessions, worktrees and settings stay. Open sessions end, and you can resume them. If the new version changes the database, Boughs first saves a copy of it in the `backups` folder. For now, releases are only for Macs with Apple silicon. A copy built from source does not follow them well: its version is always 0.1.0.
+A copy that came from a release tells you in the footer when there is a new version, and only installs it when you ask. Your sessions, worktrees and settings stay. Open sessions end, and you can resume them. If the new version changes the database, Boughs first saves a copy of it in the `backups` folder. For now, releases are only for Macs with Apple silicon and for Windows. A copy built from source does not follow them well: its version is always 0.1.0.
 
 ### Usage of your plans
 
 The footer shows how much of each limit you used and how long until it resets.
 
-- **Claude:** Claude Code reports it to its status line after each response, only for Claude subscriptions. In the sessions it opens, Boughs adds itself to the status line and keeps the one you already have. Your settings files are not changed.
+- **Claude:** Claude Code reports it to its status line after each response, only for Claude subscriptions. In the sessions it opens, Boughs adds itself to the status line and keeps the one you already have. Your settings files are not changed. On Windows, if your status line joins several commands, Boughs leaves it alone, and the usage does not come from those sessions.
 - **Codex:** it only appears if you have Codex installed and signed in, with any plan that has usage limits. Boughs asks the `codex` command, which uses no tokens.
 
-Boughs never reads your credentials. On Windows, the usage of Claude is not shown yet.
+Boughs never reads your credentials.
 
 ### Keyboard shortcuts
 
@@ -165,7 +173,8 @@ Boughs never reads your credentials. On Windows, the usage of Claude is not show
 - [x] Settings and interface in Portuguese
 - [x] Updates from inside the app
 - [x] Installer for macOS
-- [ ] Installers for Windows and Linux
+- [x] Installer for Windows
+- [ ] Installer for Linux
 - [ ] Codex and OpenCode
 
 ## Development

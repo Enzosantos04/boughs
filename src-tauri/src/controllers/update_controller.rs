@@ -10,7 +10,8 @@ pub async fn find_update(app: AppHandle) -> Result<Option<String>, AppError> {
 }
 
 /// Downloads the update, checks its signature, replaces the app and opens it
-/// again. `progress` goes from 0 to 100. If it fails, the app stays as it was.
+/// again. `progress` goes from 0 to 100. If it fails, the app stays as it was,
+/// except that on Windows the sessions may have ended.
 #[tauri::command]
 pub async fn install_update(app: AppHandle, progress: Channel<u64>) -> Result<(), AppError> {
     let Some(update) = find(&app).await? else {
@@ -26,10 +27,13 @@ pub async fn install_update(app: AppHandle, progress: Channel<u64>) -> Result<()
             let _ = progress.send(percent);
         }
     };
-    update
-        .download_and_install(on_chunk, || {})
-        .await
-        .map_err(failed)?;
+    let package = update.download(on_chunk, || {}).await.map_err(failed)?;
+    if cfg!(windows) {
+        // There, `install` opens the installer and exits at once, without
+        // `RunEvent::Exit`. The installer opens the new version.
+        crate::end_sessions(&app).await;
+    }
+    update.install(package).map_err(failed)?;
     // Goes through `RunEvent::Exit`, which ends the sessions.
     app.request_restart();
     Ok(())

@@ -10,6 +10,8 @@ use crate::error::AppError;
 
 /// First version with the `Interrupt` hook.
 const MIN_CLAUDE: [u32; 3] = [2, 1, 335];
+/// Where npm puts the program, next to the script that opens it.
+const NPM_CLAUDE: &str = "node_modules/@anthropic-ai/claude-code/bin/claude.exe";
 
 #[derive(Debug, Clone)]
 pub struct ClaudeExecutable {
@@ -36,6 +38,7 @@ pub fn find_codex() -> Result<CodexExecutable, AppError> {
 
 pub fn find_claude() -> Result<ClaudeExecutable, AppError> {
     let (program, search_path) = locate("claude")?;
+    let program = behind_script(program)?;
     let version = check_version(&program, &search_path)?;
     Ok(ClaudeExecutable {
         program,
@@ -50,6 +53,23 @@ pub fn locate(name: &'static str) -> Result<(PathBuf, OsString), AppError> {
     let program = which::which_in(name, Some(&search_path), "/")
         .map_err(|_| AppError::ExecutableNotFound(name))?;
     Ok((program, search_path))
+}
+
+/// On Windows, npm adds a script to the PATH. It would run in `cmd`, which takes
+/// some characters of the prompt as commands, so it is never used.
+fn behind_script(program: PathBuf) -> Result<PathBuf, AppError> {
+    let is_script = program.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
+    });
+    if !is_script {
+        return Ok(program);
+    }
+    let program = program.with_file_name(NPM_CLAUDE);
+    if program.is_file() {
+        Ok(program)
+    } else {
+        Err(AppError::ExecutableNotFound("claude"))
+    }
 }
 
 /// Returns the version, if it is new enough.
@@ -205,6 +225,22 @@ mod tests {
     fn compares_versions_by_number() {
         assert!(parse_version("2.1.99").unwrap() < MIN_CLAUDE);
         assert!(parse_version("2.10.0").unwrap() > MIN_CLAUDE);
+    }
+
+    #[test]
+    fn skips_the_script_of_npm() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let script = dir.path().join("claude.CMD");
+        assert!(matches!(
+            behind_script(script.clone()),
+            Err(AppError::ExecutableNotFound("claude"))
+        ));
+
+        let program = dir.path().join(NPM_CLAUDE);
+        std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+        std::fs::write(&program, "").unwrap();
+        assert_eq!(behind_script(script).unwrap(), program);
+        assert_eq!(behind_script(program.clone()).unwrap(), program);
     }
 
     #[cfg(unix)]
