@@ -1,5 +1,10 @@
+import type { ErrorDetails } from "../api/errors";
+
 /** Every interface text. English is the default; other languages follow this same shape. */
-export const text = {
+export const en = {
+  /** Rust already describes the errors in English. */
+  errors: {} as { [Kind in keyof ErrorDetails]?: (detail: ErrorDetails[Kind]) => string },
+
   newSession: "New session",
   chooseFolder: "Choose folder",
   chooseFolderEllipsis: "Choose folder…",
@@ -138,6 +143,10 @@ export const text = {
   dragProject: "Drag a project folder here",
   mustBeRepository: "It must be a git repository.",
   appVersion: (version: string) => `Boughs ${version}`,
+  usedClaude: "Where you’ve used Claude Code",
+  today: "today",
+  yesterday: "yesterday",
+  daysAgo: (count: number) => `${count} days ago`,
   howToRead: "How to read the timeline",
   example: "Example",
   exampleRequest: "Claude wants to run npm test shipping",
@@ -146,4 +155,54 @@ export const text = {
   thinLine: "Thin line: idle",
   startsFrom: "A session starts from main",
   mergesBack: "Merging brings it back to main",
+
+  settings: "Settings",
+  back: "Back",
+  escToClose: "esc to close",
+  usage: "Usage",
+  resetsIn: (remaining: string) => `resets in ${remaining}`,
+  codexSessionsSoon: "Codex sessions coming soon",
+  programs: "Programs",
+  programFound: "Found",
+  claudeAccount: "Claude account",
+  claudeAccountHint: "Claude Code handles sign-in. Boughs never reads your token.",
+  signIn: "Sign in",
+  signedIn: "Signed in",
+  finishInBrowser: "Finish signing in in the browser.",
+  worktrees: "Worktrees",
+  diskSpace: "Disk space",
+  measuring: "Adding up the space…",
+  noWorktrees: "No worktrees yet.",
+  diskSpaceHint: (count: number, size: string) =>
+    `${count} ${count === 1 ? "worktree uses" : "worktrees use"} ${size}. Ending a session keeps its worktree.`,
+  choose: "Choose",
+  language: "Language",
+  appLanguage: "App language",
+  notifications: "Notifications",
+  notifyNeedsYou: "When a session needs you",
+  notifyFinished: "When a session finishes",
+  notifyUsage: "When usage goes over 80%",
+  timeline: "Timeline",
+  visibleRange: "Visible range",
+  ranges: { twoHours: "2 hours", eightHours: "8 hours", oneDay: "1 day" },
+  showUsage: "Show usage in the footer",
+  shortcuts: "Shortcuts",
+  collapseSession: "Collapse the open session",
+
+  freeSpace: "Free up space",
+  freeSpaceHint:
+    "The branch stays, and resuming the session brings the folder back. Only the files git ignores are lost, such as installed packages and .env.",
+  notMerged: "Not merged",
+  kept: {
+    sessionOpen: "The session is open",
+    uncommitted: "It has changes that are not in a commit",
+    otherBranch: "It is not on the branch of the session",
+    unknown: "Git could not read it",
+  },
+  deleteWorktrees: (count: number) =>
+    count === 0 ? "Delete" : `Delete ${count} ${count === 1 ? "worktree" : "worktrees"}`,
+  deleting: "Deleting…",
+  frees: (size: string) => `Frees ${size}`,
 };
+
+export type Text = typeof en;
