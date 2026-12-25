@@ -84,6 +84,8 @@ export const text = {
   resuming: "Resuming…",
   canResume: "You can resume this conversation.",
   remove: "Remove from list",
+  removed: (title: string) => `Removed “${title}” from the list.`,
+  undo: "Undo",
   removeHint: "Removing keeps the branch and its folder.",
   terminalGone: "This session has ended. Resume it to see the conversation again.",
 
