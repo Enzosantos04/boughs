@@ -2,7 +2,6 @@ import type { Session } from "../../api/sessions";
 import { useActiveSession } from "../../context/ActiveSessionContext";
 import { failureSentence, folderName } from "../../format";
 import { useDiff } from "../../hooks/useDiff";
-import { useRemoveSession } from "../../hooks/useRemoveSession";
 import { useResumeSession } from "../../hooks/useResumeSession";
 import { useStopSession } from "../../hooks/useStopSession";
 import { text } from "../../i18n/en";
@@ -12,9 +11,14 @@ import { Terminal } from "../Terminal/Terminal";
 import { getTerminal } from "../Terminal/terminals";
 import styles from "./SessionPanel.module.css";
 
-export function SessionPanel({ session }: { session: Session }) {
+interface SessionPanelProps {
+  session: Session;
+  removing: boolean;
+  onRemove: () => void;
+}
+
+export function SessionPanel({ session, removing, onRemove }: SessionPanelProps) {
   const stopSession = useStopSession();
-  const removeSession = useRemoveSession();
   const { id, worktree, status, endedAt } = session;
   const resumeSession = useResumeSession();
   const terminal = getTerminal(id);
@@ -23,8 +27,8 @@ export function SessionPanel({ session }: { session: Session }) {
   const viewDiff = files.length > 0 && (
     <Button onClick={() => openDiff(id)}>{text.viewDiff}</Button>
   );
-  const error = resumeSession.error ?? stopSession.error ?? removeSession.error;
-  const busy = resumeSession.isPending || removeSession.isPending;
+  const error = resumeSession.error ?? stopSession.error;
+  const busy = resumeSession.isPending || removing;
 
   return (
     <>
@@ -74,7 +78,7 @@ export function SessionPanel({ session }: { session: Session }) {
                   {resumeSession.isPending ? text.resuming : text.resume}
                 </Button>
                 {viewDiff}
-                <Button variant="quiet" disabled={busy} onClick={() => removeSession.mutate(id)}>
+                <Button variant="quiet" disabled={busy} onClick={onRemove}>
                   {text.remove}
                 </Button>
               </div>
