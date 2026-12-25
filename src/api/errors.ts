@@ -28,6 +28,7 @@ export interface ErrorDetails {
   Git: string;
   Pty: string;
   Database: string;
+  Update: string;
   Internal: string;
 }
 
