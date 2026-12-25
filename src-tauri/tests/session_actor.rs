@@ -216,6 +216,17 @@ async fn follows_the_status_of_a_real_claude() {
     reader.await.unwrap();
     let ended = wait_for(&service, Stopped).await;
     assert!(ended.session.merged_at.is_some());
+
+    // The conversation is found even if the history does not say there is one.
+    let pool = database::open(&dir.path().join("boughs.db")).await.unwrap();
+    sqlx::query("DELETE FROM status_changes WHERE status = 'Working'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut events = service.resume(session.id, SIZE).await.unwrap();
+    read_until(&mut events, "blue?").await;
+    service.stop(session.id).unwrap();
+    exit_code(&mut events).await;
     assert_eq!(ended.session.claude_session_id, session.claude_session_id);
 }
 
