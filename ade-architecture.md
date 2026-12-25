@@ -77,6 +77,7 @@ src-tauri/migrations/
   0002_add_worktree_to_sessions.sql
   0003_add_prompt_to_sessions.sql
   0004_create_status_changes.sql
+  0005_add_merged_at_to_sessions.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -85,7 +86,7 @@ src-tauri/src/
     session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
     project_controller.rs     raiz e branch atual do repositório escolhido
-    diff_controller.rs        ver diff, fazer merge
+    diff_controller.rs        ver o diff, fazer merge
     dto.rs
   services/
     session_service.rs        ciclo de vida das sessões
@@ -98,6 +99,7 @@ src-tauri/src/
     hook.rs                   HookNotice, HookEvent, ToolUse
     status_tracker.rs         calcula o status a partir dos avisos
     worktree.rs               Worktree
+    diff.rs                   Diff, FileDiff e a leitura da saída do `git diff`
     event.rs                  SessionEvent
     project.rs                Project
   infra/
@@ -115,10 +117,12 @@ src-tauri/src/
 - **Views, não pages:** são telas de um app desktop, sem URLs.
 - **Tela principal:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca.
 - **Terminal:** clicar em uma sessão abre o terminal dela no meio da linha do tempo, um por vez.
+- **Diff:** abre no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
+- **Sessão com merge:** sai das linhas e vira um arco embaixo da branch principal, da criação ao merge. As que ficaram fora do período visível continuam no menu "merged sessions".
 - **Período visível:** 2, 8 ou 24 horas, o menor que mostre o começo de todas as sessões abertas.
 - **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
-- **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo.
+- **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo. Nada avisa que um arquivo mudou, então o diff é lido de novo quando o status muda, quando a janela ganha o foco e a cada 10 segundos enquanto o agente trabalha.
 - **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
@@ -199,9 +203,15 @@ Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão n
 
 ### 8. Commit e merge
 
-O diff compara o worktree com a `base_branch` e inclui o que ainda não tem commit, até arquivos novos. Se houver mudanças sem commit no merge, o Boughs pede uma mensagem e faz o commit antes.
+O diff compara o worktree com o commit em que ele se separou da `base_branch` e inclui o que ainda não tem commit, até arquivos novos. Para isso, o Boughs usa uma cópia temporária do índice do git, e o do agente não muda. Arquivos muito longos são cortados.
 
-O merge roda no repositório original, que precisa estar na `base_branch` e sem mudanças pendentes. Se não estiver, o Boughs avisa e não faz nada. Em caso de conflito, ele aborta o merge e avisa.
+O merge só começa com o agente parado e roda no repositório original, que precisa estar na `base_branch` e sem mudanças pendentes. Arquivos novos do usuário não impedem, porque o próprio git recusa o merge se fosse sobrescrever algum. Se algo não estiver pronto, o Boughs avisa e não faz nada.
+
+- **Commit:** se houver mudanças sem commit na sessão, o Boughs pede uma mensagem e faz o commit antes do merge.
+- **Branch:** vale a branch em que o worktree está, porque o agente pode ter trocado ou renomeado a original.
+- **Sempre com commit de merge** (`--no-ff`), para a sessão aparecer no histórico.
+- **Conflito:** o Boughs aborta o merge e lista os arquivos. A sessão continua aberta, e o usuário pode pedir ao agente que resolva. O commit feito na sessão permanece.
+- **Depois do merge:** a sessão é encerrada, mas a branch e o worktree ficam. Se ela for retomada, volta a ter uma linha própria e pode passar por outro merge.
 
 ### 9. Confiança na pasta
 
@@ -248,6 +258,7 @@ CREATE TABLE sessions (
 - `created_at` e `updated_at`: ISO 8601, em UTC.
 - `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em sessões criadas antes da etapa 3.
 - `prompt`: primeira mensagem para o agente, acrescentada na migration 0003. Fica vazio se a sessão começou sem ela.
+- `merged_at`: horário do merge, acrescentado na migration 0005. Volta a ficar vazio se a sessão for retomada.
 - `updated_at` muda junto com o status, então em uma sessão `Stopped` é o horário em que ela terminou.
 
 ### Tabela `status_changes`
@@ -294,5 +305,5 @@ A `main` não aceita push direto: só pull request com a verificação `CI` apro
 2. Várias sessões, com SQLite (feito)
 3. Um worktree por sessão (feito)
 4. Status por hooks (feito)
-5. Diff e merge
+5. Diff e merge (feito)
 6. Retomar sessões depois de reabrir o app (feito, antes da 5)
