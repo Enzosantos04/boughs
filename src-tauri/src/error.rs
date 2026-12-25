@@ -12,6 +12,10 @@ pub enum AppError {
     SessionClosed,
     #[error("End the session before removing it")]
     SessionRunning,
+    #[error("The session is already open")]
+    SessionOpen,
+    #[error("The folder of this session no longer exists: {0}")]
+    FolderMissing(String),
     #[error("Could not find `{0}`. Install it and try again.")]
     ExecutableNotFound(&'static str),
     #[error(
