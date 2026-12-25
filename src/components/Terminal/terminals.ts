@@ -24,10 +24,10 @@ export function createTerminal(): TerminalInstance {
     rows: 30,
     scrollback: 10_000,
     fontFamily: color("--font-mono"),
-    fontSize: 13,
+    fontSize: 12,
     lineHeight: 1.2,
     theme: {
-      background: color("--color-bg"),
+      background: color("--color-terminal"),
       foreground: color("--color-text"),
       cursor: color("--color-accent"),
       selectionBackground: color("--color-selection"),
