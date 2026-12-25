@@ -1,0 +1,8 @@
+.bar {
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.bar[data-overlay] {
+  height: 44px;
+}
