@@ -30,19 +30,43 @@ impl FromStr for SessionId {
     }
 }
 
-/// The other statuses in the architecture document come with the hooks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum SessionStatus {
+    /// No word from Claude Code yet.
     Starting,
+    Working,
+    NeedsYou,
+    /// The turn is over. The session is still open and takes another prompt.
+    Done,
+    /// The turn ended with an API error.
+    Failed,
+    /// The process is gone.
     Stopped,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatusChange {
+    pub status: SessionStatus,
+    pub at: DateTime<Utc>,
+}
+
 impl SessionStatus {
-    const ALL: [Self; 2] = [Self::Starting, Self::Stopped];
+    const ALL: [Self; 6] = [
+        Self::Starting,
+        Self::Working,
+        Self::NeedsYou,
+        Self::Done,
+        Self::Failed,
+        Self::Stopped,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Starting => "Starting",
+            Self::Working => "Working",
+            Self::NeedsYou => "NeedsYou",
+            Self::Done => "Done",
+            Self::Failed => "Failed",
             Self::Stopped => "Stopped",
         }
     }
@@ -100,6 +124,24 @@ impl Session {
             .as_ref()
             .map_or(&self.repo_path, |worktree| &worktree.path)
     }
+}
+
+/// A session with what the interface shows about its progress.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionOverview {
+    pub session: Session,
+    /// Oldest first.
+    pub changes: Vec<StatusChange>,
+    /// What it waits for or, if it is working, the last tool it used.
+    pub activity: Option<Activity>,
+    /// Error code of the last turn, if it failed.
+    pub failure: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Activity {
+    pub tool: String,
+    pub detail: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
