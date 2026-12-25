@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { RecentProject } from "../../api/projects";
 import logo from "../../assets/logo.svg";
 import { Button } from "../../components/Button/Button";
+import { Footer } from "../../components/Footer/Footer";
 import { Legend } from "../../components/Legend/Legend";
 import { createScale } from "../../components/Timeline/layout";
 import { formatTime } from "../../format";
@@ -124,7 +125,9 @@ export function HomeView({ projects }: { projects: RecentProject[] }) {
           )}
         </div>
       </main>
-      <Legend />
+      <Footer>
+        <Legend />
+      </Footer>
     </div>
   );
 }
