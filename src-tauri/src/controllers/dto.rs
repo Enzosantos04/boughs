@@ -58,7 +58,7 @@ pub struct TerminalSizeDto {
 }
 
 impl From<TerminalSizeDto> for TerminalSize {
-    /// Tamanho zero quebra o PTY no Windows.
+    /// A zero size breaks the PTY on Windows.
     fn from(size: TerminalSizeDto) -> Self {
         Self {
             cols: size.cols.max(1),
