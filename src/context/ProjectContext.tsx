@@ -1,26 +1,16 @@
 import { createContext, use, useMemo, useState, type ReactNode } from "react";
 
 interface ProjectSelection {
-  /** Root of the repository the user picked last, if any. */
+  /** Root of the open repository. `null` shows every project. */
   selectedPath: string | null;
-  selectProject: (path: string) => void;
+  selectProject: (path: string | null) => void;
 }
 
-const STORAGE_KEY = "boughs.project";
 const ProjectContext = createContext<ProjectSelection | null>(null);
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const [selectedPath, setSelectedPath] = useState(() => localStorage.getItem(STORAGE_KEY));
-  const value = useMemo(
-    () => ({
-      selectedPath,
-      selectProject: (path: string) => {
-        localStorage.setItem(STORAGE_KEY, path);
-        setSelectedPath(path);
-      },
-    }),
-    [selectedPath],
-  );
+  const [selectedPath, selectProject] = useState<string | null>(null);
+  const value = useMemo(() => ({ selectedPath, selectProject }), [selectedPath]);
   return <ProjectContext value={value}>{children}</ProjectContext>;
 }
 
