@@ -25,6 +25,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 - **Sessões isoladas.** Cada sessão tem o seu worktree e a sua branch, criados a partir do último commit da branch atual.
 - **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
+- **Status ao vivo.** O Claude Code avisa o Boughs quando está trabalhando, esperando você ou quando terminou. O traço grosso mostra que ele está trabalhando, e uma sessão que precisa de você ganha destaque.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
@@ -32,11 +33,11 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 ## Telas
 
-Telas do app, com dados de exemplo. Por enquanto, a interface está só em inglês.
+Telas do app, com um projeto fictício. Por enquanto, a interface está só em inglês.
 
 ### Sessão
 
-Selecione uma sessão para abrir o terminal dela dentro da linha do tempo. As outras encolhem para dar espaço.
+Selecione uma sessão para abrir o terminal dela dentro da linha do tempo. As outras encolhem para dar espaço. Aqui, o Claude espera permissão para rodar os testes.
 
 ![Uma sessão aberta, com o terminal e os detalhes](docs/images/session.png)
 
@@ -115,7 +116,7 @@ Alguns detalhes importantes:
 - [x] Várias sessões, salvas em SQLite
 - [x] Um worktree e uma branch por sessão
 - [x] Interface de linha do tempo
-- [ ] Status ao vivo: trabalhando, esperando você, terminou
+- [x] Status ao vivo: trabalhando, esperando você, terminou
 - [ ] Tela inicial com todos os projetos
 - [ ] Diff e merge
 - [ ] Retomar sessões depois de reabrir o app
