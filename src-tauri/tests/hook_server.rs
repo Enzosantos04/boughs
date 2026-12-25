@@ -147,3 +147,57 @@ async fn forwards_the_usage_and_keeps_the_data_for_the_status_line() {
     server.close(id);
     run(&to.token, status).await;
 }
+
+/// Claude Code uses one or the other, and does not say which.
+#[cfg(windows)]
+#[tokio::test]
+async fn runs_the_status_line_in_git_bash_and_in_powershell() {
+    use std::{env, fs, path::Path};
+
+    let (server, mut reports) = HookServer::start().await.unwrap();
+    let to = server.open(SessionId::generate());
+    let app = Path::new(env!("CARGO_BIN_EXE_Boughs"));
+    let path = env::var_os("PATH").unwrap();
+    let folders = env::split_paths(&path).chain([app.parent().unwrap().to_path_buf()]);
+    let path = env::join_paths(folders).unwrap();
+
+    let limit = json!({ "used_percentage": 16, "resets_at": 1_798_248_000 });
+    let status = json!({ "rate_limits": { "five_hour": limit } }).to_string();
+    let user = tempfile::TempDir::new().unwrap();
+    let project = tempfile::TempDir::new().unwrap();
+    // `sort` exists in both and prints the only line it gets.
+    let settings = json!({ "statusLine": { "type": "command", "command": "sort" } });
+    fs::write(user.path().join("settings.json"), settings.to_string()).unwrap();
+
+    let bash = ("C:/Program Files/Git/bin/bash.exe", vec!["-c"]);
+    let powershell = ("powershell.exe", vec!["-NoProfile", "-Command"]);
+    for (shell, arguments) in [bash, powershell] {
+        for (config, expected) in [(None, ""), (Some(user.path()), status.as_str())] {
+            let setting = status_line::setting(config, project.path(), &to.status_url).unwrap();
+            // Here, the program that runs is the test.
+            let (_, command) = setting["command"]
+                .as_str()
+                .unwrap()
+                .split_once(' ')
+                .unwrap();
+            let mut child = Command::new(shell)
+                .args(&arguments)
+                .arg(format!("Boughs {command}"))
+                .env("PATH", &path)
+                .env(TOKEN_VAR, &to.token)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut stdin = child.stdin.take().unwrap();
+            stdin.write_all(status.as_bytes()).await.unwrap();
+            drop(stdin);
+            let output = timeout(Duration::from_secs(30), child.wait_with_output());
+            let output = output.await.expect("timed out").unwrap();
+            let text = String::from_utf8(output.stdout).unwrap();
+            assert_eq!(text.trim(), expected, "{shell}: {command}");
+            let (_, report) = next_report(&mut reports).await;
+            assert!(matches!(report, SessionReport::Usage(_)), "{shell}");
+        }
+    }
+}

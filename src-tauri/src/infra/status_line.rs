@@ -3,7 +3,9 @@
 //! a copy to Boughs and hands the data over to the status line of the user.
 
 use std::{
-    env, fs,
+    env,
+    ffi::{OsStr, OsString},
+    fs,
     io::{self, Read, Write},
     net::{SocketAddr, TcpStream},
     path::Path,
@@ -14,27 +16,53 @@ use serde_json::{Value, json};
 
 /// First argument of the app when it runs as a status line.
 pub const ARGUMENT: &str = "status-line";
+/// Last argument when there is no status line to hand the data over to.
+pub const QUIET: &str = "quiet";
 const TIMEOUT: Duration = Duration::from_secs(1);
 
 /// The setting for a session in `folder`. `None` leaves the status line alone.
 /// Blocks.
 pub fn setting(config: Option<&Path>, folder: &Path, url: &str) -> Option<Value> {
-    // On Windows, the command may run in Git Bash or in PowerShell, which take
-    // different syntax.
-    if cfg!(windows) {
-        return None;
-    }
     let app = env::current_exe().ok()?;
-    let send = format!("{} {ARGUMENT} {}", quote(app.to_str()?), quote(url));
+    let app = if cfg!(windows) {
+        // Git Bash and PowerShell do not agree on how to run a path in quotes,
+        // so it is found in the PATH.
+        app.file_stem()?.to_str()?.to_string()
+    } else {
+        quote(app.to_str()?)
+    };
+    let send = format!("{app} {ARGUMENT} {}", quote(url));
     let Some(mut setting) = users_setting(config, folder) else {
-        let command = format!("{send} > /dev/null");
+        let command = format!("{send} {QUIET}");
         return Some(json!({ "type": "command", "command": command }));
     };
     let command = setting["command"].as_str()?;
-    // The line break keeps a comment at the end from hiding the brace.
-    let command = format!("{send} | {{ {command}\n}}");
+    let command = if cfg!(windows) {
+        pipe_in_any_shell(&send, command)?
+    } else {
+        // The line break keeps a comment at the end from hiding the brace.
+        format!("{send} | {{ {command}\n}}")
+    };
     setting["command"] = command.into();
     Some(setting)
+}
+
+/// On Windows, Claude Code uses Git Bash or, without it, PowerShell. A pipe is the
+/// same in both, but not what groups several commands: those are left alone.
+fn pipe_in_any_shell(send: &str, command: &str) -> Option<String> {
+    let is_single = !command.contains([';', '&', '\n']);
+    is_single.then(|| format!("{send} | {command}"))
+}
+
+/// The PATH for Claude Code, where the status line finds the app on Windows.
+pub fn search_path(path: &OsStr) -> OsString {
+    let app = env::current_exe().ok().filter(|_| cfg!(windows));
+    let Some(folder) = app.as_deref().and_then(Path::parent) else {
+        return path.to_os_string();
+    };
+    // At the end, so that it hides nothing of the user.
+    let folders = env::split_paths(path).chain([folder.to_path_buf()]);
+    env::join_paths(folders).unwrap_or_else(|_| path.to_os_string())
 }
 
 /// The one Claude Code would use. The first file that sets it wins.
@@ -52,18 +80,20 @@ fn users_setting(config: Option<&Path>, folder: &Path) -> Option<Value> {
     })
 }
 
-/// For the shell.
+/// For the shell. PowerShell reads it the same way, if there is no `'` in it.
 fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 /// What the app does when it runs as a status line. Nothing here may fail out
 /// loud, because it would break the status line of the user.
-pub fn forward(url: &str, token: &str) {
+pub fn forward(url: &str, token: &str, quiet: bool) {
     let mut status = Vec::new();
     let _ = io::stdin().read_to_end(&mut status);
-    let mut stdout = io::stdout();
-    let _ = stdout.write_all(&status).and_then(|()| stdout.flush());
+    if !quiet {
+        let mut stdout = io::stdout();
+        let _ = stdout.write_all(&status).and_then(|()| stdout.flush());
+    }
     let _ = send(url, token, &status);
 }
 
@@ -119,7 +149,7 @@ mod tests {
         let read = || setting(Some(config.path()), folder.path(), URL);
 
         let alone = read();
-        assert!(command(alone).ends_with("> /dev/null"));
+        assert!(command(alone).ends_with("/status' quiet"));
 
         write(config.path(), "settings.json", "user");
         assert_eq!(read().unwrap()["padding"], 2);
@@ -135,6 +165,15 @@ mod tests {
         let unknown = json!({ "statusLine": { "type": "other" } }).to_string();
         fs::write(project.join("settings.local.json"), unknown).unwrap();
         assert_eq!(read(), None);
+    }
+
+    #[test]
+    fn leaves_alone_what_depends_on_the_shell() {
+        let pipe = |command| pipe_in_any_shell("send", command);
+        let script = "powershell -NoProfile -File C:/line.ps1";
+        assert_eq!(pipe(script).unwrap(), format!("send | {script}"));
+        assert_eq!(pipe("input=$(cat); echo $input"), None);
+        assert_eq!(pipe("& 'C:/my line.exe'"), None);
     }
 
     #[test]
