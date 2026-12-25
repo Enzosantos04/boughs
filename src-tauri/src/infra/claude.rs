@@ -37,15 +37,26 @@ const PARENT_SESSION_VARS: [&str; 12] = [
     "CLAUDE_PID",
 ];
 
+pub enum Conversation {
+    New,
+    /// Claude Code must have saved it, which happens with the first prompt.
+    Resumed,
+}
+
 pub fn command(
     claude: &ClaudeExecutable,
     session: &Session,
+    conversation: Conversation,
     hooks: &HookEndpoint,
 ) -> CommandBuilder {
     let mut command = CommandBuilder::new(&claude.program);
-    command.args(["--session-id", &session.claude_session_id.to_string()]);
+    let (id_option, prompt) = match conversation {
+        Conversation::New => ("--session-id", session.prompt.as_ref()),
+        Conversation::Resumed => ("--resume", None),
+    };
+    command.args([id_option, &session.claude_session_id.to_string()]);
     command.args(["--settings", &settings(hooks).to_string()]);
-    if let Some(prompt) = &session.prompt {
+    if let Some(prompt) = prompt {
         // After `--`, a prompt that starts with a dash is not read as an option.
         command.args(["--", prompt]);
     }
