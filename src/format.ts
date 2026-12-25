@@ -40,6 +40,20 @@ export function formatDuration(milliseconds: number) {
   return hours < 24 ? text.hours(hours) : text.days(Math.floor(hours / 24));
 }
 
+/** The two largest units, such as "4h 28m". Rounds up, so it never says zero. */
+export function formatRemaining(milliseconds: number) {
+  const minutes = Math.max(1, Math.ceil(milliseconds / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours}h ${minutes % 60}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
+}
+
+/** Length of a usage limit. */
+export function formatLimit(minutes: number) {
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? text.limitHours(hours) : text.limitDays(Math.round(hours / 24));
+}
+
 export function folderName(path: string) {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
