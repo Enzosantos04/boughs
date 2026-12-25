@@ -15,6 +15,6 @@ export function ActiveSessionProvider({ children }: { children: ReactNode }) {
 
 export function useActiveSession() {
   const value = use(ActiveSessionContext);
-  if (!value) throw new Error("useActiveSession precisa do ActiveSessionProvider");
+  if (!value) throw new Error("useActiveSession must be used within ActiveSessionProvider");
   return value;
 }
