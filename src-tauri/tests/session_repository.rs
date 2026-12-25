@@ -150,7 +150,7 @@ async fn service_stops_interrupted_sessions_and_removes_them() {
 
     let service = SessionService::start(
         repository.clone(),
-        WorktreeService::new(dir.path().join("worktrees")),
+        WorktreeService::new(dir.path().join("worktrees")).into(),
     )
     .await
     .unwrap();
@@ -232,7 +232,7 @@ async fn does_not_resume_without_the_folder() {
     let repository = open(&dir).await;
     let session = session("/a");
     repository.insert(&session).await.unwrap();
-    let worktrees = WorktreeService::new(dir.path().join("worktrees"));
+    let worktrees = WorktreeService::new(dir.path().join("worktrees")).into();
     let service = SessionService::start(repository.clone(), worktrees)
         .await
         .unwrap();
