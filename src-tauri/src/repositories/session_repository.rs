@@ -93,6 +93,31 @@ impl SessionRepository {
         .collect()
     }
 
+    pub async fn find(&self, id: SessionId) -> Result<Option<Session>, AppError> {
+        sqlx::query_as::<_, SessionRow>(
+            "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
+                    prompt, status, created_at, updated_at
+             FROM sessions WHERE id = ?1",
+        )
+        .bind(id.to_string())
+        .fetch_optional(&self.pool)
+        .await?
+        .map(Session::try_from)
+        .transpose()
+    }
+
+    /// Whether the session was ever in this status.
+    pub async fn has_been(&self, id: SessionId, status: SessionStatus) -> Result<bool, AppError> {
+        let found = sqlx::query(
+            "SELECT 1 FROM status_changes WHERE session_id = ?1 AND status = ?2 LIMIT 1",
+        )
+        .bind(id.to_string())
+        .bind(status.as_str())
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(found.is_some())
+    }
+
     /// Status history of every session, oldest first.
     pub async fn status_changes(&self) -> Result<HashMap<SessionId, Vec<StatusChange>>, AppError> {
         let rows = sqlx::query_as::<_, StatusChangeRow>(
@@ -112,21 +137,41 @@ impl SessionRepository {
     }
 
     /// Does nothing if the session has already stopped: a late notice does not reopen it.
-    pub async fn change_status(
-        &self,
-        id: SessionId,
-        StatusChange { status, at }: StatusChange,
-    ) -> Result<(), AppError> {
-        let mut transaction = self.pool.begin().await?;
-        let updated = sqlx::query(
+    pub async fn change_status(&self, id: SessionId, change: StatusChange) -> Result<(), AppError> {
+        self.record(
+            id,
+            change,
             "UPDATE sessions SET status = ?2, updated_at = ?3
              WHERE id = ?1 AND status <> 'Stopped'",
         )
-        .bind(id.to_string())
-        .bind(status.as_str())
-        .bind(at)
-        .execute(&mut *transaction)
-        .await?;
+        .await
+    }
+
+    /// For a session that had stopped.
+    pub async fn reopen(&self, id: SessionId, change: StatusChange) -> Result<(), AppError> {
+        self.record(
+            id,
+            change,
+            "UPDATE sessions SET status = ?2, updated_at = ?3
+             WHERE id = ?1 AND status = 'Stopped'",
+        )
+        .await
+    }
+
+    /// Adds to the history only if `update` changes the session.
+    async fn record(
+        &self,
+        id: SessionId,
+        StatusChange { status, at }: StatusChange,
+        update: &'static str,
+    ) -> Result<(), AppError> {
+        let mut transaction = self.pool.begin().await?;
+        let updated = sqlx::query(update)
+            .bind(id.to_string())
+            .bind(status.as_str())
+            .bind(at)
+            .execute(&mut *transaction)
+            .await?;
         if updated.rows_affected() > 0 {
             sqlx::query(
                 "INSERT INTO status_changes (session_id, status, changed_at) VALUES (?1, ?2, ?3)",
