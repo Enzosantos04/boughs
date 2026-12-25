@@ -30,6 +30,29 @@ pub enum AppError {
     EmptyRepository,
     #[error("This repository is not on a branch. Switch to one and try again.")]
     DetachedHead,
+    #[error("This session does not have its own branch.")]
+    NoWorktree,
+    #[error("The agent is still working. Wait for it to finish and try again.")]
+    AgentBusy,
+    #[error("Write a message for the commit.")]
+    CommitMessageMissing,
+    #[error("There is nothing to merge.")]
+    NothingToMerge,
+    #[error("The session is in the middle of another git operation. Ask the agent to finish it.")]
+    SessionDetached,
+    #[error("The session has conflicts to resolve first, in {}.", .0.join(", "))]
+    SessionConflict(Vec<String>),
+    #[error("Your folder is on `{current}`. Switch it to `{base}` and try again.")]
+    WrongBranch { current: String, base: String },
+    #[error("Your folder has uncommitted changes. Commit or stash them and try again.")]
+    UncommittedChanges,
+    #[error("Your folder is in the middle of another merge. Finish it and try again.")]
+    MergeInProgress,
+    #[error(
+        "Nothing was merged, because of conflicts with `{base}` in {}. Ask the agent to merge `{base}` into its branch and resolve them, then try again.",
+        files.join(", ")
+    )]
+    MergeConflict { base: String, files: Vec<String> },
     #[error("Git failed: {0}")]
     Git(String),
     #[error("Terminal failed: {0}")]
