@@ -31,6 +31,7 @@ struct SessionRow {
     status: String,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+    merged_at: Option<DateTime<Utc>>,
 }
 
 #[derive(FromRow)]
@@ -83,7 +84,7 @@ impl SessionRepository {
     pub async fn list(&self) -> Result<Vec<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
-                    prompt, status, created_at, updated_at
+                    prompt, status, created_at, updated_at, merged_at
              FROM sessions ORDER BY created_at DESC, rowid DESC",
         )
         .fetch_all(&self.pool)
@@ -96,7 +97,7 @@ impl SessionRepository {
     pub async fn find(&self, id: SessionId) -> Result<Option<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
-                    prompt, status, created_at, updated_at
+                    prompt, status, created_at, updated_at, merged_at
              FROM sessions WHERE id = ?1",
         )
         .bind(id.to_string())
@@ -147,12 +148,12 @@ impl SessionRepository {
         .await
     }
 
-    /// For a session that had stopped.
+    /// For a session that had stopped. If it was merged, it goes on from there.
     pub async fn reopen(&self, id: SessionId, change: StatusChange) -> Result<(), AppError> {
         self.record(
             id,
             change,
-            "UPDATE sessions SET status = ?2, updated_at = ?3
+            "UPDATE sessions SET status = ?2, updated_at = ?3, merged_at = NULL
              WHERE id = ?1 AND status = 'Stopped'",
         )
         .await
@@ -183,6 +184,15 @@ impl SessionRepository {
             .await?;
         }
         transaction.commit().await?;
+        Ok(())
+    }
+
+    pub async fn mark_merged(&self, id: SessionId, at: DateTime<Utc>) -> Result<(), AppError> {
+        sqlx::query("UPDATE sessions SET merged_at = ?2 WHERE id = ?1")
+            .bind(id.to_string())
+            .bind(at)
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
 
@@ -256,6 +266,7 @@ impl TryFrom<SessionRow> for Session {
             status: SessionStatus::parse(&row.status).ok_or_else(|| invalid("status"))?,
             created_at: row.created_at,
             updated_at: row.updated_at,
+            merged_at: row.merged_at,
         })
     }
 }
