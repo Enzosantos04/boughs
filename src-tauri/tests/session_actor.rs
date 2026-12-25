@@ -101,7 +101,9 @@ async fn stop_kills_process_that_ignores_hangup() {
 async fn rejects_unsupported_agent() {
     let dir = TempDir::new().unwrap();
     let service = service(&dir).await;
-    let result = service.create(AgentKind::Codex, "/tmp".into(), SIZE).await;
+    let result = service
+        .create(AgentKind::Codex, None, "/tmp".into(), SIZE)
+        .await;
     assert!(matches!(result, Err(AppError::AgentUnavailable("Codex"))));
     assert!(service.list().await.unwrap().is_empty());
 }
@@ -116,8 +118,13 @@ async fn runs_two_real_claudes_side_by_side() {
     let repo = common::repository();
     let path = repo.path().to_string_lossy().into_owned();
     let claude = AgentKind::Claude;
-    let (first, mut first_events) = service.create(claude, path.clone(), SIZE).await.unwrap();
-    let (second, mut second_events) = service.create(claude, path, SIZE).await.unwrap();
+    // Never sent: Claude waits for an answer about the repository first.
+    let prompt = Some("--not-an-option".to_string());
+    let (first, mut first_events) = service
+        .create(claude, None, path.clone(), SIZE)
+        .await
+        .unwrap();
+    let (second, mut second_events) = service.create(claude, prompt, path, SIZE).await.unwrap();
     // In a worktree, Claude asks about the original repository and not the folder.
     let question = "Trust this repository?";
     read_until(&mut first_events, question).await;
