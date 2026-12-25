@@ -12,6 +12,7 @@ import { useNow } from "../../hooks/useNow";
 import { useSize } from "../../hooks/useSize";
 import { text } from "../../i18n/en";
 import { shortcutLabels } from "../../platform";
+import { Button } from "../Button/Button";
 import { computeLayout, type Lane, type TimelineLayout } from "./layout";
 import styles from "./Timeline.module.css";
 
@@ -24,6 +25,9 @@ interface TimelineProps {
   /** Shows where a new session would start, while the user describes it. */
   composing: boolean;
   onToggle: (id: string) => void;
+  onResume: (id: string) => void;
+  /** Session being resumed. */
+  resumingId: string | null;
   /** Terminal of the open session. */
   children: ReactNode;
 }
@@ -34,6 +38,8 @@ export function Timeline({
   openId,
   composing,
   onToggle,
+  onResume,
+  resumingId,
   children,
 }: TimelineProps) {
   const now = useNow();
@@ -69,6 +75,20 @@ export function Timeline({
                 onToggle={onToggle}
               />
             ))}
+            {!layout.compact &&
+              layout.lanes
+                .filter(({ session }) => session.status === "Stopped")
+                .map(({ session: { id }, y }) => (
+                  <Button
+                    key={id}
+                    className={styles.resume}
+                    style={{ top: y }}
+                    disabled={resumingId !== null || composing}
+                    onClick={() => onResume(id)}
+                  >
+                    {id === resumingId ? text.resuming : text.resume}
+                  </Button>
+                ))}
             {layout.panel && <Panel {...layout.panel}>{children}</Panel>}
             {branch && (
               <span className={styles.trunkName} style={{ top: layout.trunkY - 30 }}>
@@ -169,6 +189,8 @@ function Explanation({ session: { status, activity, failure } }: { session: Sess
           <span className={styles.action}>{text.openTerminal}</span>
         </span>
       );
+    case "Stopped":
+      return <span className={styles.muted}>{text.canResume}</span>;
     default:
       return null;
   }
