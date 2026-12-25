@@ -18,6 +18,11 @@
   color: var(--color-text-muted);
 }
 
+/* The highlight of each file goes past the text. */
+.files {
+  margin: -4px -8px 0;
+}
+
 .facts {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -46,6 +51,7 @@
 
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
 }
 
