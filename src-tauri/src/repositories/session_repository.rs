@@ -94,6 +94,20 @@ impl SessionRepository {
         .collect()
     }
 
+    /// Every session that got a worktree, even the removed ones.
+    pub async fn with_worktree(&self) -> Result<Vec<Session>, AppError> {
+        sqlx::query_as::<_, SessionRow>(
+            "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
+                    prompt, status, created_at, updated_at, merged_at
+             FROM sessions WHERE worktree_path IS NOT NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .map(Session::try_from)
+        .collect()
+    }
+
     /// `None` if it does not exist or was removed.
     pub async fn find(&self, id: SessionId) -> Result<Option<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
