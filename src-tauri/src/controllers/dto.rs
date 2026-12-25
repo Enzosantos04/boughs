@@ -2,13 +2,18 @@ use std::{env, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::{
-    agent::AgentKind,
-    diff::{ChangedFile, Diff, DiffLine, FileDiff, Hunk},
-    project::{Project, RecentProject},
-    session::{Activity, SessionId, SessionOverview, SessionStatus, StatusChange, TerminalSize},
-    usage::Usage,
-    worktree::Worktree,
+use crate::{
+    domain::{
+        agent::AgentKind,
+        diff::{ChangedFile, Diff, DiffLine, FileDiff, Hunk},
+        project::{Project, RecentProject},
+        session::{
+            Activity, SessionId, SessionOverview, SessionStatus, StatusChange, TerminalSize,
+        },
+        usage::Usage,
+        worktree::Worktree,
+    },
+    error::AppError,
 };
 
 #[derive(Debug, Serialize)]
@@ -268,6 +273,30 @@ impl From<TerminalSizeDto> for TerminalSize {
             cols: size.cols.max(1),
             rows: size.rows.max(1),
         }
+    }
+}
+
+/// What Boughs needs to work.
+#[derive(Debug, Serialize)]
+pub struct ProgramsDto {
+    pub claude: ProgramDto,
+    pub git: ProgramDto,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProgramDto {
+    version: Option<String>,
+    /// Why it cannot be used.
+    error: Option<String>,
+}
+
+impl ProgramDto {
+    pub fn new(result: Result<Option<String>, AppError>) -> Self {
+        let (version, error) = match result {
+            Ok(version) => (version, None),
+            Err(error) => (None, Some(error.to_string())),
+        };
+        Self { version, error }
     }
 }
 
