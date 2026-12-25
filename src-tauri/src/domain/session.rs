@@ -30,7 +30,7 @@ impl FromStr for SessionId {
     }
 }
 
-/// Os demais status do documento chegam com os hooks, na etapa 4.
+/// The other statuses in the architecture document come with the hooks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum SessionStatus {
     Starting,
@@ -56,7 +56,7 @@ impl SessionStatus {
 pub struct Session {
     pub id: SessionId,
     pub agent: AgentKind,
-    /// ID da conversa no Claude Code, usado para retomar.
+    /// Claude Code conversation ID, used to resume.
     pub claude_session_id: Uuid,
     pub repo_path: String,
     pub status: SessionStatus,
