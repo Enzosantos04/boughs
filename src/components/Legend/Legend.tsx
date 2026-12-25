@@ -1,4 +1,4 @@
-import { text } from "../../i18n/en";
+import { text } from "../../i18n";
 import styles from "./Legend.module.css";
 
 /** What the lines of the sessions mean. */
