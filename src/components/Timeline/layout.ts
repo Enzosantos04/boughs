@@ -3,7 +3,6 @@ import type { Session } from "../../api/sessions";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** The shortest range that shows where every open session started. */
 const RANGES = [
   { length: 2 * HOUR, tick: 20 * MINUTE },
   { length: 8 * HOUR, tick: 2 * HOUR },
@@ -11,9 +10,17 @@ const RANGES = [
 ];
 
 const TRUNK_BOTTOM = 56;
+
+/** Distance from the trunk to the first row, between rows, and under the last. */
+export interface Rows {
+  first: number;
+  pitch: number;
+  bottom: number;
+}
+
 /** Room under the trunk for the sessions that went back to it. */
-const LOOPS = { first: 62, pitch: 52, bottom: 62 };
-const COMPACT_LOOPS = { first: 36, pitch: 24, bottom: 28 };
+const LOOPS: Rows = { first: 62, pitch: 52, bottom: 62 };
+const COMPACT_LOOPS: Rows = { first: 36, pitch: 24, bottom: 28 };
 /** Space between two loops in the same row. */
 const LOOP_GAP = 12;
 const TRUNK_GAP = 60;
@@ -24,31 +31,37 @@ const ROOMY_MIN_PITCH = 96;
 const OPEN = { first: 28, pitch: 34, selectedGap: 14, panelGap: 32, trunkGap: 40, minPanel: 280 };
 const MIN_TITLE_WIDTH = 220;
 
-export interface Lane {
+/** The line of a session. */
+export interface Line {
   session: Session;
-  y: number;
-  height: number;
   startX: number;
   endX: number;
   /** `false` if the session started before the visible range. */
   startVisible: boolean;
-  /** Room for the name above the line. `null` puts it to the right of "Now". */
-  titleWidth: number | null;
   /** When the agent was working. */
   working: { from: number; to: number }[];
   /** Where the last status began. */
   statusX: number;
 }
 
-/** A merged session: leaves the trunk and returns to it, below. */
-export interface Loop {
-  session: Session;
+export interface Lane extends Line {
   y: number;
-  startX: number;
-  /** Where it was merged. */
-  endX: number;
-  startVisible: boolean;
-  working: { from: number; to: number }[];
+  height: number;
+  /** Room for the name above the line. `null` puts it to the right of "Now". */
+  titleWidth: number | null;
+}
+
+/** A merged session: leaves the trunk and returns to it, below. */
+export interface Loop extends Line {
+  y: number;
+}
+
+/** Turns times into positions, from the start of the visible range to "Now". */
+export interface Scale {
+  left: number;
+  nowX: number;
+  toX: (time: number) => number;
+  ticks: { x: number; time: number }[];
 }
 
 export interface TimelineLayout {
@@ -74,41 +87,27 @@ interface LayoutInput {
 
 export function computeLayout({ sessions, openId, width, height, now }: LayoutInput): TimelineLayout {
   const nowX = Math.round(width - Math.min(376, Math.max(260, width * 0.294)));
-  const oldest = Math.min(
-    now,
-    ...sessions.filter(({ endedAt, mergedAt }) => !endedAt && !mergedAt).map(({ createdAt }) => Date.parse(createdAt)),
-  );
-  const range = RANGES.find(({ length }) => now - oldest < length) ?? RANGES[RANGES.length - 1];
-  const toX = (time: number) => nowX - ((now - time) / range.length) * nowX;
+  const scale = createScale({ sessions, now, left: 0, nowX });
 
   // A merged session only gets a line of its own while it is open.
   const ownLines = sessions.filter(({ id, mergedAt }) => !mergedAt || id === openId);
   const openIndex = ownLines.findIndex(({ id }) => id === openId);
   // The terminal needs the room of the loops.
-  const loops = openIndex >= 0 ? [] : placeLoops(sessions, toX, nowX);
+  const loops = openIndex >= 0 ? [] : placeLoops(sessions, scale);
   const rows =
     openIndex >= 0
       ? openRows(ownLines.length, openIndex, height)
       : closedRows(ownLines.length, height, Math.max(0, ...loops.map(({ row }) => row + 1)));
 
   const lanes = ownLines.map((session, index) => {
-    const start = toX(Date.parse(session.createdAt));
-    const startX = Math.max(0, Math.min(start, nowX));
-    const endedAt = session.mergedAt ?? session.endedAt;
-    const end = endedAt ? toX(Date.parse(endedAt)) : nowX;
-    const titleWidth = nowX - startX - 48;
-    // Leaves room for the dot of a session that ended before the visible range.
-    const endX = Math.max(16, startX, Math.min(end, nowX));
+    const line = placeLine(session, scale);
+    const titleWidth = nowX - line.startX - 48;
     const hasTitle = (!rows.compact || index === openIndex) && titleWidth >= MIN_TITLE_WIDTH;
     return {
-      session,
+      ...line,
       y: rows.ys[index],
       height: rows.pitch,
-      startX,
-      endX,
-      startVisible: start >= 0,
       titleWidth: hasTitle ? titleWidth : null,
-      ...progress(session, toX, startX, endX),
     };
   });
 
@@ -118,7 +117,42 @@ export function computeLayout({ sessions, openId, width, height, now }: LayoutIn
     nowX,
     lanes,
     loops: loops.map(({ row, ...loop }) => ({ ...loop, y: rows.trunkY + first + row * pitch })),
-    ticks: ticks(now, range, toX, nowX),
+    ticks: scale.ticks,
+  };
+}
+
+/** The shortest range that shows where every open session started. */
+export function createScale({
+  sessions,
+  now,
+  left,
+  nowX,
+}: {
+  sessions: Session[];
+  now: number;
+  left: number;
+  nowX: number;
+}): Scale {
+  const open = sessions.filter(({ endedAt, mergedAt }) => !endedAt && !mergedAt);
+  const oldest = Math.min(now, ...open.map(({ createdAt }) => Date.parse(createdAt)));
+  const range = RANGES.find(({ length }) => now - oldest < length) ?? RANGES[RANGES.length - 1];
+  const toX = (time: number) => nowX - ((now - time) / range.length) * (nowX - left);
+  return { left, nowX, toX, ticks: ticks(now, range, toX, nowX) };
+}
+
+export function placeLine(session: Session, { left, nowX, toX }: Scale): Line {
+  const start = toX(Date.parse(session.createdAt));
+  const startX = Math.max(left, Math.min(start, nowX));
+  const endedAt = session.mergedAt ?? session.endedAt;
+  const end = endedAt ? toX(Date.parse(endedAt)) : nowX;
+  // Leaves room for the dot of a session that ended before the visible range.
+  const endX = Math.max(left + 16, startX, Math.min(end, nowX));
+  return {
+    session,
+    startX,
+    endX,
+    startVisible: start >= left,
+    ...progress(session, toX, startX, endX),
   };
 }
 
@@ -139,24 +173,20 @@ function progress(
 }
 
 /** Each loop goes in the first row where it does not overlap another. */
-function placeLoops(sessions: Session[], toX: (time: number) => number, nowX: number) {
+export function placeLoops(sessions: Session[], scale: Scale) {
   const rowEnds: number[] = [];
   return sessions.flatMap((session) => {
-    const end = session.mergedAt ? toX(Date.parse(session.mergedAt)) : -1;
     // Merged before the visible range.
-    if (end < 0) return [];
-    const start = toX(Date.parse(session.createdAt));
-    const startX = Math.max(0, start);
-    const endX = Math.min(end, nowX);
-    const free = rowEnds.findIndex((rowEnd) => rowEnd + LOOP_GAP <= startX);
+    if (!session.mergedAt || scale.toX(Date.parse(session.mergedAt)) < scale.left) return [];
+    const line = placeLine(session, scale);
+    const free = rowEnds.findIndex((rowEnd) => rowEnd + LOOP_GAP <= line.startX);
     const row = free >= 0 ? free : rowEnds.length;
-    rowEnds[row] = endX;
-    const { working } = progress(session, toX, startX, endX);
-    return { session, row, startX, endX, startVisible: start >= 0, working };
+    rowEnds[row] = line.endX;
+    return { ...line, row };
   });
 }
 
-function loopRoom(rows: number, { first, pitch, bottom }: typeof LOOPS) {
+function loopRoom(rows: number, { first, pitch, bottom }: Rows) {
   return rows > 0 ? first + (rows - 1) * pitch + bottom : TRUNK_BOTTOM;
 }
 
