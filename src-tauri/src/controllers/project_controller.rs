@@ -3,7 +3,7 @@ use std::path::Path;
 use tauri::State;
 
 use crate::{
-    controllers::dto::{ProjectDto, RecentProjectDto},
+    controllers::dto::{ProjectDto, RecentProjectDto, SuggestedProjectDto},
     error::AppError,
     services::project_service::ProjectService,
 };
@@ -33,6 +33,15 @@ pub async fn list_projects(
     service: State<'_, ProjectService>,
 ) -> Result<Vec<RecentProjectDto>, AppError> {
     let projects = service.list().await?;
+    Ok(projects.into_iter().map(Into::into).collect())
+}
+
+/// Repositories where the user has run Claude Code, for the first run.
+#[tauri::command]
+pub async fn list_suggested_projects(
+    service: State<'_, ProjectService>,
+) -> Result<Vec<SuggestedProjectDto>, AppError> {
+    let projects = service.suggestions().await?;
     Ok(projects.into_iter().map(Into::into).collect())
 }
 
