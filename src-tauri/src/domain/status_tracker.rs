@@ -30,6 +30,14 @@ impl Default for StatusTracker {
 }
 
 impl StatusTracker {
+    /// For a session that opens again, already in this status.
+    pub fn starting_as(turn: SessionStatus) -> Self {
+        Self {
+            turn,
+            ..Self::default()
+        }
+    }
+
     pub fn status(&self) -> SessionStatus {
         if self.requests.is_empty() {
             self.turn
