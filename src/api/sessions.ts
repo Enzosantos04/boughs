@@ -122,3 +122,8 @@ export function stopSession(id: string) {
 export function removeSession(id: string) {
   return invoke<void>("remove_session", { id });
 }
+
+/** Undoes `removeSession`. */
+export function restoreSession(id: string) {
+  return invoke<void>("restore_session", { id });
+}
