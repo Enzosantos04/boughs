@@ -60,6 +60,8 @@ export function registerTerminal(sessionId: string, terminal: TerminalInstance) 
     return false;
   });
 
+  // A resumed session already has the terminal of its last run.
+  disposeTerminal(sessionId);
   terminals.set(sessionId, terminal);
 }
 
