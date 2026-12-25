@@ -2,37 +2,37 @@ use serde::{Serialize, Serializer};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
-    #[error("Pasta inválida: {0}")]
+    #[error("Invalid folder: {0}")]
     InvalidDirectory(String),
-    #[error("{0} ainda não está disponível")]
+    #[error("{0} is not available yet")]
     AgentUnavailable(&'static str),
-    #[error("Sessão não encontrada")]
+    #[error("Session not found")]
     SessionNotFound,
-    #[error("A sessão já foi encerrada")]
+    #[error("The session has already ended")]
     SessionClosed,
-    #[error("Encerre a sessão antes de remover")]
+    #[error("End the session before removing it")]
     SessionRunning,
-    #[error("Não encontrei o `{0}`. Instale e tente de novo.")]
+    #[error("Could not find `{0}`. Install it and try again.")]
     ExecutableNotFound(&'static str),
     #[error(
-        "O Claude Code instalado é {found}. A versão mínima é {minimum}: rode `claude update`."
+        "Claude Code {found} is installed, but Boughs needs {minimum} or newer. Run `claude update`."
     )]
     ClaudeOutdated { found: String, minimum: String },
-    #[error("Não consegui ler a versão do Claude Code: {0}")]
+    #[error("Could not read the Claude Code version: {0}")]
     ClaudeVersion(String),
-    #[error("A pasta precisa ser um repositório git. O git respondeu: {0}")]
+    #[error("The folder must be a git repository. Git said: {0}")]
     NotARepository(String),
-    #[error("O repositório ainda não tem commits. Faça o primeiro e tente de novo.")]
+    #[error("This repository has no commits yet. Make the first one and try again.")]
     EmptyRepository,
-    #[error("O repositório não está em uma branch. Troque para uma e tente de novo.")]
+    #[error("This repository is not on a branch. Switch to one and try again.")]
     DetachedHead,
-    #[error("Falha no git: {0}")]
+    #[error("Git failed: {0}")]
     Git(String),
-    #[error("Falha no terminal: {0}")]
+    #[error("Terminal failed: {0}")]
     Pty(String),
-    #[error("Falha no banco de dados: {0}")]
+    #[error("Database failed: {0}")]
     Database(String),
-    #[error("Erro interno: {0}")]
+    #[error("Internal error: {0}")]
     Internal(String),
 }
 
