@@ -34,7 +34,7 @@ impl From<sqlx::Error> for AppError {
     }
 }
 
-/// O React recebe só a mensagem, pronta para mostrar.
+/// React only gets the message, ready to display.
 impl Serialize for AppError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&self.to_string())
