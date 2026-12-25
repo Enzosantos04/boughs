@@ -131,13 +131,19 @@ export const text = {
   mergeInto: (branch: string) => `Merge into ${branch}`,
   merging: "Merging…",
 
-  chooseProject: "Choose a project folder",
-  chooseProjectHint:
-    "It must be a git repository. Each session works in its own copy, and your folder only changes when you merge.",
-  orDrag: "or drag a folder here",
+  welcome: "Many agents,\none timeline.",
+  welcomeHint:
+    "Give each agent a task and follow them all in one place. Each session works in its own copy of the project, and your folder only changes when you merge.",
+  found: "found",
+  dragProject: "Drag a project folder here",
+  mustBeRepository: "It must be a git repository.",
+  appVersion: (version: string) => `Boughs ${version}`,
   howToRead: "How to read the timeline",
+  example: "Example",
+  exampleRequest: "Claude wants to run npm test shipping",
+  exampleHint: "When an agent stops to ask, you see it here.",
   thickLine: "Thick line: the agent is working",
-  thinLine: "Thin line: idle, waiting on you",
+  thinLine: "Thin line: idle",
   startsFrom: "A session starts from main",
   mergesBack: "Merging brings it back to main",
 };
