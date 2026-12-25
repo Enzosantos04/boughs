@@ -89,6 +89,7 @@ src-tauri/src/
     session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
     project_controller.rs     abrir e listar projetos
+    program_controller.rs     conferir se o Claude Code e o git estão instalados
     diff_controller.rs        ver o diff, fazer merge
     usage_controller.rs       uso dos planos do Claude e do Codex
     dto.rs
@@ -126,7 +127,8 @@ src-tauri/src/
 ## Frontend
 
 - **Views, não pages:** são telas de um app desktop, sem URLs.
-- **Tela inicial:** o app sempre abre nela. Mostra todos os projetos já abertos, com uma linha do tempo pequena de cada um. Os que precisam do usuário vêm primeiro, depois os abertos mais recentemente. Sem nenhum projeto, aparece a tela de primeiro uso.
+- **Tela inicial:** o app sempre abre nela. Mostra todos os projetos já abertos, com uma linha do tempo pequena de cada um. Os que precisam do usuário vêm primeiro, depois os abertos mais recentemente.
+- **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real.
 - **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca.
 - **Terminal:** clicar em uma sessão abre o terminal dela no meio da linha do tempo, um por vez.
 - **Diff:** abre no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
