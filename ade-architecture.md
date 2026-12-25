@@ -272,7 +272,11 @@ Guarda cada mudança de status, com horário. É dela que sai o traço grosso (`
 
 ### Ao fechar e abrir o app
 
-Ao fechar, toda sessão aberta vira `Stopped`, com o horário certo. Se o app cair, isso acontece na próxima abertura, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa. Elas podem ser retomadas se o Claude já tiver gravado a conversa.
+Ao fechar, toda sessão aberta vira `Stopped`, com o horário certo. Se o app cair, isso acontece na próxima abertura, porque o processo delas não existe mais. Só sessões encerradas podem ser removidas da lista, e isso não apaga o worktree, a branch nem a conversa.
+
+### Ao retomar
+
+O `claude` abre no mesmo worktree com `--resume`, e a sessão volta como `Done`, porque nenhum hook dispara até o próximo pedido. Se ela nunca chegou a `Working`, não há conversa gravada: o `claude` começa de novo, com `--session-id` e o pedido original. Se a pasta não existe mais, o Boughs avisa e não faz nada.
 
 ## Verificação automática
 
@@ -291,4 +295,4 @@ A `main` não aceita push direto: só pull request com a verificação `CI` apro
 3. Um worktree por sessão (feito)
 4. Status por hooks (feito)
 5. Diff e merge
-6. Retomar sessões depois de reabrir o app
+6. Retomar sessões depois de reabrir o app (feito, antes da 5)
