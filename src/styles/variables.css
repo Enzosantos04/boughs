@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
 
-  /* Igual ao backgroundColor do tauri.conf.json, que aparece ao redimensionar a janela. */
+  /* Same as backgroundColor in tauri.conf.json, which shows while the window is resized. */
   --color-bg: #16181d;
   --color-surface: #1e2127;
   --color-surface-hover: #2a2e36;
