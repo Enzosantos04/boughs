@@ -1,5 +1,11 @@
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
+
 use portable_pty::CommandBuilder;
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::{
     domain::session::Session,
@@ -43,6 +49,25 @@ pub enum Conversation {
     Resumed,
 }
 
+/// Whether Claude Code has a saved conversation with this ID. Blocks.
+pub fn has_conversation(id: Uuid) -> bool {
+    let folder = env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| env::home_dir().map(|home| home.join(".claude")));
+    folder.is_some_and(|folder| is_saved_in(&folder, id))
+}
+
+/// Each project has a folder, named after its path in a way that may change.
+fn is_saved_in(config: &Path, id: Uuid) -> bool {
+    let Ok(projects) = fs::read_dir(config.join("projects")) else {
+        return false;
+    };
+    let file = format!("{id}.jsonl");
+    projects
+        .flatten()
+        .any(|project| project.path().join(&file).is_file())
+}
+
 pub fn command(
     claude: &ClaudeExecutable,
     session: &Session,
@@ -84,4 +109,22 @@ fn settings(hooks: &HookEndpoint) -> Value {
     }]);
     let events = HOOK_EVENTS.map(|event| (event.to_string(), handler.clone()));
     json!({ "hooks": Value::Object(events.into_iter().collect()) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_a_saved_conversation_in_any_project() {
+        let config = tempfile::TempDir::new().unwrap();
+        let (saved, unknown) = (Uuid::new_v4(), Uuid::new_v4());
+        assert!(!is_saved_in(config.path(), saved));
+
+        let project = config.path().join("projects").join("-some-project");
+        fs::create_dir_all(&project).unwrap();
+        fs::write(project.join(format!("{saved}.jsonl")), "").unwrap();
+        assert!(is_saved_in(config.path(), saved));
+        assert!(!is_saved_in(config.path(), unknown));
+    }
 }
