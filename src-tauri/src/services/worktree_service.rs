@@ -45,6 +45,20 @@ impl WorktreeService {
         blocking(move || project(&git, &folder)).await
     }
 
+    /// Current branch of each repository. `None` if it cannot be read, such as
+    /// when the folder is gone.
+    pub async fn current_branches(
+        &self,
+        repos: Vec<String>,
+    ) -> Result<Vec<Option<String>>, AppError> {
+        let git = self.git().await?;
+        blocking(move || {
+            let branch = |repo: &String| git.current_branch(repo).ok().flatten();
+            Ok(repos.iter().map(branch).collect())
+        })
+        .await
+    }
+
     /// Starts from the last commit of the current branch: uncommitted changes
     /// stay behind. Returns the repository root too, as `folder` may be inside it.
     pub async fn create(
