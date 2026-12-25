@@ -63,20 +63,37 @@ export interface TerminalSize {
   rows: number;
 }
 
-interface CreateSessionInput {
-  agent: AgentKind;
-  prompt: string;
-  repoPath: string;
+/** What links a terminal to the process of its session. */
+export interface TerminalConnection {
   size: TerminalSize;
   onOutput: (bytes: Uint8Array) => void;
   onExit: (exit: SessionExit) => void;
 }
 
+interface CreateSessionInput extends TerminalConnection {
+  agent: AgentKind;
+  prompt: string;
+  repoPath: string;
+}
+
+interface ResumeSessionInput extends TerminalConnection {
+  id: string;
+}
+
 /** Returns the ID of the session. */
 export function createSession({ onOutput, onExit, ...input }: CreateSessionInput) {
+  return invoke<string>("create_session", { ...input, ...channels({ onOutput, onExit }) });
+}
+
+/** Opens a session that has ended, with its conversation. */
+export function resumeSession({ onOutput, onExit, ...input }: ResumeSessionInput) {
+  return invoke<void>("resume_session", { ...input, ...channels({ onOutput, onExit }) });
+}
+
+function channels({ onOutput, onExit }: Omit<TerminalConnection, "size">) {
   const output = new Channel<ArrayBuffer>((buffer) => onOutput(new Uint8Array(buffer)));
   const exit = new Channel<SessionExit>(onExit);
-  return invoke<string>("create_session", { ...input, output, exit });
+  return { output, exit };
 }
 
 export function listSessions() {
