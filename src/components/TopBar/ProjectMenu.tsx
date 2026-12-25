@@ -18,8 +18,13 @@ export function ProjectMenu({ projectPath, sessions, onChooseFolder }: ProjectMe
   const { selectProject } = useProjectSelection();
   const { setActiveSessionId } = useActiveSession();
   const paths = [...new Set([projectPath, ...sessions.map(({ repoPath }) => repoPath)])];
-  const running = (path: string) =>
-    sessions.filter(({ repoPath, endedAt }) => repoPath === path && !endedAt).length;
+  // Another project asking for the user matters more than how many sessions it has.
+  const summary = (path: string) => {
+    const open = sessions.filter(({ repoPath, endedAt }) => repoPath === path && !endedAt);
+    const waiting = open.filter(({ status }) => status === "NeedsYou").length;
+    if (waiting > 0) return text.needsYouCount(waiting);
+    return open.length > 0 ? text.openCount(open.length) : null;
+  };
 
   return (
     <div className={styles.menu}>
@@ -52,9 +57,7 @@ export function ProjectMenu({ projectPath, sessions, onChooseFolder }: ProjectMe
             }}
           >
             <span className={styles.name}>{folderName(path)}</span>
-            {running(path) > 0 && (
-              <span className={styles.count}>{text.runningCount(running(path))}</span>
-            )}
+            <span className={styles.count}>{summary(path)}</span>
           </button>
         ))}
         <hr className={styles.divider} />
