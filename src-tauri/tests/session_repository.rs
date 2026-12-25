@@ -22,7 +22,12 @@ fn session(path: &str) -> Session {
         branch: "boughs/1".into(),
         base_branch: "main".into(),
     };
-    Session::new(AgentKind::Claude, path.into(), worktree)
+    Session::new(
+        AgentKind::Claude,
+        Some("Fix it".into()),
+        path.into(),
+        worktree,
+    )
 }
 
 #[tokio::test]
@@ -66,7 +71,9 @@ async fn updates_and_deletes_only_the_given_session() {
         .unwrap();
     let sessions = repository.list().await.unwrap();
     assert_eq!(sessions[0].status, SessionStatus::Starting);
+    assert_eq!(sessions[0].ended_at(), None);
     assert_eq!(sessions[1].status, SessionStatus::Stopped);
+    assert!(sessions[1].ended_at().unwrap() > first.created_at);
 
     assert!(repository.delete(first.id).await.unwrap());
     assert!(!repository.delete(first.id).await.unwrap());
