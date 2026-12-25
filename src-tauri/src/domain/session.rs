@@ -50,6 +50,15 @@ pub struct StatusChange {
     pub at: DateTime<Utc>,
 }
 
+impl StatusChange {
+    pub fn now(status: SessionStatus) -> Self {
+        Self {
+            status,
+            at: Utc::now(),
+        }
+    }
+}
+
 impl SessionStatus {
     const ALL: [Self; 6] = [
         Self::Starting,
