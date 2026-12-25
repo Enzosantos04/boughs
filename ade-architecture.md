@@ -342,8 +342,10 @@ A `main` não aceita push direto: só pull request com a verificação `CI` apro
 Com o trabalho já na `main`, rode `npm run release`. Para subir outra parte da versão, `npm run release -- -f bump=patch`. A esteira `.github/workflows/release.yml`:
 
 1. calcula a versão a partir do último release e espera a `CI` passar naquele commit;
-2. monta o app para macOS com Apple silicon;
+2. monta o app para macOS com Apple silicon e o instalador, `Boughs.dmg`;
 3. assina o pacote e publica no GitHub, com o `latest.json` que o app consulta.
+
+O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura de um instalador baixado pelo navegador. As atualizações por dentro do app não passam por isso.
 
 A versão não fica em um commit: os arquivos do projeto continuam em 0.1.0. A chave de assinatura fica no ambiente `release` do GitHub, que só a `main` acessa, e na máquina do desenvolvedor, em `~/.tauri/boughs.key`. Sem ela, os apps já instalados não aceitam mais atualizações.
 
