@@ -27,6 +27,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
 - **Status ao vivo.** O Claude Code avisa o Boughs quando está trabalhando, esperando você ou quando terminou. O traço grosso mostra que ele está trabalhando, e uma sessão que precisa de você ganha destaque.
 - **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
+- **Diff e merge.** Revise o que cada sessão mudou, arquivo por arquivo, e faça o merge na sua branch pelo app. Se houver conflito, a sua pasta volta a ficar como estava.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
@@ -87,13 +88,16 @@ O Boughs é desenvolvido e usado no macOS. No Linux, ele compila e passa em todo
 2. O Boughs cria uma branch, como `boughs/corrige-o-formulário-de-login-1a2b3c4d`, e um worktree para ela na pasta de dados do app.
 3. O Claude Code abre nesse worktree. Na primeira vez, ele pode perguntar se você confia no repositório.
 4. O agente trabalha ali. A sua pasta e a sua branch atual não são alteradas.
+5. Quando ele termina, você revisa o diff e faz o merge. O Boughs faz o commit do que estiver pendente, junta tudo na branch de onde a sessão saiu e encerra a sessão.
 
 Alguns detalhes importantes:
 
 - Mudanças sem commit na sua pasta não são copiadas para a sessão.
 - Arquivos ignorados pelo git, como `.env` e `node_modules`, também não são copiados.
 - Portas e bancos de dados são os mesmos para todas as sessões. Só os arquivos ficam isolados.
-- Encerrar uma sessão ou removê-la da lista não apaga a branch nem o worktree. Para apagar, use `git worktree remove` e `git branch -D`.
+- Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
+- Uma sessão que já passou pelo merge pode ser retomada e passar por outro.
+- Fazer o merge de uma sessão, encerrá-la ou removê-la da lista não apaga a branch nem o worktree. Para apagar, use `git worktree remove` e `git branch -D`.
 
 ### Atalhos de teclado
 
@@ -119,7 +123,7 @@ Alguns detalhes importantes:
 - [x] Interface de linha do tempo
 - [x] Status ao vivo: trabalhando, esperando você, terminou
 - [ ] Tela inicial com todos os projetos
-- [ ] Diff e merge
+- [x] Diff e merge
 - [x] Retomar sessões, mesmo depois de reabrir o app
 - [ ] Configurações e interface em português
 - [ ] Codex e OpenCode
