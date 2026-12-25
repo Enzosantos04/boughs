@@ -84,7 +84,7 @@ O Boughs é desenvolvido e usado no macOS. No Linux, ele compila e passa em todo
 
 ## Como funciona
 
-1. Você escolhe um repositório e inicia uma sessão.
+1. Você escolhe um repositório e inicia uma sessão. Na primeira vez, o Boughs avisa se o Claude Code ou o Git não foi encontrado.
 2. O Boughs cria uma branch, como `boughs/corrige-o-formulário-de-login-1a2b3c4d`, e um worktree para ela na pasta de dados do app.
 3. O Claude Code abre nesse worktree. Na primeira vez, ele pode perguntar se você confia no repositório.
 4. O agente trabalha ali. A sua pasta e a sua branch atual não são alteradas.
