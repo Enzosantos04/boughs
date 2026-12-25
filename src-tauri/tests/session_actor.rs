@@ -146,7 +146,7 @@ async fn runs_two_real_claudes_side_by_side() {
     exit_code(&mut second_events).await;
 }
 
-/// Sends one short prompt to the real Claude Code. The repository must be one
+/// Sends two short prompts to the real Claude Code. The repository must be one
 /// it already trusts, and it is left with one more branch:
 /// `BOUGHS_TEST_REPO=/path cargo test -- --ignored`
 #[tokio::test]
@@ -185,6 +185,27 @@ async fn follows_the_status_of_a_real_claude() {
         history,
         [Starting, Working, NeedsYou, Working, Done, Stopped]
     );
+
+    // The same conversation opens again, waiting for a prompt.
+    let mut events = service.resume(session.id, SIZE).await.unwrap();
+    assert!(matches!(
+        service.resume(session.id, SIZE).await,
+        Err(AppError::SessionOpen)
+    ));
+    read_until(&mut events, "blue?").await;
+    let reader = tokio::spawn(async move { exit_code(&mut events).await });
+    wait_for(&service, Done).await;
+    service
+        .write(session.id, b"Reply with just: ok".to_vec())
+        .unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    service.write(session.id, b"\r".to_vec()).unwrap();
+    wait_for(&service, Working).await;
+    wait_for(&service, Done).await;
+    service.stop(session.id).unwrap();
+    reader.await.unwrap();
+    let ended = wait_for(&service, Stopped).await;
+    assert_eq!(ended.session.claude_session_id, session.claude_session_id);
 }
 
 async fn wait_for(service: &SessionService, status: SessionStatus) -> SessionOverview {
