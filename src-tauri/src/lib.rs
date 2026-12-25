@@ -17,7 +17,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(setup)
         .on_page_load(|webview, payload| {
-            // Recarregar a página perde os terminais; sem isto, os processos ficariam órfãos.
+            // Reloading the page loses the terminals; without this, the processes would be orphaned.
             if payload.event() == PageLoadEvent::Started {
                 webview.state::<SessionService>().stop_all();
             }
@@ -32,7 +32,7 @@ pub fn run() {
             session_controller::remove_session,
         ])
         .run(tauri::generate_context!())
-        .expect("falha ao iniciar o Tauri");
+        .expect("failed to start Tauri");
 }
 
 fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
@@ -44,7 +44,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     .map_err(|error: AppError| error.to_string())?;
     app.manage(sessions);
 
-    // A janela tem `create: false` no tauri.conf.json: só abre com o estado pronto.
+    // The window has `create: false` in tauri.conf.json: it only opens once the state is ready.
     for window in &app.config().app.windows {
         WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
     }
