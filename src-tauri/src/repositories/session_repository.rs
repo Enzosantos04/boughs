@@ -46,7 +46,7 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// Da mais nova para a mais antiga.
+    /// Newest first.
     pub async fn list(&self) -> Result<Vec<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, status, created_at
@@ -73,7 +73,7 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// Para quando o app abre: os processos dessas sessões não existem mais.
+    /// For app startup: the processes of these sessions no longer exist.
     pub async fn stop_interrupted(&self) -> Result<(), AppError> {
         sqlx::query(
             "UPDATE sessions SET status = 'Stopped', updated_at = ?1
@@ -85,7 +85,7 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// Devolve `false` se a sessão não existia.
+    /// Returns `false` if the session did not exist.
     pub async fn delete(&self, id: SessionId) -> Result<bool, AppError> {
         let result = sqlx::query("DELETE FROM sessions WHERE id = ?1")
             .bind(id.to_string())
@@ -99,7 +99,7 @@ impl TryFrom<SessionRow> for Session {
     type Error = AppError;
 
     fn try_from(row: SessionRow) -> Result<Self, AppError> {
-        let invalid = |column: &str| AppError::Database(format!("valor inválido em `{column}`"));
+        let invalid = |column: &str| AppError::Database(format!("invalid value in `{column}`"));
         Ok(Self {
             id: row.id.parse().map_err(|_| invalid("id"))?,
             agent: AgentKind::parse(&row.agent).ok_or_else(|| invalid("agent"))?,
