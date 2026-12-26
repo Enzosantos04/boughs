@@ -25,7 +25,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 
 ## Features
 
-- **Isolated sessions.** Every session gets its own git worktree and branch, created from the last commit of your current branch.
+- **Isolated sessions.** Every session gets its own git worktree and branch, created from the last commit of your current branch. A folder without git also works, with no isolation: the sessions change it directly.
 - **Timeline.** Sessions branch off the trunk when they start and run until now, so you can see at a glance what is open and since when.
 - **Live status.** Claude Code tells Boughs when it is working, waiting on you or finished. A thick line means it is working, and a session that needs you stands out.
 - **Diff and merge.** Review what each session changed, file by file, and merge it into your branch from the app. If there is a conflict, your folder goes back to how it was.
@@ -54,7 +54,7 @@ Describe the task and choose the agent. The timeline shows where the session wil
 
 ### First run
 
-Choose a git repository to begin.
+Choose a folder to begin.
 
 ![The first run screen, which asks for a project folder](docs/images/first-run.png)
 
@@ -64,8 +64,8 @@ Choose a git repository to begin.
 
 | Tool | Version |
 | --- | --- |
-| [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer, already signed in |
-| Git | Any recent version |
+| [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer. Boughs can install it and open the sign-in |
+| Git | Any recent version. Only folders without git work without it |
 
 ### Install
 
@@ -108,7 +108,7 @@ Boughs is developed and used on macOS. On Linux it compiles and passes the full 
 
 ## How it works
 
-1. You choose a repository and start a session. The first time, Boughs tells you if Claude Code or Git is missing.
+1. You choose a folder and start a session. If Claude Code is missing or too old, a button runs its [official installer](https://code.claude.com/docs/en/setup) or updates it.
 2. Boughs creates a branch, such as `fix-the-login-form`, and a worktree for it in the app's data folder.
 3. Claude Code opens in that worktree. The first time, it may ask whether you trust the repository.
 4. The agent works there. Your folder and your current branch are not touched.
@@ -118,6 +118,7 @@ Some details worth knowing:
 
 - Uncommitted changes in your folder are not copied to the session.
 - Files ignored by git, such as `.env` and `node_modules`, are not copied either.
+- In a folder without git there is no worktree, branch, diff or merge, and sessions cannot start others. Two sessions in it may change the same files. If you run `git init` and make a commit, the next ones get their own copy.
 - Ports and databases are shared by every session. Only the files are isolated.
 - To merge, your folder must be on the branch the session started from, without uncommitted changes. If it is not, Boughs says so and changes nothing.
 - A merged session can be resumed and merged again.
