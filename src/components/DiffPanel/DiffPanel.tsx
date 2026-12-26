@@ -7,61 +7,51 @@ import { errorMessage } from "../../format";
 import { text } from "../../i18n";
 import { Button } from "../Button/Button";
 import { ChangedFiles } from "../ChangedFiles/ChangedFiles";
+import { PanelHeader } from "../PanelHeader/PanelHeader";
 import styles from "./DiffPanel.module.css";
 import { FileLines } from "./FileLines";
 import { MergeForm } from "./MergeForm";
 
-interface DiffPanelProps {
-  session: Session;
-  /** File to start from. `null` for the first one. */
-  initialPath: string | null;
-}
-
-export function DiffPanel({ session, initialPath }: DiffPanelProps) {
+export function DiffPanel({ session }: { session: Session }) {
   const { setActiveSessionId } = useActiveSession();
   const { data: diff, error } = useDiff(session);
-  const [selectedPath, setSelectedPath] = useState(initialPath);
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const file = diff?.files.find(({ path }) => path === selectedPath) ?? diff?.files[0];
-  const openTerminal = (
-    <Button variant="quiet" onClick={() => setActiveSessionId(session.id)}>
-      {text.openTerminal}
-    </Button>
-  );
 
-  if (!diff || !file) {
-    return (
-      <div className={styles.empty}>
-        {error ? (
-          <p role="alert" className={styles.error}>
-            {errorMessage(error)}
-          </p>
-        ) : (
-          diff && <p>{text.noChanges}</p>
-        )}
-        {openTerminal}
-      </div>
-    );
-  }
   return (
     <>
-      <nav className={styles.files}>
-        <ChangedFiles
-          files={diff.files}
-          selectedPath={file.path}
-          folders
-          onSelect={setSelectedPath}
-        />
-      </nav>
-      <section className={styles.content}>
-        <header className={styles.header}>
-          <span className={styles.path}>
-            {file.oldPath ? text.renamedFrom(file.oldPath, file.path) : file.path}
-          </span>
-          {openTerminal}
-        </header>
-        <FileContent key={file.path} session={session} file={file} />
-        <MergeForm session={session} uncommitted={diff.uncommitted} />
-      </section>
+      <PanelHeader session={session}>
+        <Button onClick={() => setActiveSessionId(session.id)}>{text.openTerminal}</Button>
+      </PanelHeader>
+      {diff && file ? (
+        <div className={styles.review}>
+          <nav className={styles.files}>
+            <ChangedFiles
+              files={diff.files}
+              selectedPath={file.path}
+              folders
+              onSelect={setSelectedPath}
+            />
+          </nav>
+          <section className={styles.content}>
+            <p className={styles.path}>
+              {file.oldPath ? text.renamedFrom(file.oldPath, file.path) : file.path}
+            </p>
+            <FileContent key={file.path} session={session} file={file} />
+            <MergeForm session={session} uncommitted={diff.uncommitted} />
+          </section>
+        </div>
+      ) : (
+        <div className={styles.empty}>
+          {error ? (
+            <p role="alert" className={styles.error}>
+              {errorMessage(error)}
+            </p>
+          ) : (
+            diff && <p>{text.noChanges}</p>
+          )}
+        </div>
+      )}
     </>
   );
 }
