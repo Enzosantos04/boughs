@@ -13,13 +13,13 @@
 }
 
 .primary {
-  background: var(--color-text);
-  color: var(--color-on-accent);
+  background: var(--color-button);
+  color: var(--color-on-button);
   font-weight: 500;
 }
 
 .primary:hover:enabled {
-  background: var(--color-accent);
+  background: var(--color-button-hover);
 }
 
 .secondary {
