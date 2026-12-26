@@ -13,9 +13,11 @@ function subscribe(listener: () => void) {
   return () => systemDark.removeEventListener("change", listener);
 }
 
+export const systemIsDark = () => systemDark.matches;
+
 /** Whether the system asks for a dark look. */
 export function useSystemIsDark() {
-  return useSyncExternalStore(subscribe, () => systemDark.matches);
+  return useSyncExternalStore(subscribe, systemIsDark);
 }
 
 /** The ones the user made. Loaded before the first screen, so it never waits. */
