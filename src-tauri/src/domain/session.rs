@@ -122,7 +122,7 @@ pub struct Session {
     /// First message to the agent, also used to name the session.
     pub prompt: Option<String>,
     pub repo_path: String,
-    /// `None` in sessions created before worktrees existed.
+    /// `None` if it works right in the folder of the project.
     pub worktree: Option<Worktree>,
     pub status: SessionStatus,
     pub created_at: DateTime<Utc>,
