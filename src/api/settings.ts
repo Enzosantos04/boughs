@@ -12,6 +12,12 @@ export interface Settings {
   timelineRange: TimelineRange;
   /** Whether the footer shows the usage. */
   showUsage: boolean;
+  /** Whether a new session gets its own copy of the project. The last choice of the user. */
+  separateCopy: boolean;
+  /** Whether a session gets the tools to start others. */
+  orchestration: boolean;
+  /** From 1 to 4. With 1, the sessions that others started start no more. */
+  orchestrationLevels: number;
 }
 
 export function getSettings() {

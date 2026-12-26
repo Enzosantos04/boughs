@@ -74,6 +74,25 @@ impl Git {
         Ok(output.status.success())
     }
 
+    /// Names of the local branches and of the remote ones that git already
+    /// knows, without the name of the remote.
+    pub fn branches(&self, repo: &str) -> Result<Vec<String>, AppError> {
+        let args = [
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/heads",
+            "refs/remotes",
+        ];
+        let output = checked(&mut self.command(repo, &args))?;
+        // The names may not be in UTF-8.
+        let refs = String::from_utf8_lossy(&output.stdout);
+        let name = |line: &str| match line.strip_prefix("refs/remotes/") {
+            Some(remote) => remote.split_once('/').map(|(_, name)| name.to_string()),
+            None => line.strip_prefix("refs/heads/").map(str::to_string),
+        };
+        Ok(refs.lines().filter_map(name).collect())
+    }
+
     /// Creates the branch and the folder, including missing parents.
     pub fn add_worktree(&self, repo: &str, worktree: &Worktree) -> Result<(), AppError> {
         let base = branch_ref(&worktree.base_branch);
@@ -266,6 +285,12 @@ impl Git {
         hide_console(&mut command);
         command
     }
+}
+
+/// Whether it is a folder outside git. Does not run git, which may not be
+/// installed or may refuse a repository for another reason.
+pub fn is_plain_folder(folder: &Path) -> bool {
+    folder.is_dir() && !folder.ancestors().any(|dir| dir.join(".git").exists())
 }
 
 /// Root of the repository that contains `folder`. `None` if there is none, or

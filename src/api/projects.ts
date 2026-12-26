@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export interface Project {
-  /** Root of the repository. */
+  /** Root of the repository, or the folder itself if it is outside git. */
   path: string;
-  branch: string;
+  /** `null` in a folder without git, where sessions work without a copy. */
+  branch: string | null;
 }
 
 /** A project the user has opened before. */
@@ -13,6 +14,8 @@ export interface RecentProject {
   shortPath: string;
   /** `null` if the folder is gone or is not on a branch. */
   branch: string | null;
+  /** A folder without git, which has no branch. */
+  isPlain: boolean;
   /** ISO 8601, in UTC. */
   openedAt: string;
 }

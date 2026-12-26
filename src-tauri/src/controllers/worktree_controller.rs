@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
@@ -9,7 +11,7 @@ use crate::{
 };
 
 #[tauri::command]
-pub fn get_worktree_folder(service: State<'_, SessionService>) -> WorktreeFolderDto {
+pub fn get_worktree_folder(service: State<'_, Arc<SessionService>>) -> WorktreeFolderDto {
     WorktreeFolderDto::new(service.worktree_folder())
 }
 
@@ -17,7 +19,7 @@ pub fn get_worktree_folder(service: State<'_, SessionService>) -> WorktreeFolder
 #[tauri::command]
 pub async fn open_worktree_folder(
     app: AppHandle,
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
 ) -> Result<(), AppError> {
     let folder = service.worktree_folder();
     // It only exists after the first session.
@@ -30,7 +32,7 @@ pub async fn open_worktree_folder(
 /// Reads every file to add up the space, which may take a few seconds.
 #[tauri::command]
 pub async fn list_worktrees(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
 ) -> Result<Vec<StoredWorktreeDto>, AppError> {
     let worktrees = service.worktrees().await?;
     Ok(worktrees.into_iter().map(Into::into).collect())
@@ -38,7 +40,7 @@ pub async fn list_worktrees(
 
 #[tauri::command]
 pub async fn delete_worktree(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
 ) -> Result<(), AppError> {
     service.delete_worktree(id).await

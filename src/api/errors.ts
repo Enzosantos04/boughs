@@ -9,6 +9,7 @@ export interface ErrorDetails {
   FolderMissing: string;
   ExecutableNotFound: string;
   ClaudeOutdated: { found: string; minimum: string };
+  ClaudeInstall: string;
   ClaudeVersion: string;
   NotARepository: string;
   EmptyRepository: undefined;

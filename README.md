@@ -4,7 +4,7 @@
 
 # Boughs
 
-**Run several Claude Code sessions in parallel, each one on its own branch.**
+**Run several Claude Code sessions in parallel and follow them on one timeline.**
 
 [![CI](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml)
 
@@ -16,7 +16,7 @@ English | [Português](README.pt-BR.md)
 
 ![The Boughs timeline, with five sessions branching off main](docs/images/timeline.png)
 
-Boughs is a desktop app for working with several coding agents at once. Each session runs the official Claude Code CLI in a separate copy of your project, so agents never edit the same files and your own folder stays as you left it.
+Boughs is a desktop app for working with several coding agents at once. Each session runs the official Claude Code CLI, right in your project folder or in a separate copy of it, on its own branch.
 
 The name means *branches*, as in a tree, and rhymes with "cows".
 
@@ -25,12 +25,13 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 
 ## Features
 
-- **Isolated sessions.** Every session gets its own git worktree and branch, created from the last commit of your current branch.
+- **Your folder or a copy.** A session works right in your project folder, with no extra space, or in its own git worktree and branch, so that agents do not edit the same files. You choose for each one. Folders without git work too.
 - **Timeline.** Sessions branch off the trunk when they start and run until now, so you can see at a glance what is open and since when.
 - **Live status.** Claude Code tells Boughs when it is working, waiting on you or finished. A thick line means it is working, and a session that needs you stands out.
-- **Diff and merge.** Review what each session changed, file by file, and merge it into your branch from the app. If there is a conflict, your folder goes back to how it was.
+- **Diff and merge.** Review what changed, file by file. The work of a session with its own copy is merged into your branch from the app. If there is a conflict, your folder goes back to how it was.
 - **Resume any time.** Ending a session or closing the app does not lose the conversation. Resume it in the same folder and branch.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
+- **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
 - **Several projects.** Switch between repositories while sessions keep running in the others.
 - **Local by design.** Sessions are stored in a SQLite file on your computer. Claude Code handles sign-in, and Boughs never reads your token.
@@ -41,19 +42,19 @@ These are screens from the app, with a made-up project.
 
 ### Session
 
-Select a session to open its terminal inside the timeline. The others shrink to make room. Here, Claude waits for permission to run the tests.
+Select a session to open its terminal. The view moves along the lines, and the other sessions stay next to it, with what each one is doing now. Here, Claude waits for permission to run the tests.
 
 ![An open session, with its terminal and details](docs/images/session.png)
 
 ### New session
 
-Describe the task and choose the agent. The timeline shows where the session will start.
+Describe the task, choose the agent and where it works. The timeline shows where the session will start.
 
 ![The new session dialog](docs/images/new-session.png)
 
 ### First run
 
-Choose a git repository to begin.
+Choose a folder to begin.
 
 ![The first run screen, which asks for a project folder](docs/images/first-run.png)
 
@@ -63,8 +64,8 @@ Choose a git repository to begin.
 
 | Tool | Version |
 | --- | --- |
-| [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer, already signed in |
-| Git | Any recent version |
+| [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer. Boughs can install it and open the sign-in |
+| Git | Any recent version. Only folders without git work without it |
 
 ### Install
 
@@ -107,24 +108,41 @@ Boughs is developed and used on macOS. On Linux it compiles and passes the full 
 
 ## How it works
 
-1. You choose a repository and start a session. The first time, Boughs tells you if Claude Code or Git is missing.
-2. Boughs creates a branch, such as `boughs/fix-the-login-form-1a2b3c4d`, and a worktree for it in the app's data folder.
-3. Claude Code opens in that worktree. The first time, it may ask whether you trust the repository.
+1. You choose a folder and start a session. If Claude Code is missing or too old, a button runs its [official installer](https://code.claude.com/docs/en/setup) or updates it.
+2. You choose where it works. **In the project folder**, the default, Claude Code opens right there, changes your files directly and takes no extra space. The next steps are for **a separate copy**.
+3. Boughs creates a branch, such as `fix-the-login-form`, and a worktree for it in the app's data folder, and Claude Code opens there. The first time, it may ask whether you trust the repository.
 4. The agent works there. Your folder and your current branch are not touched.
 5. When it finishes, you review the diff and merge. Boughs commits what is pending, merges into the branch the session started from and ends the session.
 
 Some details worth knowing:
 
-- Uncommitted changes in your folder are not copied to the session.
+- Sessions in the project folder may change the same files at the same time. To run several that change code, prefer separate copies.
+- In the project folder, the diff shows all that is not in a commit, no matter who changed it, and there is nothing to merge.
+- Each copy takes space, mostly from what is installed and compiled in it: a Rust project may take several gigabytes per copy.
+- Uncommitted changes in your folder are not copied to a separate copy.
 - Files ignored by git, such as `.env` and `node_modules`, are not copied either.
-- Ports and databases are shared by every session. Only the files are isolated.
+- In a folder without git there is no separate copy, diff or merge, and sessions cannot start others.
+- Ports and databases are shared by every session. A separate copy only isolates the files.
 - To merge, your folder must be on the branch the session started from, without uncommitted changes. If it is not, Boughs says so and changes nothing.
 - A merged session can be resumed and merged again.
 - Merging a session, ending it or removing it from the list keeps its branch and worktree. To free up the space, open the settings and choose the worktrees to delete: the branch stays, and resuming the session brings the folder back. Boughs does not delete one with changes that are not in a commit.
 
+### Splitting work between sessions
+
+Ask for it in any session you start, such as "split this into three sessions". Claude does it with tools that Boughs gives it:
+
+- The new sessions start from the last commit of the one that created them, and show up on the timeline coming out of it. You can open and answer them like any other.
+- You do not have to watch. When one finishes, asks something or gets stuck, Boughs wakes the session that created it with a message. If you left something typed there, the message waits until you send or erase it.
+- When some work depends on other, Claude plans it as tasks and starts each one when it is ready.
+- Claude asks you before it starts, messages, denies, merges or ends a session, even in auto mode. You can choose not to be asked again for a tool. Each session uses your plan.
+- Their work goes back to the branch of the session that created them. If that one has its own copy, your folder only changes when you merge it. If it works in your folder, their work lands there when it merges them.
+- A session created by another can create more, up to four levels.
+
+You can turn this off or choose fewer levels in the settings.
+
 ### Settings
 
-Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
+Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, whether sessions can start others, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
 
 ### Updates
 
@@ -163,7 +181,7 @@ Boughs never reads your credentials.
 
 - [x] Claude Code in a terminal inside the app
 - [x] Several sessions, stored in SQLite
-- [x] One worktree and branch per session
+- [x] Sessions in the project folder, or each one in its own worktree and branch
 - [x] Timeline interface
 - [x] Live status: working, waiting on you, finished
 - [x] Home screen with every project
@@ -174,6 +192,7 @@ Boughs never reads your credentials.
 - [x] Updates from inside the app
 - [x] Installer for macOS
 - [x] Installer for Windows
+- [x] Sessions that start and follow others
 - [ ] Installer for Linux
 - [ ] Codex and OpenCode
 

@@ -66,7 +66,82 @@ async fn uses_the_repository_root_and_the_current_branch() {
         .unwrap();
     assert_eq!(Path::new(&root), repo.path().canonicalize().unwrap());
     assert_eq!(worktree.base_branch, "feature/ação");
-    assert!(worktree.branch.starts_with("boughs/fix-the-bug-"));
+    assert_eq!(worktree.branch, "fix-the-bug");
+}
+
+#[tokio::test]
+async fn a_folder_without_git_is_a_project_without_a_branch() {
+    let (plain, data) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let service = service(&data);
+    let project = service.project(format!("{}/", text(plain.path()))).await;
+    let project = project.unwrap();
+    assert_eq!(project.path, text(plain.path()));
+    assert_eq!(project.branch, None);
+
+    // Broken, but not outside git: it must not lose the isolation in silence.
+    fs::create_dir(plain.path().join(".git")).unwrap();
+    let result = service.project(text(plain.path())).await;
+    assert!(matches!(result, Err(AppError::NotARepository(_))));
+}
+
+#[tokio::test]
+async fn does_not_repeat_the_name_of_a_branch() {
+    let (repo, data) = (repository(), TempDir::new().unwrap());
+    let service = service(&data);
+    let create = async |prompt| {
+        let created = service.create(text(repo.path()), prompt).await;
+        created.unwrap().1.branch
+    };
+
+    let (first, second) = tokio::join!(create(Some("Fix the bug")), create(Some("Fix the bug")));
+    let mut names = [first, second];
+    names.sort();
+    assert_eq!(names, ["fix-the-bug", "fix-the-bug-2"]);
+
+    // Only in the remote, as if someone else had pushed it.
+    let remote = "refs/remotes/origin/add-a-page";
+    git(repo.path(), &["update-ref", remote, "HEAD"]);
+    assert_eq!(create(Some("Add a page")).await, "add-a-page-2");
+
+    assert!(create(None).await.starts_with("session-"));
+}
+
+#[tokio::test]
+async fn a_session_can_start_from_another_and_go_back_to_it() {
+    let (repo, data) = (repository(), TempDir::new().unwrap());
+    // Wins over the configuration of who runs the tests.
+    for (name, value) in [("user.name", "Test"), ("user.email", "test@example.com")] {
+        git(repo.path(), &["config", name, value]);
+    }
+    let service = service(&data);
+    let created = service.create(text(repo.path()), Some("Plan")).await;
+    let (root, parent) = created.unwrap();
+    let parent_dir = Path::new(&parent.path);
+    fs::write(parent_dir.join("plan.txt"), "").unwrap();
+    git(parent_dir, &["add", "."]);
+    git(parent_dir, &["commit", "--quiet", "-m", "plan"]);
+
+    let create = async |prompt| {
+        let created = service.create_from(root.clone(), parent.path.clone(), prompt);
+        created.await.unwrap()
+    };
+    let child = create("Do it").await;
+    assert_eq!((&*child.branch, &*child.base_branch), ("do-it", "plan"));
+    let folder_name = |path: &Path| text(Path::new(path.file_name().unwrap()));
+    assert!(folder_name(Path::new(&child.path)).starts_with(&folder_name(Path::new(&root))));
+    assert!(Path::new(&child.path).join("plan.txt").exists());
+
+    fs::write(Path::new(&child.path).join("done.txt"), "").unwrap();
+    let message = Some("Do it".to_string());
+    let merged = service.merge(parent.path.clone(), child, message).await;
+    merged.unwrap();
+    assert!(parent_dir.join("done.txt").exists());
+    assert!(!repo.path().join("plan.txt").exists());
+
+    // The branch has commits that the one of the user does not.
+    let unused = create("Never mind").await;
+    service.discard(parent.path.clone(), unused).await.unwrap();
+    assert_eq!(git(repo.path(), &["branch", "--list", "never-mind"]), "");
 }
 
 #[tokio::test]
@@ -76,7 +151,7 @@ async fn discards_the_folder_and_the_branch() {
     let (root, worktree) = service.create(text(repo.path()), None).await.unwrap();
     service.discard(root, worktree).await.unwrap();
     assert!(is_empty(&data));
-    assert_eq!(git(repo.path(), &["branch", "--list", "boughs/*"]), "");
+    assert_eq!(git(repo.path(), &["branch", "--list"]), "* main");
 }
 
 #[tokio::test]
@@ -93,7 +168,7 @@ async fn leaves_nothing_behind_when_a_hook_fails() {
     let result = service(&data).create(text(repo.path()), None).await;
     assert!(matches!(&result, Err(AppError::Git(message)) if message.contains("broken hook")));
     assert!(is_empty(&data));
-    assert_eq!(git(repo.path(), &["branch", "--list", "boughs/*"]), "");
+    assert_eq!(git(repo.path(), &["branch", "--list"]), "* main");
 }
 
 #[tokio::test]

@@ -39,17 +39,20 @@ async fn service(dir: &TempDir) -> SessionService {
     let settings = SettingsService::load(SettingsRepository::new(pool.clone()))
         .await
         .unwrap();
-    let notifications = Arc::new(NotificationService::new(Arc::new(settings)).0);
+    let settings = Arc::new(settings);
+    let notifications = Arc::new(NotificationService::new(settings.clone()).0);
     let usage = UsageService::new(UsageRepository::new(pool.clone()), notifications.clone()).into();
     SessionService::start(
         SessionRepository::new(pool),
         worktrees,
         Arc::default(),
+        settings,
         usage,
         notifications,
     )
     .await
     .unwrap()
+    .0
 }
 
 fn shell(script: &str) -> pty::PtyProcess {
@@ -124,7 +127,7 @@ async fn rejects_unsupported_agent() {
     let dir = TempDir::new().unwrap();
     let service = service(&dir).await;
     let result = service
-        .create(AgentKind::Codex, None, "/tmp".into(), SIZE)
+        .create(AgentKind::Codex, None, "/tmp".into(), true, SIZE)
         .await;
     assert!(matches!(result, Err(AppError::AgentUnavailable("Codex"))));
     assert!(service.list().await.unwrap().is_empty());
@@ -143,10 +146,13 @@ async fn runs_two_real_claudes_side_by_side() {
     // Never sent: Claude waits for an answer about the repository first.
     let prompt = Some("--not-an-option".to_string());
     let (first, mut first_events) = service
-        .create(claude, None, path.clone(), SIZE)
+        .create(claude, None, path.clone(), true, SIZE)
         .await
         .unwrap();
-    let (second, mut second_events) = service.create(claude, prompt, path, SIZE).await.unwrap();
+    let (second, mut second_events) = service
+        .create(claude, prompt, path, true, SIZE)
+        .await
+        .unwrap();
     // In a worktree, Claude asks about the original repository and not the folder.
     let question = "Trust this repository?";
     read_until(&mut first_events, question).await;
@@ -168,6 +174,31 @@ async fn runs_two_real_claudes_side_by_side() {
     exit_code(&mut second_events).await;
 }
 
+/// Like the one above, in a folder that is not a repository.
+#[tokio::test]
+#[ignore = "needs Claude Code installed"]
+async fn runs_a_real_claude_in_a_folder_without_git() {
+    let (dir, plain) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let service = service(&dir).await;
+    let path = plain.path().to_string_lossy().into_owned();
+    let (session, mut events) = service
+        .create(AgentKind::Claude, None, path.clone(), true, SIZE)
+        .await
+        .unwrap();
+    assert_eq!(session.worktree, None);
+    assert_eq!(session.working_dir(), path);
+    read_until(&mut events, "rust").await;
+    assert!(matches!(
+        service.diff(session.id).await,
+        Err(AppError::NoWorktree)
+    ));
+
+    service.stop(session.id).unwrap();
+    exit_code(&mut events).await;
+    assert!(!dir.path().join("worktrees").exists());
+    assert_eq!(std::fs::read_dir(plain.path()).unwrap().count(), 0);
+}
+
 /// Sends two short prompts to the real Claude Code. The repository must be one
 /// it already trusts, and it is left with one more branch and one more merge:
 /// `BOUGHS_TEST_REPO=/path cargo test -- --ignored`
@@ -184,7 +215,7 @@ async fn follows_the_status_of_a_real_claude() {
     let prompt =
         "Use the AskUserQuestion tool to ask me one question, \"Red or blue?\", then reply ok.";
     let (session, mut events) = service
-        .create(AgentKind::Claude, Some(prompt.into()), repo, SIZE)
+        .create(AgentKind::Claude, Some(prompt.into()), repo, true, SIZE)
         .await
         .unwrap();
     // Nothing else reads the output here, and a full queue would stop Claude.

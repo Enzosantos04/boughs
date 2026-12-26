@@ -39,6 +39,8 @@
 
 .item[data-selected] .row {
   background: var(--color-surface);
+  /* For the spinners, which hide the lines behind them. */
+  --line-backdrop: var(--color-surface);
 }
 
 .drawing {

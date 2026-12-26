@@ -4,7 +4,7 @@
 
 # Boughs
 
-**Rode várias sessões do Claude Code em paralelo, cada uma na sua branch.**
+**Rode várias sessões do Claude Code em paralelo e acompanhe tudo em uma linha do tempo.**
 
 [![CI](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Enzosantos04/boughs/actions/workflows/ci.yml)
 
@@ -16,7 +16,7 @@
 
 ![A linha do tempo do Boughs, com cinco sessões saindo da main](docs/images/timeline.png)
 
-O Boughs é um app de desktop para trabalhar com vários agentes de código ao mesmo tempo. Cada sessão roda o CLI oficial do Claude Code em uma cópia separada do seu projeto. Assim, os agentes nunca editam os mesmos arquivos, e a sua pasta continua como você deixou.
+O Boughs é um app de desktop para trabalhar com vários agentes de código ao mesmo tempo. Cada sessão roda o CLI oficial do Claude Code, direto na pasta do projeto ou em uma cópia separada, na própria branch.
 
 O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
@@ -25,12 +25,13 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 ## Recursos
 
-- **Sessões isoladas.** Cada sessão tem o seu worktree e a sua branch, criados a partir do último commit da branch atual.
+- **Na sua pasta ou em uma cópia.** Uma sessão trabalha direto na pasta do projeto, sem ocupar mais espaço, ou no próprio worktree e branch do git, para os agentes não editarem os mesmos arquivos. Você escolhe em cada uma. Pastas sem git também servem.
 - **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
 - **Status ao vivo.** O Claude Code avisa o Boughs quando está trabalhando, esperando você ou quando terminou. O traço grosso mostra que ele está trabalhando, e uma sessão que precisa de você ganha destaque.
 - **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
-- **Diff e merge.** Revise o que cada sessão mudou, arquivo por arquivo, e faça o merge na sua branch pelo app. Se houver conflito, a sua pasta volta a ficar como estava.
+- **Diff e merge.** Revise o que mudou, arquivo por arquivo. O trabalho de uma sessão com cópia própria vai para a sua branch com um merge pelo app. Se houver conflito, a sua pasta volta a ficar como estava.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
+- **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
 - **Tudo no seu computador.** As sessões ficam em um arquivo SQLite local. O login é feito pelo Claude Code, e o Boughs nunca lê o seu token.
@@ -41,19 +42,19 @@ Telas do app em inglês, com um projeto fictício. A interface também tem portu
 
 ### Sessão
 
-Selecione uma sessão para abrir o terminal dela dentro da linha do tempo. As outras encolhem para dar espaço. Aqui, o Claude espera permissão para rodar os testes.
+Selecione uma sessão para abrir o terminal dela. A tela anda ao longo das linhas, e as outras sessões ficam ao lado dele, com o que cada uma está fazendo agora. Aqui, o Claude espera permissão para rodar os testes.
 
 ![Uma sessão aberta, com o terminal e os detalhes](docs/images/session.png)
 
 ### Nova sessão
 
-Descreva a tarefa e escolha o agente. A linha do tempo mostra de onde a sessão vai sair.
+Descreva a tarefa, escolha o agente e onde ele trabalha. A linha do tempo mostra de onde a sessão vai sair.
 
 ![A janela de nova sessão](docs/images/new-session.png)
 
 ### Primeiro uso
 
-Escolha um repositório git para começar.
+Escolha uma pasta para começar.
 
 ![A tela de primeiro uso, que pede a pasta de um projeto](docs/images/first-run.png)
 
@@ -63,8 +64,8 @@ Escolha um repositório git para começar.
 
 | Ferramenta | Versão |
 | --- | --- |
-| [Claude Code](https://code.claude.com/docs) | 2.1.335 ou mais nova, com o login já feito |
-| Git | Qualquer versão recente |
+| [Claude Code](https://code.claude.com/docs) | 2.1.335 ou mais nova. O Boughs pode instalar e abrir o login |
+| Git | Qualquer versão recente. Sem ele, só funcionam as pastas sem git |
 
 ### Instalar
 
@@ -107,24 +108,41 @@ O Boughs é desenvolvido e usado no macOS. No Linux, ele compila e passa em todo
 
 ## Como funciona
 
-1. Você escolhe um repositório e inicia uma sessão. Na primeira vez, o Boughs avisa se o Claude Code ou o Git não foi encontrado.
-2. O Boughs cria uma branch, como `boughs/corrige-o-formulário-de-login-1a2b3c4d`, e um worktree para ela na pasta de dados do app.
-3. O Claude Code abre nesse worktree. Na primeira vez, ele pode perguntar se você confia no repositório.
+1. Você escolhe uma pasta e inicia uma sessão. Se o Claude Code não estiver instalado ou for antigo demais, um botão roda o [instalador oficial](https://code.claude.com/docs/en/setup) ou atualiza.
+2. Você escolhe onde ela trabalha. **Na pasta do projeto**, que é o padrão, o Claude Code abre ali mesmo, muda os seus arquivos direto e não ocupa mais espaço. Os próximos passos valem para **uma cópia separada**.
+3. O Boughs cria uma branch, como `corrige-o-formulário-de-login`, e um worktree para ela na pasta de dados do app, e o Claude Code abre lá. Na primeira vez, ele pode perguntar se você confia no repositório.
 4. O agente trabalha ali. A sua pasta e a sua branch atual não são alteradas.
 5. Quando ele termina, você revisa o diff e faz o merge. O Boughs faz o commit do que estiver pendente, junta tudo na branch de onde a sessão saiu e encerra a sessão.
 
 Alguns detalhes importantes:
 
-- Mudanças sem commit na sua pasta não são copiadas para a sessão.
+- Sessões na pasta do projeto podem mudar os mesmos arquivos ao mesmo tempo. Para rodar várias que mexem no código, prefira cópias separadas.
+- Na pasta do projeto, o diff mostra tudo o que está sem commit, não importa quem mudou, e não há merge a fazer.
+- Cada cópia ocupa espaço, quase todo do que é instalado e compilado nela: um projeto em Rust pode passar de vários gigabytes por cópia.
+- Mudanças sem commit na sua pasta não vão para uma cópia separada.
 - Arquivos ignorados pelo git, como `.env` e `node_modules`, também não são copiados.
-- Portas e bancos de dados são os mesmos para todas as sessões. Só os arquivos ficam isolados.
+- Em uma pasta sem git não há cópia separada, diff nem merge, e uma sessão não cria outras.
+- Portas e bancos de dados são os mesmos para todas as sessões. Uma cópia separada só isola os arquivos.
 - Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
 - Uma sessão que já passou pelo merge pode ser retomada e passar por outro.
 - Fazer o merge de uma sessão, encerrá-la ou removê-la da lista não apaga a branch nem o worktree. Para liberar espaço, abra as configurações e escolha os worktrees que quer apagar: a branch fica, e retomar a sessão traz a pasta de volta. O Boughs não apaga um worktree com mudanças sem commit.
 
+### Dividir o trabalho entre sessões
+
+Peça em qualquer sessão que você criar, por exemplo: "divida isso em três sessões". O Claude faz isso com ferramentas que o Boughs dá a ele:
+
+- As sessões novas partem do último commit de quem as criou e aparecem na linha do tempo saindo dela. Você pode abrir e responder a elas como a qualquer outra.
+- Você não precisa acompanhar. Quando uma termina, pergunta algo ou trava, o Boughs acorda com uma mensagem a sessão que a criou. Se você deixou algo digitado nela, a mensagem espera você enviar ou apagar.
+- Quando um trabalho depende de outro, o Claude planeja em tarefas e começa cada uma quando ela está pronta.
+- O Claude pede a sua permissão antes de criar uma sessão, mandar mensagem, negar um pedido, fazer o merge ou encerrar, até no modo automático. Dá para escolher não ser mais perguntado sobre uma ferramenta. Cada sessão gasta o uso do seu plano.
+- O trabalho delas volta para a branch da sessão que as criou. Se essa tem cópia própria, a sua pasta só muda quando você faz o merge dela. Se ela trabalha na sua pasta, o trabalho das outras chega lá quando ela faz o merge.
+- Uma sessão criada por outra pode criar mais, até quatro níveis.
+
+Dá para desligar ou escolher menos níveis nas configurações.
+
 ### Configurações
 
-Abra pela engrenagem ou com `Cmd+,`. Você escolhe o idioma, inglês ou português, os avisos, quanto tempo a linha do tempo mostra e se o uso aparece no rodapé. Também vê qual Claude Code e qual Git estão em uso e quanto espaço os worktrees ocupam.
+Abra pela engrenagem ou com `Cmd+,`. Você escolhe o idioma, inglês ou português, os avisos, se as sessões podem criar outras, quanto tempo a linha do tempo mostra e se o uso aparece no rodapé. Também vê qual Claude Code e qual Git estão em uso e quanto espaço os worktrees ocupam.
 
 ### Atualizações
 
@@ -163,7 +181,7 @@ O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, d
 
 - [x] Claude Code em um terminal dentro do app
 - [x] Várias sessões, salvas em SQLite
-- [x] Um worktree e uma branch por sessão
+- [x] Sessões na pasta do projeto, ou cada uma no próprio worktree e branch
 - [x] Interface de linha do tempo
 - [x] Status ao vivo: trabalhando, esperando você, terminou
 - [x] Tela inicial com todos os projetos
@@ -174,6 +192,7 @@ O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, d
 - [x] Atualizações por dentro do app
 - [x] Instalador para macOS
 - [x] Instalador para Windows
+- [x] Sessões que criam e acompanham outras
 - [ ] Instalador para Linux
 - [ ] Codex e OpenCode
 

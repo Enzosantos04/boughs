@@ -1,11 +1,12 @@
 import type { RecentProject } from "../../api/projects";
 import type { Session, SessionStatus } from "../../api/sessions";
 import { LaneDrawing } from "../../components/Timeline/LaneDrawing";
-import { placeLine, placeLoops, type Scale } from "../../components/Timeline/layout";
+import { byOrigin, origins, placeLines, placeLoops, type Scale } from "../../components/Timeline/layout";
 import { LoopDrawing } from "../../components/Timeline/LoopDrawing";
 import {
   folderName,
   formatMoment,
+  helpersAtWork,
   openedSentence,
   sessionTitle,
   statusSentence,
@@ -61,20 +62,27 @@ export function ProjectRow({
   const waiting = waitingFirst(sessions);
 
   // Sessions that ended before the visible range are only counted.
-  const visible = sessions.filter(
-    ({ mergedAt, endedAt }) =>
-      !mergedAt && (!endedAt || scale.toX(Date.parse(endedAt)) >= left),
+  const visible = byOrigin(
+    sessions.filter(
+      ({ mergedAt, endedAt }) =>
+        !mergedAt && (!endedAt || scale.toX(Date.parse(endedAt)) >= left),
+    ),
   );
   const gaps = Math.max(visible.length - 1, 0);
   const pitch = Math.min(LANE_PITCH, MAX_LANES_HEIGHT / Math.max(gaps, 1));
-  const lanes = visible.map((session, index) => ({
-    ...placeLine(session, scale),
+  const lanes = placeLines(visible, scale, "mini").map((line, index) => ({
+    ...line,
     y: FIRST_LANE + index * pitch,
   }));
   const trunkY =
     lanes.length > 0
       ? Math.max(MIN_TRUNK_Y, FIRST_LANE + gaps * pitch + TRUNK_GAP)
       : MIN_TRUNK_Y;
+  const originY = origins(
+    visible,
+    lanes.map(({ y }) => y),
+    trunkY,
+  );
   const loops = placeLoops(sessions, scale).map(({ row, ...loop }) => ({
     ...loop,
     y: trunkY + LOOPS.first + row * LOOPS.pitch,
@@ -105,17 +113,20 @@ export function ProjectRow({
           <line className={styles.nowLine} x1={nowX} x2={nowX} y1={0} y2={height} />
         </svg>
         <span className={styles.trunk} style={{ top: trunkY, width: nowX - 16 }}>
-          <span className={styles.branch}>{project.branch}</span>
+          <span className={styles.branch}>{project.isPlain ? text.withoutGit : project.branch}</span>
         </span>
         <svg className={styles.drawing} width={width} height={height} aria-hidden>
-          {lanes.map((lane) => (
+          {lanes.map((lane, index) => (
             <LaneDrawing
               key={lane.session.id}
               lane={lane}
-              trunkY={trunkY}
+              originY={originY[index]}
               left={left}
               size="mini"
               highlighted={lane.session === waiting[0]}
+              waiting={
+                lane.session.status === "Done" && helpersAtWork(lane.session.id, sessions) > 0
+              }
             />
           ))}
           {loops.map((loop) => (
@@ -164,7 +175,7 @@ function Summary({
   waiting: Session[];
   now: number;
 }) {
-  if (project.branch === null) {
+  if (project.branch === null && !project.isPlain) {
     return <span className={styles.muted}>{text.projectUnavailable}</span>;
   }
   const counts = COUNTS.flatMap(([status, label]) => {

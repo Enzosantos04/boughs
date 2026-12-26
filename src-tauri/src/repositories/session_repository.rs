@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::{
     domain::{
         agent::AgentKind,
-        session::{Session, SessionId, SessionStatus, StatusChange},
+        session::{Outcome, Session, SessionId, SessionStatus, StatusChange},
         worktree::Worktree,
     },
     error::AppError,
@@ -32,6 +32,9 @@ struct SessionRow {
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
     merged_at: Option<DateTime<Utc>>,
+    parent_id: Option<String>,
+    outcome: Option<String>,
+    report: Option<String>,
 }
 
 #[derive(FromRow)]
@@ -52,8 +55,8 @@ impl SessionRepository {
         sqlx::query(
             "INSERT INTO sessions
                 (id, agent, claude_session_id, repo_path, status, created_at, updated_at,
-                 worktree_path, branch, base_branch, prompt)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                 worktree_path, branch, base_branch, prompt, parent_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )
         .bind(session.id.to_string())
         .bind(session.agent.as_str())
@@ -66,6 +69,7 @@ impl SessionRepository {
         .bind(worktree.map(|worktree| &worktree.branch))
         .bind(worktree.map(|worktree| &worktree.base_branch))
         .bind(&session.prompt)
+        .bind(session.parent_id.map(|id| id.to_string()))
         .execute(&mut *transaction)
         .await?;
         sqlx::query(
@@ -84,7 +88,8 @@ impl SessionRepository {
     pub async fn list(&self) -> Result<Vec<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
-                    prompt, status, created_at, updated_at, merged_at
+                    prompt, status, created_at, updated_at, merged_at, parent_id,
+                    outcome, report
              FROM sessions WHERE removed_at IS NULL ORDER BY created_at DESC, rowid DESC",
         )
         .fetch_all(&self.pool)
@@ -98,7 +103,8 @@ impl SessionRepository {
     pub async fn with_worktree(&self) -> Result<Vec<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
-                    prompt, status, created_at, updated_at, merged_at
+                    prompt, status, created_at, updated_at, merged_at, parent_id,
+                    outcome, report
              FROM sessions WHERE worktree_path IS NOT NULL",
         )
         .fetch_all(&self.pool)
@@ -112,7 +118,8 @@ impl SessionRepository {
     pub async fn find(&self, id: SessionId) -> Result<Option<Session>, AppError> {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
-                    prompt, status, created_at, updated_at, merged_at
+                    prompt, status, created_at, updated_at, merged_at, parent_id,
+                    outcome, report
              FROM sessions WHERE id = ?1 AND removed_at IS NULL",
         )
         .bind(id.to_string())
@@ -206,6 +213,22 @@ impl SessionRepository {
         sqlx::query("UPDATE sessions SET merged_at = ?2 WHERE id = ?1")
             .bind(id.to_string())
             .bind(at)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// What a session says about its work, to the one that started it. `None`
+    /// when it gets more to do.
+    pub async fn set_report(
+        &self,
+        id: SessionId,
+        report: Option<(Outcome, &str)>,
+    ) -> Result<(), AppError> {
+        sqlx::query("UPDATE sessions SET outcome = ?2, report = ?3 WHERE id = ?1")
+            .bind(id.to_string())
+            .bind(report.map(|(outcome, _)| outcome.as_str()))
+            .bind(report.map(|(_, text)| text))
             .execute(&self.pool)
             .await?;
         Ok(())
@@ -305,6 +328,15 @@ impl TryFrom<SessionRow> for Session {
             created_at: row.created_at,
             updated_at: row.updated_at,
             merged_at: row.merged_at,
+            parent_id: row
+                .parent_id
+                .map(|id| id.parse().map_err(|_| invalid("parent_id")))
+                .transpose()?,
+            outcome: row
+                .outcome
+                .map(|outcome| Outcome::parse(&outcome).ok_or_else(|| invalid("outcome")))
+                .transpose()?,
+            report: row.report,
         })
     }
 }

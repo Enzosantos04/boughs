@@ -13,18 +13,24 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    domain::session::Session,
+    domain::{
+        orchestration::{FREE_TOOLS, permission_reason},
+        session::Session,
+    },
     error::AppError,
     infra::{
         executables::{ClaudeExecutable, hide_console},
         hook_server::HookEndpoint,
-        status_line,
+        mcp, status_line,
     },
 };
 
 /// The token goes in the environment because other users can see command lines.
 pub const TOKEN_VAR: &str = "BOUGHS_HOOK_TOKEN";
 const HOOK_TIMEOUT_SECONDS: u32 = 5;
+/// While the user does not answer a session that another one started, that one
+/// can deny the request. Claude Code asks the user at the same time.
+const REQUEST_TIMEOUT_SECONDS: u32 = 24 * 60 * 60;
 const HOOK_EVENTS: [&str; 8] = [
     "UserPromptSubmit",
     "PreToolUse",
@@ -53,10 +59,28 @@ const PARENT_SESSION_VARS: [&str; 12] = [
     "CLAUDE_PID",
 ];
 
+/// To create the worktree of a large repository. In milliseconds.
+const TOOL_TIMEOUT: u32 = 10 * 60 * 1000;
+
+/// For a session that another one started.
+const CHILD_PROMPT: &str = "\
+Another Claude Code session, the orchestrator, started this one through Boughs to do part of a \
+larger task. Your prompt and the messages that begin with \"Message from the orchestrator\" come \
+from it. You are in your own git worktree and branch: work only there, and do not merge or push.
+
+- When you finish, commit your work, call report_done and end your turn. Call it once for each \
+task or message that gives you work, even if you failed. The outcome is failed only if you could \
+not finish: bad results, such as tests that found a bug, are still succeeded. The orchestrator \
+reads only the report, so say what you did, how you checked it and what it needs to know.
+- Wait for what you left running in the background before you report.
+- If you need a decision or something you do not have, call ask_orchestrator and end your turn. \
+The answer comes as a message. Do not ask in your terminal, because nobody may be there.";
+
 pub enum Conversation {
     New,
-    /// Claude Code must have saved it, which happens with the first prompt.
-    Resumed,
+    /// Claude Code must have saved it, which happens with the first prompt. May
+    /// go on with another one.
+    Resumed(Option<String>),
 }
 
 /// Whether Claude Code has a saved conversation with this ID. Blocks.
@@ -173,16 +197,25 @@ pub fn command(
 ) -> CommandBuilder {
     let mut command = CommandBuilder::new(&claude.program);
     let (id_option, prompt) = match conversation {
-        Conversation::New => ("--session-id", session.prompt.as_ref()),
-        Conversation::Resumed => ("--resume", None),
+        Conversation::New => ("--session-id", session.prompt.clone()),
+        Conversation::Resumed(prompt) => ("--resume", prompt),
     };
     let folder = Path::new(session.working_dir());
     let status_line = status_line::setting(config_dir().as_deref(), folder, &hooks.status_url);
     command.args([id_option, &session.claude_session_id.to_string()]);
-    command.args(["--settings", &settings(hooks, status_line).to_string()]);
+    command.args([
+        "--settings",
+        &settings(hooks, status_line, session.parent_id.is_some()).to_string(),
+    ]);
+    if let Some(url) = &hooks.tools_url {
+        command.args(["--mcp-config", &mcp_config(url).to_string()]);
+    }
+    if session.parent_id.is_some() {
+        command.args(["--append-system-prompt", CHILD_PROMPT]);
+    }
     if let Some(prompt) = prompt {
         // After `--`, a prompt that starts with a dash is not read as an option.
-        command.args(["--", prompt]);
+        command.args(["--", &prompt]);
     }
     command.cwd(session.working_dir());
     command.env("PATH", status_line::search_path(&claude.search_path));
@@ -197,22 +230,89 @@ pub fn command(
 
 /// Claude Code adds these hooks to the ones the user already has. The status
 /// line replaces the user's, so it must include it.
-fn settings(hooks: &HookEndpoint, status_line: Option<Value>) -> Value {
-    let handler = json!([{
-        "hooks": [{
-            "type": "http",
-            "url": hooks.url,
-            "headers": { "Authorization": format!("Bearer ${TOKEN_VAR}") },
-            "allowedEnvVars": [TOKEN_VAR],
-            "timeout": HOOK_TIMEOUT_SECONDS,
-        }]
-    }]);
-    let events = HOOK_EVENTS.map(|event| (event.to_string(), handler.clone()));
+fn settings(hooks: &HookEndpoint, status_line: Option<Value>, is_child: bool) -> Value {
+    let handler = |timeout: u32| {
+        json!([{
+            "hooks": [{
+                "type": "http",
+                "url": hooks.url,
+                "headers": { "Authorization": format!("Bearer ${TOKEN_VAR}") },
+                "allowedEnvVars": [TOKEN_VAR],
+                "timeout": timeout,
+            }]
+        }])
+    };
+    let events = HOOK_EVENTS.map(|event| {
+        let timeout = if is_child && event == "PermissionRequest" {
+            REQUEST_TIMEOUT_SECONDS
+        } else {
+            HOOK_TIMEOUT_SECONDS
+        };
+        (event.to_string(), handler(timeout))
+    });
     let mut settings = json!({ "hooks": Value::Object(events.into_iter().collect()) });
     if let Some(status_line) = status_line {
         settings["statusLine"] = status_line;
     }
+    if hooks.tools_url.is_some() {
+        let free = FREE_TOOLS.map(|tool| format!("{}{tool}", tool_prefix()));
+        settings["permissions"] = json!({ "allow": free });
+    }
     settings
+}
+
+fn mcp_config(url: &str) -> Value {
+    let server = json!({
+        "type": "http",
+        "url": url,
+        "headers": { "Authorization": format!("Bearer ${{{TOKEN_VAR}}}") },
+        "timeout": TOOL_TIMEOUT,
+        // Otherwise the agent has to search for the tools before using them.
+        "alwaysLoad": true,
+    });
+    json!({ "mcpServers": { mcp::SERVER: server } })
+}
+
+/// Claude Code puts it before the name of each tool.
+fn tool_prefix() -> String {
+    format!("mcp__{}__", mcp::SERVER)
+}
+
+/// Where Claude Code saves the tools the user allowed for good.
+pub fn settings_files(session: &Session) -> Vec<PathBuf> {
+    let folders =
+        [&session.repo_path, session.working_dir()].map(|dir| Path::new(dir).join(".claude"));
+    let in_project = folders
+        .iter()
+        .flat_map(|folder| ["settings.local.json", "settings.json"].map(|name| folder.join(name)));
+    let of_user = config_dir().map(|folder| folder.join("settings.json"));
+    in_project.chain(of_user).collect()
+}
+
+/// Why the user has to be asked about a tool of Boughs, even if their
+/// permission mode would not ask. `None` for other tools and for the ones they
+/// allowed for good. Blocks.
+pub fn ask_reason(tool_name: &str, settings_files: &[PathBuf]) -> Option<&'static str> {
+    let prefix = tool_prefix();
+    let reason = permission_reason(tool_name.strip_prefix(&prefix)?)?;
+    let every_tool = [
+        prefix.trim_end_matches('_').to_string(),
+        format!("{prefix}*"),
+    ];
+    let allows = |file: &PathBuf| {
+        let settings: Option<Value> = fs::read(file)
+            .ok()
+            .and_then(|content| serde_json::from_slice(&content).ok());
+        settings.is_some_and(|settings| {
+            let rules = settings["permissions"]["allow"].as_array();
+            rules
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .any(|rule| rule == tool_name || every_tool.iter().any(|every| every == rule))
+        })
+    };
+    (!settings_files.iter().any(allows)).then_some(reason)
 }
 
 #[cfg(test)]
@@ -230,6 +330,30 @@ mod tests {
         fs::write(project.join(format!("{saved}.jsonl")), "").unwrap();
         assert!(is_saved_in(config.path(), saved));
         assert!(!is_saved_in(config.path(), unknown));
+    }
+
+    #[test]
+    fn asks_about_a_tool_until_the_user_allows_it_for_good() {
+        let folder = tempfile::TempDir::new().unwrap();
+        let files = ["none.json", "settings.json"].map(|name| folder.path().join(name));
+        let allow = |rule: &str| {
+            let settings = json!({ "permissions": { "allow": ["Bash(ls)", rule] } });
+            fs::write(&files[1], settings.to_string()).unwrap();
+        };
+        let asks = |tool: &str| ask_reason(tool, &files).is_some();
+
+        assert!(asks("mcp__boughs__create_session"));
+        assert!(!asks("mcp__boughs__list_sessions"));
+        assert!(!asks("mcp__other__create_session"));
+        assert!(!asks("Bash"));
+
+        allow("mcp__boughs__create_session");
+        assert!(!asks("mcp__boughs__create_session"));
+        assert!(asks("mcp__boughs__merge_session"));
+        for rule in ["mcp__boughs", "mcp__boughs__*"] {
+            allow(rule);
+            assert!(!asks("mcp__boughs__merge_session"), "{rule}");
+        }
     }
 
     #[test]

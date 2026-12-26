@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     env,
     path::{Path, PathBuf},
     sync::Arc,
@@ -35,7 +36,8 @@ impl ProjectService {
         self.worktrees.git_program().await
     }
 
-    /// The repository that contains `folder`, if sessions can start from it.
+    /// The repository that contains `folder`, if sessions can start from it, or
+    /// the folder itself, if it is outside git.
     pub async fn find(&self, folder: String) -> Result<Project, AppError> {
         self.worktrees.project(folder).await
     }
@@ -71,14 +73,27 @@ impl ProjectService {
             // The first run must work without git, to say that it is missing.
             return Ok(Vec::new());
         }
-        let paths = projects.iter().map(|(path, _)| path.clone()).collect();
-        let branches = self.worktrees.current_branches(paths).await?;
+        let paths: Vec<_> = projects.iter().map(|(path, _)| path.clone()).collect();
+        let (plain, repositories): (Vec<_>, Vec<_>) = blocking(move || {
+            Ok(paths
+                .into_iter()
+                .partition(|path| git::is_plain_folder(Path::new(path))))
+        })
+        .await?;
+        // Without repositories, git does not even have to be installed.
+        let branches = if repositories.is_empty() {
+            Vec::new()
+        } else {
+            let paths = repositories.clone();
+            self.worktrees.current_branches(paths).await?
+        };
+        let mut branches: HashMap<_, _> = repositories.into_iter().zip(branches).collect();
         Ok(projects
             .into_iter()
-            .zip(branches)
-            .map(|((path, opened_at), branch)| RecentProject {
+            .map(|(path, opened_at)| RecentProject {
+                branch: branches.remove(&path).flatten(),
+                is_plain: plain.contains(&path),
                 path,
-                branch,
                 opened_at,
             })
             .collect())

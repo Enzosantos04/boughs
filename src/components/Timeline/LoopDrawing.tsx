@@ -1,9 +1,10 @@
+import { useIsNew } from "../../hooks/useIsNew";
 import type { Loop } from "./layout";
 import styles from "./lines.module.css";
 import { LOOP_SIZES, START_DOTS, type LineSize } from "./sizes";
 
 export function LoopDrawing({
-  loop: { y, startX, endX, startVisible, working },
+  loop: { session, y, startX, endX, startVisible, working },
   trunkY,
   left = 0,
   size,
@@ -14,6 +15,7 @@ export function LoopDrawing({
   left?: number;
   size: LineSize;
 }) {
+  const isNew = useIsNew(session.mergedAt);
   const { curve, dot, thickness } = LOOP_SIZES[size];
   const radius = Math.min(curve, (endX - startX) / 2);
   const from = startVisible ? startX + radius : left;
@@ -22,8 +24,12 @@ export function LoopDrawing({
     ? `M${startX} ${trunkY}V${y - radius}Q${startX} ${y} ${from} ${y}`
     : `M${left} ${y}`;
   return (
-    <g className={styles.loop}>
-      <path className={styles.line} d={`${start}H${to}Q${endX} ${y} ${endX} ${y - radius}V${trunkY}`} />
+    <g className={styles.loop} data-new={isNew || undefined}>
+      <path
+        className={styles.line}
+        d={`${start}H${to}Q${endX} ${y} ${endX} ${y - radius}V${trunkY}`}
+        pathLength={1}
+      />
       {working.map((part, index) => {
         const partStart = Math.max(part.from, from) + thickness / 2;
         const partEnd = Math.min(part.to, to) - thickness / 2;

@@ -1,12 +1,14 @@
 import type { Session } from "../../api/sessions";
 import { useActiveSession } from "../../context/ActiveSessionContext";
-import { errorMessage, failureSentence, folderName } from "../../format";
-import { useDiff } from "../../hooks/useDiff";
+import { errorMessage, failureSentence, folderName, sessionTitle } from "../../format";
+import { useFolderDiff } from "../../hooks/useDiff";
 import { useResumeSession } from "../../hooks/useResumeSession";
+import { useSessions } from "../../hooks/useSessions";
 import { useStopSession } from "../../hooks/useStopSession";
 import { text } from "../../i18n";
 import { Button } from "../Button/Button";
-import { ChangedFiles } from "../ChangedFiles/ChangedFiles";
+import { LineCounts } from "../ChangedFiles/LineCounts";
+import { PanelHeader } from "../PanelHeader/PanelHeader";
 import { Terminal } from "../Terminal/Terminal";
 import { getTerminal } from "../Terminal/terminals";
 import styles from "./SessionPanel.module.css";
@@ -19,84 +21,113 @@ interface SessionPanelProps {
 
 export function SessionPanel({ session, removing, onRemove }: SessionPanelProps) {
   const stopSession = useStopSession();
-  const { id, worktree, status, endedAt } = session;
+  const { id, worktree, status, endedAt, parentId } = session;
+  const { data: sessions } = useSessions();
+  const parent = parentId && sessions?.find((other) => other.id === parentId);
   const resumeSession = useResumeSession();
   const terminal = getTerminal(id);
   const { openDiff } = useActiveSession();
-  const files = useDiff(session).data?.files ?? [];
-  const viewDiff = files.length > 0 && (
-    <Button onClick={() => openDiff(id)}>{text.viewDiff}</Button>
-  );
+  const files = useFolderDiff(session).data?.files ?? [];
   const error = resumeSession.error ?? stopSession.error;
   const busy = resumeSession.isPending || removing;
 
   return (
     <>
+      <PanelHeader session={session}>
+        {files.length > 0 && (
+          <Button className={styles.viewDiff} onClick={() => openDiff(id)}>
+            {text.viewDiff}
+            <LineCounts
+              added={files.reduce((total, { added }) => total + added, 0)}
+              removed={files.reduce((total, { removed }) => total + removed, 0)}
+            />
+          </Button>
+        )}
+        {endedAt ? (
+          <>
+            <Button
+              variant="quiet"
+              title={text.removeHint}
+              disabled={busy}
+              onClick={onRemove}
+            >
+              {text.remove}
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={() => resumeSession.mutate(id)}>
+              {resumeSession.isPending ? text.resuming : text.resume}
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="quiet"
+            disabled={stopSession.isPending || stopSession.isSuccess}
+            onClick={() => stopSession.mutate(id)}
+          >
+            {text.endSession}
+          </Button>
+        )}
+      </PanelHeader>
+      {error && (
+        <p role="alert" className={`${styles.notice} ${styles.error}`}>
+          {errorMessage(error)}
+        </p>
+      )}
+      {status === "Failed" && (
+        <p className={`${styles.notice} ${styles.error}`}>{failureSentence(session.failure)}</p>
+      )}
+      {status === "Starting" && (
+        <p className={styles.notice}>
+          {text.mayBeWaiting}. <span className={styles.muted}>{text.mayBeWaitingHint}</span>
+        </p>
+      )}
       {terminal ? (
         <Terminal terminal={terminal} />
       ) : (
         <p className={styles.gone}>{text.terminalGone}</p>
       )}
-      <aside className={styles.side}>
-        {status === "Failed" && <p className={styles.error}>{failureSentence(session.failure)}</p>}
-        {status === "Starting" && (
-          <div>
-            <p className={styles.heading}>{text.mayBeWaiting}</p>
-            <p className={styles.muted}>{text.mayBeWaitingHint}</p>
-          </div>
+      <dl className={styles.facts}>
+        <Fact label={text.agent} value={session.agent.name} extra />
+        {parent && <Fact label={text.startedBy} value={sessionTitle(parent)} />}
+        {!worktree && (
+          <Fact
+            label={text.folder}
+            value={folderName(session.repoPath)}
+            title={session.repoPath}
+          />
         )}
-        {files.length > 0 && (
-          <div className={styles.files}>
-            <ChangedFiles files={files} onSelect={(path) => openDiff(id, path)} />
-          </div>
+        {worktree && (
+          <>
+            <Fact label={text.branch} value={worktree.branch} />
+            <Fact label={text.basedOn} value={worktree.baseBranch} />
+            <Fact
+              label={text.folder}
+              value={folderName(worktree.path)}
+              title={worktree.path}
+              extra
+            />
+          </>
         )}
-        <dl className={styles.facts}>
-          <dt>{text.agent}</dt>
-          <dd>{session.agent.name}</dd>
-          {worktree && (
-            <>
-              <dt>{text.branch}</dt>
-              <dd title={worktree.branch}>{worktree.branch}</dd>
-              <dt>{text.basedOn}</dt>
-              <dd title={worktree.baseBranch}>{worktree.baseBranch}</dd>
-              <dt>{text.folder}</dt>
-              <dd title={worktree.path}>{folderName(worktree.path)}</dd>
-            </>
-          )}
-        </dl>
-        <div className={styles.actions}>
-          {error && (
-            <p role="alert" className={styles.error}>
-              {errorMessage(error)}
-            </p>
-          )}
-          {endedAt ? (
-            <>
-              <p className={styles.muted}>{text.removeHint}</p>
-              <div className={styles.buttons}>
-                <Button variant="primary" disabled={busy} onClick={() => resumeSession.mutate(id)}>
-                  {resumeSession.isPending ? text.resuming : text.resume}
-                </Button>
-                {viewDiff}
-                <Button variant="quiet" disabled={busy} onClick={onRemove}>
-                  {text.remove}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <div className={styles.buttons}>
-              {viewDiff}
-              <Button
-                variant={viewDiff ? "quiet" : "secondary"}
-                disabled={stopSession.isPending || stopSession.isSuccess}
-                onClick={() => stopSession.mutate(id)}
-              >
-                {text.endSession}
-              </Button>
-            </div>
-          )}
-        </div>
-      </aside>
+      </dl>
     </>
+  );
+}
+
+function Fact({
+  label,
+  value,
+  title = value,
+  extra = false,
+}: {
+  label: string;
+  value: string;
+  title?: string;
+  /** Goes away when there is little room. */
+  extra?: boolean;
+}) {
+  return (
+    <div className={extra ? styles.extra : undefined}>
+      <dt>{label}</dt>
+      <dd title={title}>{value}</dd>
+    </div>
   );
 }

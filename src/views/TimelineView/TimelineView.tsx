@@ -12,6 +12,7 @@ import { ProjectMenu } from "../../components/TopBar/ProjectMenu";
 import { TopBar } from "../../components/TopBar/TopBar";
 import { useActiveSession } from "../../context/ActiveSessionContext";
 import { useProjectSelection } from "../../context/ProjectContext";
+import { useLinger } from "../../hooks/useLinger";
 import { useOpenProject } from "../../hooks/useOpenProject";
 import { useProject } from "../../hooks/useProject";
 import { useRemoveSession } from "../../hooks/useRemoveSession";
@@ -24,6 +25,8 @@ import { text } from "../../i18n";
 import { shortcutLabels } from "../../platform";
 import styles from "./TimelineView.module.css";
 
+/** Time for the view to move back to the timeline. */
+const PANEL_EXIT_MS = 420;
 /** With more sessions than this, the top bar sums them up. */
 const SUMMARY_FROM = 6;
 const SUMMARY: [SessionStatus, (count: number) => string][] = [
@@ -36,7 +39,8 @@ const SUMMARY: [SessionStatus, (count: number) => string][] = [
 ];
 
 export function TimelineView({ projectPath }: { projectPath: string }) {
-  const { activeSessionId, activeDiff, setActiveSessionId, openDiff } = useActiveSession();
+  const { openSession, setActiveSessionId, openDiff } = useActiveSession();
+  const shown = useLinger(openSession, PANEL_EXIT_MS);
   const { data: allSessions = [], error: sessionsError } = useSessions();
   const { data: project, error: projectError } = useProject(projectPath);
   const openProject = useOpenProject();
@@ -46,10 +50,13 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
   const restoreSession = useRestoreSession();
   const [composing, setComposing] = useState(false);
 
+  const isPlain = project?.branch === null;
+
   // Rust lists the newest first.
   const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
   const unmerged = sessions.filter(({ mergedAt }) => !mergedAt);
-  const active = sessions.find(({ id }) => id === activeSessionId);
+  const active = sessions.find(({ id }) => id === openSession?.id);
+  const inPanel = sessions.find(({ id }) => id === shown?.id);
   const error =
     sessionsError ??
     resumeSession.error ??
@@ -106,30 +113,31 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
         <Timeline
           sessions={sessions}
           branch={project?.branch ?? null}
+          isPlain={isPlain}
           openId={active?.id ?? null}
-          reviewing={activeDiff !== null}
+          reviewing={openSession?.reviewing ?? false}
           composing={composing}
           onResume={(id) => resumeSession.mutate(id)}
           resumingId={resumeSession.isPending ? resumeSession.variables : null}
           onViewDiff={openDiff}
-          onToggle={(id) => setActiveSessionId(id === activeSessionId ? null : id)}
+          onToggle={(id) => setActiveSessionId(id === openSession?.id ? null : id)}
         >
-          {active &&
-            (activeDiff ? (
-              <DiffPanel key={active.id} session={active} initialPath={activeDiff.path} />
+          {inPanel &&
+            (shown?.reviewing ? (
+              <DiffPanel key={inPanel.id} session={inPanel} />
             ) : (
               <SessionPanel
-                key={active.id}
-                session={active}
+                key={inPanel.id}
+                session={inPanel}
                 removing={removeSession.isPending}
-                onRemove={() => removeSession.mutate(active)}
+                onRemove={() => removeSession.mutate(inPanel)}
               />
             ))}
         </Timeline>
         {sessions.length === 0 && !composing && (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>{text.noSessions}</p>
-            <p>{text.noSessionsHint}</p>
+            <p>{isPlain ? text.noSessionsHintPlain : text.noSessionsHint}</p>
           </div>
         )}
       </main>

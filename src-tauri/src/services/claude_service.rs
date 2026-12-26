@@ -10,6 +10,7 @@ use crate::{
     infra::{
         claude,
         executables::{self, ClaudeExecutable},
+        installer,
     },
     services::blocking,
 };
@@ -18,6 +19,7 @@ use crate::{
 #[derive(Default)]
 pub struct ClaudeService {
     executable: OnceCell<ClaudeExecutable>,
+    installing: tokio::sync::Mutex<()>,
     /// Waits for the user to finish in the browser.
     signing_in: Mutex<Option<Child>>,
 }
@@ -29,6 +31,18 @@ impl ClaudeService {
         self.executable
             .get_or_try_init(|| blocking(executables::find_claude))
             .await
+    }
+
+    /// Installs it, or updates it if it is too old.
+    pub async fn install(&self) -> Result<(), AppError> {
+        // Two buttons may ask for it. The second one finds it done.
+        let _installing = self.installing.lock().await;
+        match self.executable().await {
+            Ok(_) => return Ok(()),
+            Err(AppError::ClaudeOutdated { .. }) => blocking(installer::update_claude).await?,
+            Err(_) => blocking(installer::install_claude).await?,
+        }
+        self.executable().await.map(|_| ())
     }
 
     pub async fn is_signed_in(&self) -> Result<bool, AppError> {

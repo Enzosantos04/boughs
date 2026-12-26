@@ -1,74 +1,64 @@
-.side {
+.viewDiff {
   display: flex;
-  width: 289px;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 24px;
-  padding: 20px;
-  border-left: 1px solid var(--color-grid);
-  overflow-y: auto;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.heading {
-  margin-bottom: var(--space-1);
-  font-weight: 500;
+.notice {
+  flex-shrink: 0;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--color-grid);
 }
 
 .muted {
   color: var(--color-text-muted);
 }
 
-/* The highlight of each file goes past the text. */
-.files {
-  margin: -4px -8px 0;
+.error {
+  color: var(--color-danger);
+  user-select: text;
+}
+
+.gone {
+  display: grid;
+  flex: 1;
+  padding: 20px;
+  color: var(--color-text-muted);
+  place-items: center;
 }
 
 .facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px 16px;
+  display: flex;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 18px;
+  padding: 0 20px;
+  border-top: 1px solid var(--color-grid);
+  font-size: 11px;
+}
+
+.facts div {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  gap: 6px;
 }
 
 .facts dt {
+  flex-shrink: 0;
   color: var(--color-text-muted);
 }
 
 .facts dd {
   overflow: hidden;
-  text-align: right;
   text-overflow: ellipsis;
   user-select: text;
   white-space: nowrap;
 }
 
-.actions {
-  display: flex;
-  align-items: flex-start;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: auto;
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.error {
-  color: var(--color-danger);
-}
-
-.gone {
-  flex: 1;
-  align-self: center;
-  padding: 20px;
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
-@media (width < 1080px) {
-  .side {
-    width: 230px;
+@container (width < 640px) {
+  .facts .extra {
+    display: none;
   }
 }

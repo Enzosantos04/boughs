@@ -41,7 +41,7 @@ impl From<AgentKind> for AgentDto {
 #[serde(rename_all = "camelCase")]
 pub struct ProjectDto {
     path: String,
-    branch: String,
+    branch: Option<String>,
 }
 
 impl From<Project> for ProjectDto {
@@ -60,6 +60,7 @@ pub struct RecentProjectDto {
     /// The path as people write it, with `~` for the user's folder.
     short_path: String,
     branch: Option<String>,
+    is_plain: bool,
     opened_at: String,
 }
 
@@ -69,6 +70,7 @@ impl From<RecentProject> for RecentProjectDto {
             short_path: short_path(&project.path, env::home_dir().as_deref()),
             path: project.path,
             branch: project.branch,
+            is_plain: project.is_plain,
             opened_at: project.opened_at.to_rfc3339(),
         }
     }
@@ -114,6 +116,8 @@ pub struct SessionDto {
     changes: Vec<StatusChangeDto>,
     activity: Option<ActivityDto>,
     failure: Option<String>,
+    parent_id: Option<SessionId>,
+    awaiting_terminal: bool,
 }
 
 impl From<SessionOverview> for SessionDto {
@@ -133,6 +137,8 @@ impl From<SessionOverview> for SessionDto {
             changes: overview.changes.into_iter().map(Into::into).collect(),
             activity: overview.activity.map(Into::into),
             failure: overview.failure,
+            parent_id: session.parent_id,
+            awaiting_terminal: overview.awaiting_terminal,
         }
     }
 }

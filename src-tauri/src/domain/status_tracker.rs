@@ -4,6 +4,8 @@ use crate::domain::{
 };
 
 struct Request {
+    /// Counts from the first one of the session.
+    number: usize,
     agent_id: Option<String>,
     tool: ToolUse,
 }
@@ -16,6 +18,10 @@ pub struct StatusTracker {
     requests: Vec<Request>,
     activity: Option<ToolUse>,
     failure: Option<String>,
+    last_message: Option<String>,
+    background: Vec<String>,
+    prompts: usize,
+    asked: usize,
 }
 
 impl Default for StatusTracker {
@@ -25,6 +31,10 @@ impl Default for StatusTracker {
             requests: Vec::new(),
             activity: None,
             failure: None,
+            last_message: None,
+            background: Vec::new(),
+            prompts: 0,
+            asked: 0,
         }
     }
 }
@@ -60,13 +70,43 @@ impl StatusTracker {
         self.failure.as_deref()
     }
 
+    /// What the agent said at the end of its last turn.
+    pub fn last_message(&self) -> Option<&str> {
+        self.last_message.as_deref()
+    }
+
+    /// What still runs since the last turn.
+    pub fn background(&self) -> &[String] {
+        &self.background
+    }
+
+    /// Which request waits for the user, if any.
+    pub fn request(&self) -> Option<usize> {
+        self.requests.first().map(|request| request.number)
+    }
+
+    /// How many prompts Claude Code took.
+    pub fn prompts(&self) -> usize {
+        self.prompts
+    }
+
     pub fn apply(&mut self, notice: HookNotice) {
         let HookNotice {
             agent_id, event, ..
         } = notice;
         match event {
-            HookEvent::PromptSubmitted => self.start_turn(SessionStatus::Working, &agent_id),
-            HookEvent::TurnFinished => self.start_turn(SessionStatus::Done, &agent_id),
+            HookEvent::PromptSubmitted => {
+                self.start_turn(SessionStatus::Working, &agent_id);
+                self.prompts += 1;
+            }
+            HookEvent::TurnFinished {
+                message,
+                background,
+            } => {
+                self.start_turn(SessionStatus::Done, &agent_id);
+                self.last_message = message;
+                self.background = background;
+            }
             HookEvent::TurnFailed { reason } => {
                 self.start_turn(SessionStatus::Failed, &agent_id);
                 self.failure = Some(reason);
@@ -76,7 +116,14 @@ impl StatusTracker {
                 self.requests.clear();
             }
             HookEvent::ToolStarted(tool) => self.activity = Some(tool),
-            HookEvent::PermissionRequested(tool) => self.requests.push(Request { agent_id, tool }),
+            HookEvent::PermissionRequested(tool) => {
+                self.asked += 1;
+                self.requests.push(Request {
+                    number: self.asked,
+                    agent_id,
+                    tool,
+                });
+            }
             HookEvent::ToolFinished(tool) => {
                 let answered = self.requests.iter().position(|request| {
                     request.agent_id == agent_id && request.tool.is_same_call(&tool)
@@ -101,10 +148,19 @@ impl StatusTracker {
         }
     }
 
+    /// The first request was denied by Boughs, which Claude Code does not report.
+    pub fn deny(&mut self) {
+        if !self.requests.is_empty() {
+            self.requests.remove(0);
+        }
+    }
+
     fn start_turn(&mut self, status: SessionStatus, agent_id: &Option<String>) {
         self.turn = status;
         self.activity = None;
         self.failure = None;
+        self.last_message = None;
+        self.background.clear();
         self.requests
             .retain(|request| request.agent_id != *agent_id);
     }
@@ -146,6 +202,7 @@ mod tests {
         ]);
         assert_eq!(tracker.status(), SessionStatus::NeedsYou);
         assert_eq!(tracker.activity(), Some(&test()));
+        assert_eq!(tracker.request(), Some(1));
 
         tracker.answer();
         assert_eq!(tracker.status(), SessionStatus::Working);
@@ -154,10 +211,15 @@ mod tests {
         tracker.apply(HookNotice {
             conversation_id: Uuid::nil(),
             agent_id: None,
-            event: HookEvent::TurnFinished,
+            event: HookEvent::TurnFinished {
+                message: Some("ok".into()),
+                background: vec!["npm run dev".into()],
+            },
         });
         assert_eq!(tracker.status(), SessionStatus::Done);
         assert_eq!(tracker.activity(), None);
+        assert_eq!(tracker.last_message(), Some("ok"));
+        assert_eq!(tracker.background(), ["npm run dev"]);
     }
 
     #[test]
@@ -210,7 +272,13 @@ mod tests {
                 Some("sub"),
                 HookEvent::PermissionRequested(tool("Bash", "ls")),
             ),
-            (None, HookEvent::TurnFinished),
+            (
+                None,
+                HookEvent::TurnFinished {
+                    message: None,
+                    background: Vec::new(),
+                },
+            ),
         ]);
         assert_eq!(tracker.status(), SessionStatus::NeedsYou);
         tracker.answer();

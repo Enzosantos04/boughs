@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use tauri::State;
 
 use crate::{
@@ -9,7 +11,7 @@ use crate::{
 
 #[tauri::command]
 pub async fn get_diff(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
 ) -> Result<DiffDto, AppError> {
     service.diff(id).await.map(Into::into)
@@ -17,7 +19,7 @@ pub async fn get_diff(
 
 #[tauri::command]
 pub async fn get_file_diff(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
     path: String,
     old_path: Option<String>,
@@ -28,7 +30,7 @@ pub async fn get_file_diff(
 /// `message` is for the commit of what is still pending in the session.
 #[tauri::command]
 pub async fn merge_session(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
     message: String,
 ) -> Result<(), AppError> {

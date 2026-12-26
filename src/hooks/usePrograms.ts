@@ -1,5 +1,5 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { checkPrograms, getAppVersion, isSignedIn, signIn } from "../api/programs";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { checkPrograms, getAppVersion, installClaude, isSignedIn, signIn } from "../api/programs";
 
 /** Checks again when the user comes back, because they may have installed what was missing. */
 export function usePrograms() {
@@ -8,6 +8,28 @@ export function usePrograms() {
     queryFn: checkPrograms,
     refetchOnWindowFocus: "always",
   });
+}
+
+const installKey = ["install-claude"] as const;
+
+/** Installs Claude Code, or updates it if it is too old. */
+export function useInstallClaude() {
+  const queryClient = useQueryClient();
+  const { mutate, error } = useMutation({
+    mutationKey: installKey,
+    mutationFn: installClaude,
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["programs"] }),
+        queryClient.invalidateQueries({ queryKey: ["signed-in"] }),
+      ]),
+  });
+  return {
+    install: (onSuccess?: () => void) => mutate(undefined, { onSuccess }),
+    // It goes on when the user changes the screen, and the next one must know.
+    isInstalling: useIsMutating({ mutationKey: installKey }) > 0,
+    error,
+  };
 }
 
 /** While the user signs in, nothing tells when they finish. */

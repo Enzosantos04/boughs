@@ -2,7 +2,39 @@
   display: flex;
   min-height: 0;
   flex: 1;
+  /* Unlike `hidden`, the focus of the terminal cannot scroll it. */
+  overflow: clip;
+}
+
+/* The timeline and the panel move as one, like a camera along the lines. */
+.view {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
   flex-direction: column;
+  transition: transform 420ms cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+
+.panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  overflow: hidden;
+  /* What is inside follows its width, not the one of the app. */
+  container-type: inline-size;
+  flex-direction: column;
+  border-top: 1px solid var(--color-grid);
+  border-left: 1px solid var(--color-grid);
+  animation: appear 160ms ease-out;
+  background: var(--color-terminal);
+}
+
+.panel[inert] {
+  opacity: 0;
+  /* When most of it is out, or it would mix with the texts under it. */
+  transition: opacity 140ms 240ms;
 }
 
 .axis {
@@ -52,11 +84,6 @@
   stroke-width: 4;
 }
 
-.openLine {
-  stroke: var(--color-text);
-  stroke-width: 2;
-}
-
 .returning,
 .trunkAhead {
   fill: none;
@@ -97,6 +124,10 @@
   background: rgb(255 255 255 / 4%);
 }
 
+.lane[data-open] {
+  background: rgb(255 255 255 / 6%);
+}
+
 .lane:focus-visible {
   outline-offset: -2px;
 }
@@ -132,10 +163,10 @@
 /* Above the line that shows the way back. */
 .returns {
   position: absolute;
-  right: 60px;
+  right: calc(var(--right) + 40px);
   bottom: calc(50% + 7px);
   overflow: hidden;
-  color: var(--color-text-muted);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -174,7 +205,7 @@
 .compactDetails {
   position: absolute;
   top: 50%;
-  right: 12px;
+  right: calc(var(--right) + 12px);
   display: flex;
   padding: 0 12px 0 10px;
   border-radius: var(--radius-large);
@@ -217,18 +248,32 @@
   transform: translateY(-50%);
 }
 
-.lane[data-status="Done"] .details,
-.lane[data-status="Stopped"] .details {
+.timeline:not([data-open]) .lane[data-status="Done"] .details,
+.timeline:not([data-open]) .lane[data-status="Stopped"] .details {
   right: 100px;
 }
 
 /* Leaves room for the line that shows the way back. */
+.timeline[data-returning] .details,
 .timeline[data-returning] .compactDetails {
-  right: 45px;
+  right: calc(var(--right) + 40px);
 }
 
-.timeline[data-returning] .panel {
-  right: 62px;
+.timeline[data-open] .action {
+  display: none;
+}
+
+/* The names get narrow, and the ends of the lines tell the status. Screen readers still read it. */
+.timeline[data-open] .compactDetails .status {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.timeline[data-open] .lane[data-status="NeedsYou"] .title {
+  font-weight: 600;
 }
 
 .activity,
@@ -313,17 +358,6 @@
   font-weight: 600;
 }
 
-.panel {
-  position: absolute;
-  right: 24px;
-  left: 24px;
-  display: flex;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-large);
-  background: var(--color-terminal);
-}
-
 .trunkName {
   position: absolute;
   left: 14px;
@@ -338,7 +372,7 @@
 .timeline[data-composing] .laneAction,
 .timeline[data-composing] .loop,
 .timeline[data-composing] .trunkName,
-.timeline[data-composing] .panel {
+.timeline[data-composing] .panel > * {
   opacity: 0.45;
 }
 
@@ -362,7 +396,49 @@
 
 .startLabel {
   position: absolute;
+  right: calc(var(--right) + 12px);
   color: var(--color-text-muted);
   transform: translateY(-50%);
-  white-space: nowrap;
+}
+
+/* The texts of a new session come after its line. */
+.lane[data-new] > span {
+  animation: arrive 320ms ease-out 620ms backwards;
+}
+
+.activity {
+  animation: arrive 180ms ease-out;
+}
+
+.above,
+.below,
+.details .title {
+  animation: appear 260ms ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* `translate` adds to the `transform` that centers some of them. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lane[data-new] > span,
+  .activity,
+  .above,
+  .below,
+  .details .title,
+  .panel,
+  .view {
+    animation: none;
+    transition: none;
+  }
 }

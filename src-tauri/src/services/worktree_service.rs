@@ -10,11 +10,13 @@ use crate::{
         worktree::{KeepReason, Worktree},
     },
     error::AppError,
-    infra::{disk, git::Git},
+    infra::{
+        disk,
+        git::{self, Git},
+    },
     services::blocking,
 };
 
-const BRANCH_PREFIX: &str = "boughs/";
 const SLUG_WORDS: usize = 5;
 const SLUG_CHARS: usize = 40;
 /// The interface asks for the diff of every session at once.
@@ -24,6 +26,8 @@ pub struct WorktreeService {
     /// Outside the user's repository, to keep it clean.
     dir: PathBuf,
     git: OnceCell<Git>,
+    /// One at a time, so that two sessions do not choose the same branch name.
+    creating: Mutex<()>,
     /// One merge at a time: each one checks the repository before changing it.
     merging: Mutex<()>,
     comparing: Semaphore,
@@ -34,6 +38,7 @@ impl WorktreeService {
         Self {
             dir,
             git: OnceCell::new(),
+            creating: Mutex::default(),
             merging: Mutex::default(),
             comparing: Semaphore::new(PARALLEL_DIFFS),
         }
@@ -49,10 +54,42 @@ impl WorktreeService {
         Ok(self.git().await?.program().to_path_buf())
     }
 
-    /// The repository that contains `folder`, if sessions can start from it.
+    /// The repository that contains `folder`, if sessions can start from it, or
+    /// the folder itself, if it is outside git.
     pub async fn project(&self, folder: String) -> Result<Project, AppError> {
+        if is_plain(&folder).await? {
+            return Ok(Project {
+                path: without_trailing_slash(&folder),
+                branch: None,
+            });
+        }
         let git = self.git().await?;
-        blocking(move || project(&git, &folder)).await
+        blocking(move || {
+            let (path, branch) = repository(&git, &folder)?;
+            Ok(Project {
+                path,
+                branch: Some(branch),
+            })
+        })
+        .await
+    }
+
+    /// A repository as if it were a worktree that started from its own branch:
+    /// what changed in it is what is not in a commit.
+    pub async fn in_place(&self, repo_path: String) -> Result<Worktree, AppError> {
+        let git = self.git().await?;
+        blocking(move || {
+            require_folder(&repo_path)?;
+            let branch = git
+                .current_branch(&repo_path)?
+                .ok_or(AppError::DetachedHead)?;
+            Ok(Worktree {
+                path: repo_path,
+                base_branch: branch.clone(),
+                branch,
+            })
+        })
+        .await
     }
 
     /// Current branch of each repository. `None` if it cannot be read, such as
@@ -79,20 +116,33 @@ impl WorktreeService {
         let git = self.git().await?;
         let dir = self.dir.clone();
         let slug = prompt.map(slug).unwrap_or_default();
+        let _creating = self.creating.lock().await;
         blocking(move || {
-            let Project {
-                path: repo_path,
-                branch: base_branch,
-            } = project(&git, &folder)?;
-            let worktree = plan(&dir, &repo_path, base_branch, &slug)?;
-            if let Err(error) = git.add_worktree(&repo_path, &worktree) {
-                // A failing post-checkout hook reports an error with the worktree already created.
-                if Path::new(&worktree.path).exists() {
-                    undo(&git, &repo_path, &worktree);
-                }
-                return Err(error);
-            }
+            let (repo_path, base_branch) = repository(&git, &folder)?;
+            let worktree = add(&git, &dir, &repo_path, &repo_path, base_branch, &slug)?;
             Ok((repo_path, worktree))
+        })
+        .await
+    }
+
+    /// Starts from the last commit of the branch that another worktree of the
+    /// repository is on.
+    pub async fn create_from(
+        &self,
+        repo_path: String,
+        folder: String,
+        prompt: &str,
+    ) -> Result<Worktree, AppError> {
+        let git = self.git().await?;
+        let dir = self.dir.clone();
+        let slug = slug(prompt);
+        let _creating = self.creating.lock().await;
+        blocking(move || {
+            require_folder(&folder)?;
+            let base_branch = git
+                .current_branch(&folder)?
+                .ok_or(AppError::SessionDetached)?;
+            add(&git, &dir, &repo_path, &folder, base_branch, &slug)
         })
         .await
     }
@@ -130,16 +180,18 @@ impl WorktreeService {
     }
 
     /// Commits what is pending in the session and merges it into the base
-    /// branch, in the user's folder. If it cannot, that folder stays as it was.
+    /// branch, in the folder that is on it: the user's or, if another session
+    /// started this one, the worktree of that session. If it cannot, that
+    /// folder stays as it was.
     pub async fn merge(
         &self,
-        repo_path: String,
+        folder: String,
         worktree: Worktree,
         message: Option<String>,
     ) -> Result<(), AppError> {
         let git = self.git().await?;
         let _merging = self.merging.lock().await;
-        blocking(move || merge(&git, &repo_path, &worktree, message.as_deref())).await
+        blocking(move || merge(&git, &folder, &worktree, message.as_deref())).await
     }
 
     /// The space each one takes and why it has to stay, if it does. `None` if
@@ -191,11 +243,12 @@ impl WorktreeService {
         .await
     }
 
-    /// Only for a worktree nobody has used yet: whatever is in the folder is lost.
-    pub async fn discard(&self, repo_path: String, worktree: Worktree) -> Result<(), AppError> {
+    /// Only for a worktree nobody has used yet: whatever is in its folder is
+    /// lost. `folder` is on the base branch.
+    pub async fn discard(&self, folder: String, worktree: Worktree) -> Result<(), AppError> {
         let git = self.git().await?;
         blocking(move || {
-            undo(&git, &repo_path, &worktree);
+            undo(&git, &folder, &worktree);
             Ok(())
         })
         .await
@@ -292,19 +345,53 @@ fn merge(
     }
 }
 
-/// Best effort: what is left behind does not get in the way of other sessions.
-fn undo(git: &Git, repo_path: &str, worktree: &Worktree) {
-    let _ = git.remove_worktree(repo_path, worktree);
-    let _ = git.delete_merged_branch(repo_path, &worktree.branch);
+/// Creates the branch and the folder. `folder` is on the base branch.
+fn add(
+    git: &Git,
+    dir: &Path,
+    repo_path: &str,
+    folder: &str,
+    base_branch: String,
+    slug: &str,
+) -> Result<Worktree, AppError> {
+    let worktree = plan(dir, repo_path, base_branch, slug, &git.branches(folder)?)?;
+    if let Err(error) = git.add_worktree(folder, &worktree) {
+        // A failing post-checkout hook reports an error with the worktree already created.
+        if Path::new(&worktree.path).exists() {
+            undo(git, folder, &worktree);
+        }
+        return Err(error);
+    }
+    Ok(worktree)
 }
 
-fn project(git: &Git, folder: &str) -> Result<Project, AppError> {
+/// Best effort: what is left behind does not get in the way of other sessions.
+/// Git only deletes the branch from a folder that has its commits.
+fn undo(git: &Git, folder: &str, worktree: &Worktree) {
+    let _ = git.remove_worktree(folder, worktree);
+    let _ = git.delete_merged_branch(folder, &worktree.branch);
+}
+
+/// Whether the folder is outside git.
+pub async fn is_plain(folder: &str) -> Result<bool, AppError> {
+    let folder = PathBuf::from(folder);
+    blocking(move || Ok(git::is_plain_folder(&folder))).await
+}
+
+/// So that the same folder is always the same project.
+fn without_trailing_slash(folder: &str) -> String {
+    let path: PathBuf = Path::new(folder).components().collect();
+    path.to_string_lossy().into_owned()
+}
+
+/// The root and the current branch of the repository that contains `folder`.
+fn repository(git: &Git, folder: &str) -> Result<(String, String), AppError> {
     let path = git.root(folder)?;
     let branch = git.current_branch(&path)?.ok_or(AppError::DetachedHead)?;
     if !git.has_commits(&path)? {
         return Err(AppError::EmptyRepository);
     }
-    Ok(Project { path, branch })
+    Ok((path, branch))
 }
 
 /// The first words of the prompt, in a form that is always valid in a branch name.
@@ -319,20 +406,42 @@ fn slug(prompt: &str) -> String {
     slug.trim_end_matches('-').to_string()
 }
 
+/// The slug as it is, or with a number if there is a branch with that name.
+fn available(slug: &str, branches: &[String]) -> String {
+    let is_taken = |name: &str| {
+        branches.iter().any(|branch| {
+            // Some file systems do not tell `Fix` from `fix`.
+            let branch = branch.to_lowercase();
+            // Git does not allow `fix` next to `fix/login`.
+            branch
+                .strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    };
+    let mut name = slug.to_string();
+    let mut number = 2;
+    while is_taken(&name) {
+        name = format!("{slug}-{number}");
+        number += 1;
+    }
+    name
+}
+
 fn plan(
     dir: &Path,
     repo_path: &str,
     base_branch: String,
     slug: &str,
+    branches: &[String],
 ) -> Result<Worktree, AppError> {
-    let mut name = Uuid::new_v4().simple().to_string();
-    name.truncate(8);
+    let mut code = Uuid::new_v4().simple().to_string();
+    code.truncate(8);
     let folder = match Path::new(repo_path)
         .file_name()
         .and_then(|repo| repo.to_str())
     {
-        Some(repo) => format!("{repo}-{name}"),
-        None => name.clone(),
+        Some(repo) => format!("{repo}-{code}"),
+        None => code.clone(),
     };
     let path = dir
         .join(folder)
@@ -342,9 +451,9 @@ fn plan(
     Ok(Worktree {
         path,
         branch: if slug.is_empty() {
-            format!("{BRANCH_PREFIX}{name}")
+            format!("session-{code}")
         } else {
-            format!("{BRANCH_PREFIX}{slug}-{name}")
+            available(slug, branches)
         },
         base_branch,
     })
@@ -366,5 +475,17 @@ mod tests {
         );
         assert_eq!(slug("..."), "");
         assert_eq!(slug(&"a".repeat(100)).len(), SLUG_CHARS);
+    }
+
+    #[test]
+    fn numbers_a_branch_name_that_is_taken() {
+        let name = |branches: &[&str]| {
+            let branches: Vec<String> = branches.iter().map(|name| name.to_string()).collect();
+            available("fix", &branches)
+        };
+        assert_eq!(name(&["main", "fix-the-bug", "team/fix"]), "fix");
+        assert_eq!(name(&["fix"]), "fix-2");
+        assert_eq!(name(&["Fix", "fix-2"]), "fix-3");
+        assert_eq!(name(&["fix/login"]), "fix-2");
     }
 }

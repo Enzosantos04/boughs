@@ -56,6 +56,26 @@
   color: var(--color-text-muted);
 }
 
+.place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The dialog has the color of the options. */
+.place > [role="radiogroup"] {
+  background: var(--color-bg);
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
+
+/* The dialog has the color of the button. */
+.install button {
+  background: var(--color-surface-hover);
+}
+
 .error {
   color: var(--color-danger);
 }
