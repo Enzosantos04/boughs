@@ -1,4 +1,4 @@
-import type { Appearance, ButtonColor, TerminalColors } from "../api/settings";
+import type { Appearance, ButtonColor, LineColors, TerminalColors } from "../api/settings";
 import { text } from "../i18n";
 import { BUILT_IN_THEMES } from "./builtIn";
 import { contrast, mix, withAlpha } from "./color";
@@ -142,6 +142,20 @@ export function themeVariables(
     "--color-on-button": onButton,
     "--color-hover": withAlpha(foreground, 0.04),
     "--color-active": withAlpha(foreground, 0.06),
+  };
+}
+
+/** Whether each session gets its own color. */
+export function hasSessionColors(theme: Theme, lineColors: LineColors) {
+  return (lineColors === "theme" ? theme.lineColors : lineColors) === "perSession";
+}
+
+/** Over `themeVariables`, for the lines of one session. `index` counts the sessions of the project. */
+export function sessionVariables({ colors }: Theme, index: number): Record<`--${string}`, string> {
+  const color = colors[SESSION_COLORS[index % SESSION_COLORS.length]];
+  return {
+    "--color-working": color,
+    "--color-line": mix(colors.background, color, 0.55),
   };
 }
 
