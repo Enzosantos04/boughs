@@ -92,6 +92,44 @@ async fn does_not_repeat_the_name_of_a_branch() {
 }
 
 #[tokio::test]
+async fn a_session_can_start_from_another_and_go_back_to_it() {
+    let (repo, data) = (repository(), TempDir::new().unwrap());
+    // Wins over the configuration of who runs the tests.
+    for (name, value) in [("user.name", "Test"), ("user.email", "test@example.com")] {
+        git(repo.path(), &["config", name, value]);
+    }
+    let service = service(&data);
+    let created = service.create(text(repo.path()), Some("Plan")).await;
+    let (root, parent) = created.unwrap();
+    let parent_dir = Path::new(&parent.path);
+    fs::write(parent_dir.join("plan.txt"), "").unwrap();
+    git(parent_dir, &["add", "."]);
+    git(parent_dir, &["commit", "--quiet", "-m", "plan"]);
+
+    let create = async |prompt| {
+        let created = service.create_from(root.clone(), parent.path.clone(), prompt);
+        created.await.unwrap()
+    };
+    let child = create("Do it").await;
+    assert_eq!((&*child.branch, &*child.base_branch), ("do-it", "plan"));
+    let folder_name = |path: &Path| text(Path::new(path.file_name().unwrap()));
+    assert!(folder_name(Path::new(&child.path)).starts_with(&folder_name(Path::new(&root))));
+    assert!(Path::new(&child.path).join("plan.txt").exists());
+
+    fs::write(Path::new(&child.path).join("done.txt"), "").unwrap();
+    let message = Some("Do it".to_string());
+    let merged = service.merge(parent.path.clone(), child, message).await;
+    merged.unwrap();
+    assert!(parent_dir.join("done.txt").exists());
+    assert!(!repo.path().join("plan.txt").exists());
+
+    // The branch has commits that the one of the user does not.
+    let unused = create("Never mind").await;
+    service.discard(parent.path.clone(), unused).await.unwrap();
+    assert_eq!(git(repo.path(), &["branch", "--list", "never-mind"]), "");
+}
+
+#[tokio::test]
 async fn discards_the_folder_and_the_branch() {
     let (repo, data) = (repository(), TempDir::new().unwrap());
     let service = service(&data);
