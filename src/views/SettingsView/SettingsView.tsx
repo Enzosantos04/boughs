@@ -7,6 +7,7 @@ import codexIcon from "../../assets/codex.svg";
 import logo from "../../assets/logo.svg";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
+import { InstallClaude } from "../../components/InstallClaude/InstallClaude";
 import { Segmented } from "../../components/Segmented/Segmented";
 import { Switch } from "../../components/Switch/Switch";
 import { UsageBar } from "../../components/UsageMeter/UsageBar";
@@ -249,9 +250,12 @@ function ProgramRow({
   program: Program;
 }) {
   return (
-    <Row label={name} hint={error ? errorMessage(error) : path} isPath={!error} failed={!!error}>
-      {!error && <Found>{version ?? text.programFound}</Found>}
-    </Row>
+    <>
+      <Row label={name} hint={error ? errorMessage(error) : path} isPath={!error} failed={!!error}>
+        {!error && <Found>{version ?? text.programFound}</Found>}
+      </Row>
+      <InstallClaude className={styles.install} error={error} />
+    </>
   );
 }
 
