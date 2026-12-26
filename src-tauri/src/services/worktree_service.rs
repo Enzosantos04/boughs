@@ -10,7 +10,10 @@ use crate::{
         worktree::{KeepReason, Worktree},
     },
     error::AppError,
-    infra::{disk, git::Git},
+    infra::{
+        disk,
+        git::{self, Git},
+    },
     services::blocking,
 };
 
@@ -51,10 +54,24 @@ impl WorktreeService {
         Ok(self.git().await?.program().to_path_buf())
     }
 
-    /// The repository that contains `folder`, if sessions can start from it.
+    /// The repository that contains `folder`, if sessions can start from it, or
+    /// the folder itself, if it is outside git.
     pub async fn project(&self, folder: String) -> Result<Project, AppError> {
+        if is_plain(&folder).await? {
+            return Ok(Project {
+                path: without_trailing_slash(&folder),
+                branch: None,
+            });
+        }
         let git = self.git().await?;
-        blocking(move || project(&git, &folder)).await
+        blocking(move || {
+            let (path, branch) = repository(&git, &folder)?;
+            Ok(Project {
+                path,
+                branch: Some(branch),
+            })
+        })
+        .await
     }
 
     /// Current branch of each repository. `None` if it cannot be read, such as
@@ -83,10 +100,7 @@ impl WorktreeService {
         let slug = prompt.map(slug).unwrap_or_default();
         let _creating = self.creating.lock().await;
         blocking(move || {
-            let Project {
-                path: repo_path,
-                branch: base_branch,
-            } = project(&git, &folder)?;
+            let (repo_path, base_branch) = repository(&git, &folder)?;
             let worktree = add(&git, &dir, &repo_path, &repo_path, base_branch, &slug)?;
             Ok((repo_path, worktree))
         })
@@ -340,13 +354,26 @@ fn undo(git: &Git, folder: &str, worktree: &Worktree) {
     let _ = git.delete_merged_branch(folder, &worktree.branch);
 }
 
-fn project(git: &Git, folder: &str) -> Result<Project, AppError> {
+/// Whether the folder is outside git.
+pub async fn is_plain(folder: &str) -> Result<bool, AppError> {
+    let folder = PathBuf::from(folder);
+    blocking(move || Ok(git::is_plain_folder(&folder))).await
+}
+
+/// So that the same folder is always the same project.
+fn without_trailing_slash(folder: &str) -> String {
+    let path: PathBuf = Path::new(folder).components().collect();
+    path.to_string_lossy().into_owned()
+}
+
+/// The root and the current branch of the repository that contains `folder`.
+fn repository(git: &Git, folder: &str) -> Result<(String, String), AppError> {
     let path = git.root(folder)?;
     let branch = git.current_branch(&path)?.ok_or(AppError::DetachedHead)?;
     if !git.has_commits(&path)? {
         return Err(AppError::EmptyRepository);
     }
-    Ok(Project { path, branch })
+    Ok((path, branch))
 }
 
 /// The first words of the prompt, in a form that is always valid in a branch name.
