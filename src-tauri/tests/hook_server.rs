@@ -3,7 +3,8 @@ use std::{process::Stdio, time::Duration};
 use boughs_lib::{
     domain::{
         hook::{HookEvent, HookNotice, SessionReport},
-        session::SessionId,
+        orchestration::{ToolAccess, ToolCall},
+        session::{Outcome, SessionId},
     },
     infra::{claude::TOKEN_VAR, hook_server::HookServer, status_line},
 };
@@ -19,6 +20,11 @@ use uuid::Uuid;
 
 /// Returns the status code.
 async fn post(url: &str, token: &str, body: &str) -> u16 {
+    send(url, token, body).await.0
+}
+
+/// Returns the status code and the body.
+async fn send(url: &str, token: &str, body: &str) -> (u16, String) {
     let (address, path) = url
         .strip_prefix("http://")
         .and_then(|url| url.split_once('/'))
@@ -32,7 +38,9 @@ async fn post(url: &str, token: &str, body: &str) -> u16 {
     stream.write_all(request.as_bytes()).await.unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).await.unwrap();
-    response.split(' ').nth(1).unwrap().parse().unwrap()
+    let status = response.split(' ').nth(1).unwrap().parse().unwrap();
+    let (_, body) = response.split_once("\r\n\r\n").unwrap();
+    (status, body.to_string())
 }
 
 fn body(event: &str, fields: Value) -> String {
@@ -61,9 +69,9 @@ async fn next(reports: &mut Receiver<(SessionId, SessionReport)>) -> (SessionId,
 
 #[tokio::test]
 async fn forwards_the_notices_of_each_session() {
-    let (server, mut notices) = HookServer::start().await.unwrap();
+    let (server, mut notices, _calls) = HookServer::start().await.unwrap();
     let (first, second) = (SessionId::generate(), SessionId::generate());
-    let (to_first, to_second) = (server.open(first), server.open(second));
+    let (to_first, to_second) = (server.open(first, None), server.open(second, None));
     assert!(to_first.url.starts_with("http://127.0.0.1:"));
 
     let failure = body("StopFailure", json!({ "error": "rate_limit" }));
@@ -85,13 +93,78 @@ async fn forwards_the_notices_of_each_session() {
         panic!("{:?}", notice.event);
     };
     assert_eq!(tool.detail("/a").as_deref(), Some("ls"));
+
+    let task = |status, command| json!({ "type": "shell", "status": status, "command": command });
+    let tasks = [task("running", "npm test"), task("completed", "ls")];
+    let stop = body(
+        "Stop",
+        json!({ "last_assistant_message": "ok", "background_tasks": tasks }),
+    );
+    assert_eq!(post(&to_first.url, &to_first.token, &stop).await, 200);
+    let (_, notice) = next(&mut notices).await;
+    let expected = HookEvent::TurnFinished {
+        message: Some("ok".into()),
+        background: vec!["npm test".into()],
+    };
+    assert_eq!(notice.event, expected);
+}
+
+#[tokio::test]
+async fn takes_the_report_of_a_session_that_another_one_started() {
+    let (server, _reports, mut calls) = HookServer::start().await.unwrap();
+    let access = ToolAccess {
+        is_child: true,
+        ..ToolAccess::default()
+    };
+    let to = server.open(SessionId::generate(), Some(access));
+    let arguments = json!({ "outcome": "succeeded", "report": "All done." });
+    let params = json!({ "name": "report_done", "arguments": arguments });
+    let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params });
+    let answering = tokio::spawn(async move {
+        let request = calls.recv().await.unwrap();
+        request.reply.send(Ok("ok".into())).unwrap();
+        request.call
+    });
+    let url = to.tools_url.unwrap();
+    let (_, answer) = send(&url, &to.token, &call.to_string()).await;
+    assert!(answer.contains("\"isError\":false"), "{answer}");
+    let expected = ToolCall::ReportDone {
+        outcome: Outcome::Succeeded,
+        report: "All done.".into(),
+    };
+    assert_eq!(answering.await.unwrap(), expected);
+}
+
+#[tokio::test]
+async fn reminds_a_session_of_its_report_once() {
+    let (server, mut reports, _calls) = HookServer::start().await.unwrap();
+    let access = ToolAccess {
+        is_child: true,
+        ..ToolAccess::default()
+    };
+    let reminder = access.reminder.clone();
+    let to = server.open(SessionId::generate(), Some(access));
+    let blocks = async |tasks: Value| {
+        let stop = body("Stop", json!({ "background_tasks": tasks }));
+        let (status, answer) = send(&to.url, &to.token, &stop).await;
+        assert_eq!(status, 200);
+        answer.contains("\"decision\":\"block\"")
+    };
+    reminder.set(true);
+    // It goes on by itself when that ends.
+    assert!(!blocks(json!([{ "status": "running", "command": "npm test" }])).await);
+    next(&mut reports).await;
+    assert!(blocks(json!([])).await);
+    assert!(reports.try_recv().is_err());
+    assert!(!blocks(json!([])).await);
+    next(&mut reports).await;
 }
 
 #[tokio::test]
 async fn rejects_notices_without_the_token_of_the_session() {
-    let (server, mut notices) = HookServer::start().await.unwrap();
+    let (server, mut notices, _calls) = HookServer::start().await.unwrap();
     let (first, second) = (SessionId::generate(), SessionId::generate());
-    let (to_first, to_second) = (server.open(first), server.open(second));
+    let (to_first, to_second) = (server.open(first, None), server.open(second, None));
     let stop = body("Stop", json!({}));
 
     assert_eq!(post(&to_first.url, "", &stop).await, 401);
@@ -109,9 +182,9 @@ async fn rejects_notices_without_the_token_of_the_session() {
 /// Runs the app the way Claude Code runs a status line.
 #[tokio::test]
 async fn forwards_the_usage_and_keeps_the_data_for_the_status_line() {
-    let (server, mut reports) = HookServer::start().await.unwrap();
+    let (server, mut reports, _calls) = HookServer::start().await.unwrap();
     let id = SessionId::generate();
-    let to = server.open(id);
+    let to = server.open(id, None);
     let run = async |token: &str, status: String| {
         let mut child = Command::new(env!("CARGO_BIN_EXE_Boughs"))
             .args([status_line::ARGUMENT, &to.status_url])
@@ -154,8 +227,8 @@ async fn forwards_the_usage_and_keeps_the_data_for_the_status_line() {
 async fn runs_the_status_line_in_git_bash_and_in_powershell() {
     use std::{env, fs, path::Path};
 
-    let (server, mut reports) = HookServer::start().await.unwrap();
-    let to = server.open(SessionId::generate());
+    let (server, mut reports, _calls) = HookServer::start().await.unwrap();
+    let to = server.open(SessionId::generate(), None);
     let app = Path::new(env!("CARGO_BIN_EXE_Boughs"));
     let path = env::var_os("PATH").unwrap();
     let folders = env::split_paths(&path).chain([app.parent().unwrap().to_path_buf()]);
@@ -200,4 +273,118 @@ async fn runs_the_status_line_in_git_bash_and_in_powershell() {
             assert!(matches!(report, SessionReport::Usage(_)), "{shell}");
         }
     }
+}
+
+#[tokio::test]
+async fn takes_calls_only_from_sessions_with_tools() {
+    let (server, _reports, mut calls) = HookServer::start().await.unwrap();
+    let (parent, child) = (SessionId::generate(), SessionId::generate());
+    let access = ToolAccess {
+        starts_others: true,
+        ..ToolAccess::default()
+    };
+    let to = server.open(parent, Some(access));
+    let url = to.tools_url.clone().unwrap();
+    let to_child = server.open(child, None);
+    assert_eq!(to_child.tools_url, None);
+
+    let call = |name: &str, arguments: Value| {
+        let params = json!({ "name": name, "arguments": arguments });
+        json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": params }).to_string()
+    };
+    let read = call("read_session", json!({ "session_id": child }));
+    assert_eq!(post(&url, &to_child.token, &read).await, 401);
+    let childs_url = format!("{}/tools", to_child.url);
+    assert_eq!(post(&childs_url, &to_child.token, &read).await, 401);
+
+    let answering = tokio::spawn(async move {
+        let request = calls.recv().await.unwrap();
+        assert_eq!(request.caller, parent);
+        assert_eq!(request.call, ToolCall::ReadSession { session_id: child });
+        request.reply.send(Err("no".into())).unwrap();
+        calls
+    });
+    let (status, answer) = send(&url, &to.token, &read).await;
+    let answer: Value = serde_json::from_str(&answer).unwrap();
+    assert_eq!((status, &answer["id"]), (200, &json!(7)));
+    let content = json!([{ "type": "text", "text": "no" }]);
+    assert_eq!(
+        answer["result"],
+        json!({ "content": content, "isError": true })
+    );
+
+    // What is wrong with the arguments goes to the agent, and the call no further.
+    let mut calls = answering.await.unwrap();
+    let wrong = call("read_session", json!({ "session_id": "first" }));
+    let (_, answer) = send(&url, &to.token, &wrong).await;
+    assert!(answer.contains("\"isError\":true"), "{answer}");
+    assert!(calls.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn asks_the_user_before_a_tool_that_changes_something() {
+    let (server, mut reports, _calls) = HookServer::start().await.unwrap();
+    let to = server.open(SessionId::generate(), Some(ToolAccess::default()));
+    for (tool, asks) in [
+        ("mcp__boughs__create_session", true),
+        ("mcp__boughs__list_sessions", false),
+        ("mcp__boughs__report_done", false),
+        ("Bash", false),
+    ] {
+        let notice = body("PreToolUse", json!({ "tool_name": tool }));
+        let (status, answer) = send(&to.url, &to.token, &notice).await;
+        assert_eq!(status, 200);
+        assert_eq!(
+            answer.contains("\"permissionDecision\":\"ask\""),
+            asks,
+            "{tool}"
+        );
+        next(&mut reports).await;
+    }
+}
+
+#[tokio::test]
+async fn denies_what_a_session_asks_until_the_user_answers() {
+    let (server, mut reports, _calls) = HookServer::start().await.unwrap();
+    let access = ToolAccess {
+        is_child: true,
+        ..ToolAccess::default()
+    };
+    let id = SessionId::generate();
+    let to = server.open(id, Some(access));
+    let ask = |command: &str| {
+        let input = json!({ "command": command });
+        let request = body(
+            "PermissionRequest",
+            json!({ "tool_name": "Bash", "tool_input": input }),
+        );
+        let (url, token) = (to.url.clone(), to.token.clone());
+        tokio::spawn(async move { send(&url, &token, &request).await })
+    };
+    let mut asked = async || match next(&mut reports).await.1.event {
+        HookEvent::PermissionRequested(tool) => tool,
+        event => panic!("{event:?}"),
+    };
+
+    let answer = ask("rm a");
+    let tool = asked().await;
+    assert!(server.deny(id, &tool, "Keep it.".into()));
+    assert!(!server.deny(id, &tool, "Keep it.".into()));
+    let (status, answer) = answer.await.unwrap();
+    assert_eq!(status, 200);
+    let answer: Value = serde_json::from_str(&answer).unwrap();
+    let decision = json!({ "behavior": "deny", "message": "Keep it." });
+    assert_eq!(answer["hookSpecificOutput"]["decision"], decision);
+
+    // Claude Code closes the connection when the user answers.
+    let answered = ask("rm b");
+    let tool = asked().await;
+    answered.abort();
+    let is_gone = async {
+        while server.deny(id, &tool, String::new()) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    timeout(Duration::from_secs(5), is_gone).await.unwrap();
 }
