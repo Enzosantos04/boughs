@@ -1,10 +1,11 @@
 use chrono::{DateTime, Utc};
 
-/// The user's repository, where sessions start from.
+/// Where sessions start from: a repository or a folder without git.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Project {
     pub path: String,
-    pub branch: String,
+    /// `None` in a folder without git, where sessions work without a copy.
+    pub branch: Option<String>,
 }
 
 /// A repository where the user has run Claude Code, outside Boughs.
@@ -20,5 +21,7 @@ pub struct RecentProject {
     pub path: String,
     /// `None` if the folder is gone or is not on a branch.
     pub branch: Option<String>,
+    /// A folder without git, which has no branch.
+    pub is_plain: bool,
     pub opened_at: DateTime<Utc>,
 }
