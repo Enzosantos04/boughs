@@ -16,7 +16,7 @@ Boughs runs Claude Code sessions side by side. With these tools you can start ot
 follow them and join their work. Use them when you are asked to split work into sessions or to \
 run agents in parallel, not on your own initiative.
 
-- Each session has its own git worktree and branch, which start from the last commit of your \
+- Each session you start has its own git worktree and branch, which start from the last commit of your \
 branch. Commit first whatever they need. They do not see this conversation, so each prompt must \
 have everything: the goal, the relevant files, the limits and how to check the result.
 - Split the work so that two sessions do not change the same files. Start the independent ones \
@@ -26,6 +26,8 @@ with a message when a session finishes, asks you something, fails, stops or wait
 - When one reports that it succeeded, review its branch and call merge_session, which merges it \
 into your branch and ends it. If it changed nothing, call close_session. If there are conflicts, \
 nothing is merged: ask the session to merge your branch into its own and resolve them.
+- Your folder may be the one of the user, with changes of theirs. If those hold up a merge, ask \
+the user: never commit, stash or discard what is not yours.
 - When one asks you something, answer with send_message if the answer follows from the task or \
 from what the user said. Otherwise, ask the user first.
 - Only the user can allow what a session asks permission for, and Boughs already told them. Go \
@@ -35,7 +37,7 @@ tell the user. If work of its own still runs in the background, it goes on by it
 - When some work depends on other, plan it with create_task and depends_on. Merge a task before \
 you start one that depends on it, because new sessions start from your branch.
 - When all have finished, tell the user the result of each one and what is left. The user \
-reviews your branch and merges it. Never merge into another branch for them.";
+reviews your branch. Never merge it into another one for them.";
 
 /// For a session that can only talk to the one that started it.
 const CHILD_INSTRUCTIONS: &str = "\
