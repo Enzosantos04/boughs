@@ -225,7 +225,8 @@ Portas e bancos ainda podem colidir entre sessões. Na v1, isso fica por conta d
 
 Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão não apaga o worktree: ele só é removido quando o usuário mandar, nas configurações.
 
-- A pasta se chama `<repositório>-<código>`, e a branch, `boughs/<primeiras palavras do pedido>-<código>`. O código são 8 caracteres aleatórios.
+- A pasta se chama `<repositório>-<código>`. O código são 8 caracteres aleatórios.
+- A branch leva as primeiras palavras do pedido, sem prefixo, porque ela pode ir para o remoto. Se o nome já existir, no repositório ou nas branches remotas que o git conhece, ganha um número: `<palavras>-2`. Sem pedido, é `session-<código>`.
 - A sessão parte do último commit da branch atual. Mudanças sem commit ficam só na pasta do usuário.
 - Se o usuário escolher uma subpasta, vale a raiz do repositório.
 - Apagar um worktree não apaga a branch, e retomar a sessão cria a pasta de novo. O Boughs não apaga se a sessão estiver aberta, se houver mudanças sem commit ou se a pasta não estiver na branch da sessão. Só se perdem os arquivos que o git ignora.

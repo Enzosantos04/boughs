@@ -66,7 +66,29 @@ async fn uses_the_repository_root_and_the_current_branch() {
         .unwrap();
     assert_eq!(Path::new(&root), repo.path().canonicalize().unwrap());
     assert_eq!(worktree.base_branch, "feature/ação");
-    assert!(worktree.branch.starts_with("boughs/fix-the-bug-"));
+    assert_eq!(worktree.branch, "fix-the-bug");
+}
+
+#[tokio::test]
+async fn does_not_repeat_the_name_of_a_branch() {
+    let (repo, data) = (repository(), TempDir::new().unwrap());
+    let service = service(&data);
+    let create = async |prompt| {
+        let created = service.create(text(repo.path()), prompt).await;
+        created.unwrap().1.branch
+    };
+
+    let (first, second) = tokio::join!(create(Some("Fix the bug")), create(Some("Fix the bug")));
+    let mut names = [first, second];
+    names.sort();
+    assert_eq!(names, ["fix-the-bug", "fix-the-bug-2"]);
+
+    // Only in the remote, as if someone else had pushed it.
+    let remote = "refs/remotes/origin/add-a-page";
+    git(repo.path(), &["update-ref", remote, "HEAD"]);
+    assert_eq!(create(Some("Add a page")).await, "add-a-page-2");
+
+    assert!(create(None).await.starts_with("session-"));
 }
 
 #[tokio::test]
@@ -76,7 +98,7 @@ async fn discards_the_folder_and_the_branch() {
     let (root, worktree) = service.create(text(repo.path()), None).await.unwrap();
     service.discard(root, worktree).await.unwrap();
     assert!(is_empty(&data));
-    assert_eq!(git(repo.path(), &["branch", "--list", "boughs/*"]), "");
+    assert_eq!(git(repo.path(), &["branch", "--list"]), "* main");
 }
 
 #[tokio::test]
@@ -93,7 +115,7 @@ async fn leaves_nothing_behind_when_a_hook_fails() {
     let result = service(&data).create(text(repo.path()), None).await;
     assert!(matches!(&result, Err(AppError::Git(message)) if message.contains("broken hook")));
     assert!(is_empty(&data));
-    assert_eq!(git(repo.path(), &["branch", "--list", "boughs/*"]), "");
+    assert_eq!(git(repo.path(), &["branch", "--list"]), "* main");
 }
 
 #[tokio::test]

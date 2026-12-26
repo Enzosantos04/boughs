@@ -108,7 +108,7 @@ Boughs is developed and used on macOS. On Linux it compiles and passes the full 
 ## How it works
 
 1. You choose a repository and start a session. The first time, Boughs tells you if Claude Code or Git is missing.
-2. Boughs creates a branch, such as `boughs/fix-the-login-form-1a2b3c4d`, and a worktree for it in the app's data folder.
+2. Boughs creates a branch, such as `fix-the-login-form`, and a worktree for it in the app's data folder.
 3. Claude Code opens in that worktree. The first time, it may ask whether you trust the repository.
 4. The agent works there. Your folder and your current branch are not touched.
 5. When it finishes, you review the diff and merge. Boughs commits what is pending, merges into the branch the session started from and ends the session.

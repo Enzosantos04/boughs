@@ -14,7 +14,6 @@ use crate::{
     services::blocking,
 };
 
-const BRANCH_PREFIX: &str = "boughs/";
 const SLUG_WORDS: usize = 5;
 const SLUG_CHARS: usize = 40;
 /// The interface asks for the diff of every session at once.
@@ -24,6 +23,8 @@ pub struct WorktreeService {
     /// Outside the user's repository, to keep it clean.
     dir: PathBuf,
     git: OnceCell<Git>,
+    /// One at a time, so that two sessions do not choose the same branch name.
+    creating: Mutex<()>,
     /// One merge at a time: each one checks the repository before changing it.
     merging: Mutex<()>,
     comparing: Semaphore,
@@ -34,6 +35,7 @@ impl WorktreeService {
         Self {
             dir,
             git: OnceCell::new(),
+            creating: Mutex::default(),
             merging: Mutex::default(),
             comparing: Semaphore::new(PARALLEL_DIFFS),
         }
@@ -79,12 +81,19 @@ impl WorktreeService {
         let git = self.git().await?;
         let dir = self.dir.clone();
         let slug = prompt.map(slug).unwrap_or_default();
+        let _creating = self.creating.lock().await;
         blocking(move || {
             let Project {
                 path: repo_path,
                 branch: base_branch,
             } = project(&git, &folder)?;
-            let worktree = plan(&dir, &repo_path, base_branch, &slug)?;
+            let worktree = plan(
+                &dir,
+                &repo_path,
+                base_branch,
+                &slug,
+                &git.branches(&repo_path)?,
+            )?;
             if let Err(error) = git.add_worktree(&repo_path, &worktree) {
                 // A failing post-checkout hook reports an error with the worktree already created.
                 if Path::new(&worktree.path).exists() {
@@ -319,20 +328,42 @@ fn slug(prompt: &str) -> String {
     slug.trim_end_matches('-').to_string()
 }
 
+/// The slug as it is, or with a number if there is a branch with that name.
+fn available(slug: &str, branches: &[String]) -> String {
+    let is_taken = |name: &str| {
+        branches.iter().any(|branch| {
+            // Some file systems do not tell `Fix` from `fix`.
+            let branch = branch.to_lowercase();
+            // Git does not allow `fix` next to `fix/login`.
+            branch
+                .strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    };
+    let mut name = slug.to_string();
+    let mut number = 2;
+    while is_taken(&name) {
+        name = format!("{slug}-{number}");
+        number += 1;
+    }
+    name
+}
+
 fn plan(
     dir: &Path,
     repo_path: &str,
     base_branch: String,
     slug: &str,
+    branches: &[String],
 ) -> Result<Worktree, AppError> {
-    let mut name = Uuid::new_v4().simple().to_string();
-    name.truncate(8);
+    let mut code = Uuid::new_v4().simple().to_string();
+    code.truncate(8);
     let folder = match Path::new(repo_path)
         .file_name()
         .and_then(|repo| repo.to_str())
     {
-        Some(repo) => format!("{repo}-{name}"),
-        None => name.clone(),
+        Some(repo) => format!("{repo}-{code}"),
+        None => code.clone(),
     };
     let path = dir
         .join(folder)
@@ -342,9 +373,9 @@ fn plan(
     Ok(Worktree {
         path,
         branch: if slug.is_empty() {
-            format!("{BRANCH_PREFIX}{name}")
+            format!("session-{code}")
         } else {
-            format!("{BRANCH_PREFIX}{slug}-{name}")
+            available(slug, branches)
         },
         base_branch,
     })
@@ -366,5 +397,17 @@ mod tests {
         );
         assert_eq!(slug("..."), "");
         assert_eq!(slug(&"a".repeat(100)).len(), SLUG_CHARS);
+    }
+
+    #[test]
+    fn numbers_a_branch_name_that_is_taken() {
+        let name = |branches: &[&str]| {
+            let branches: Vec<String> = branches.iter().map(|name| name.to_string()).collect();
+            available("fix", &branches)
+        };
+        assert_eq!(name(&["main", "fix-the-bug", "team/fix"]), "fix");
+        assert_eq!(name(&["fix"]), "fix-2");
+        assert_eq!(name(&["Fix", "fix-2"]), "fix-3");
+        assert_eq!(name(&["fix/login"]), "fix-2");
     }
 }
