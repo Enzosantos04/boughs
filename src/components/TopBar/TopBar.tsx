@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import logo from "../../assets/logo.svg";
 import { text } from "../../i18n";
 import { hasOverlayTitleBar, shortcutLabels } from "../../platform";
+import { Logo } from "../BrandIcon/BrandIcon";
 import { SettingsButton } from "../SettingsButton/SettingsButton";
 import styles from "./TopBar.module.css";
 
@@ -9,7 +9,7 @@ import styles from "./TopBar.module.css";
 export function TopBar({ onHome, children }: { onHome?: () => void; children?: ReactNode }) {
   const brand = (
     <>
-      <img className={styles.logo} src={logo} alt="" />
+      <Logo className={styles.logo} />
       <strong className={styles.name}>Boughs</strong>
     </>
   );
