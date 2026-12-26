@@ -1,5 +1,5 @@
 import type { Program } from "../../api/programs";
-import logo from "../../assets/logo.svg";
+import { Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
 import { InstallClaude } from "../../components/InstallClaude/InstallClaude";
@@ -34,7 +34,7 @@ export function FirstRunView() {
         <div className={styles.start}>
           <section>
             <div className={styles.brand}>
-              <img className={styles.logo} src={logo} alt="Boughs" />
+              <Logo className={styles.logo} label="Boughs" />
               {/* Tells it apart from the installed app. */}
               {import.meta.env.DEV && <span className={styles.muted}>dev</span>}
             </div>
