@@ -92,7 +92,7 @@ src-tauri/src/
     session_controller.rs     criar, listar, mostrar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
     project_controller.rs     abrir e listar projetos
-    program_controller.rs     conferir o Claude Code, o git e a conta do Claude
+    program_controller.rs     conferir o Claude Code, o git e a conta do Claude, instalar o Claude Code
     diff_controller.rs        ver o diff, fazer merge
     settings_controller.rs    ler e salvar as configurações
     worktree_controller.rs    ver o espaço dos worktrees e apagar
@@ -138,6 +138,7 @@ src-tauri/src/
     codex.rs                  pergunta o uso ao `codex app-server`
     status_line.rs            entra na linha de status do Claude Code e mantém a do usuário
     executables.rs            localiza `claude` e `git` e confere a versão
+    installer.rs              instala e atualiza o Claude Code
     hook_server.rs            recebe os avisos do Claude Code e as chamadas MCP
     mcp.rs                    o protocolo MCP, as ferramentas e as instruções para o agente
 ```
@@ -146,7 +147,7 @@ src-tauri/src/
 
 - **Views, não pages:** são telas de um app desktop, sem URLs.
 - **Tela inicial:** o app sempre abre nela. Mostra todos os projetos já abertos, com uma linha do tempo pequena de cada um. Os que precisam do usuário vêm primeiro, depois os abertos mais recentemente.
-- **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real. Lista também os três últimos repositórios em que o usuário rodou o Claude Code. Para isso, lê só a pasta e a data de cada conversa no histórico local, e deixa de fora pastas temporárias e worktrees.
+- **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, com um botão para instalar ou atualizar o Claude Code e outro para entrar na conta, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real. Lista também os três últimos repositórios em que o usuário rodou o Claude Code. Para isso, lê só a pasta e a data de cada conversa no histórico local, e deixa de fora pastas temporárias e worktrees.
 - **Configurações:** abrem pela engrenagem ou com `⌘,`, por cima da tela atual, que continua montada e não perde o que o usuário estava escrevendo.
 - **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca. Enquanto o agente trabalha, a ponta é um spinner; mais lento, se ele só espera as sessões que criou. Uma sessão nova cresce a partir da origem, e as outras deslizam para abrir espaço. Para a curva aparecer desde o começo, a linha pode sair um pouco antes da hora real (`placeLines`). Com o sistema em "reduzir movimento", nada se anima.
 - **Terminal:** clicar em uma sessão abre o terminal dela, um por vez. A tela anda para o lado, como uma câmera ao longo das linhas: o passado sai pela esquerda, as pontas e os nomes de todas as sessões viram uma coluna estreita, e o terminal ocupa o resto. Nada fica por cima da linha do tempo. O terminal já nasce no tamanho final, então a animação não faz o Claude redesenhar a tela.
@@ -166,9 +167,9 @@ src-tauri/src/
 
 1. O React chama `create_session` com agente, repositório e prompt.
 2. `session_controller` valida e chama `session_service`.
-3. `worktree_service` cria a branch e o worktree. Se um passo seguinte falhar, os dois são desfeitos.
+3. `worktree_service` cria a branch e o worktree. Se um passo seguinte falhar, os dois são desfeitos. Em uma pasta sem git, este passo não existe.
 4. `session_service` gera o `claude_session_id`, e `session_repository` salva a sessão como `Starting`.
-5. `infra/claude` monta o comando com `--session-id` e os hooks, e o `session_actor` abre o PTY na pasta do worktree.
+5. `infra/claude` monta o comando com `--session-id` e os hooks, e o `session_actor` abre o PTY na pasta do worktree, ou na do usuário, se não houver git.
 6. O terminal e o status passam a chegar ao React por canais separados.
 
 ## Decisões
@@ -238,7 +239,10 @@ Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão n
 - A sessão parte do último commit da branch atual. Mudanças sem commit ficam só na pasta do usuário.
 - Se o usuário escolher uma subpasta, vale a raiz do repositório.
 - Apagar um worktree não apaga a branch, e retomar a sessão cria a pasta de novo. O Boughs não apaga se a sessão estiver aberta, se houver mudanças sem commit ou se a pasta não estiver na branch da sessão. Só se perdem os arquivos que o git ignora.
-- O Boughs recusa pastas sem git, repositórios sem commits e HEAD fora de uma branch.
+- O Boughs recusa repositórios sem commits e HEAD fora de uma branch.
+- **Pasta sem git:** é aceita, e a sessão roda direto nela, com `worktree` vazio. Não há branch, diff nem merge, e a sessão não cria outras, porque as filhas precisam de uma branch para partir e voltar. Duas sessões podem mexer nos mesmos arquivos, e a tela avisa antes de começar. O Boughs não roda `git init` pelo usuário.
+- Só conta como pasta sem git a que não tem `.git` nela nem acima. Se o `.git` existe e o git recusa o repositório, o erro aparece: a sessão nunca perde o isolamento em silêncio.
+- Se a pasta virar um repositório depois, as sessões novas ganham worktree e as antigas continuam direto nela.
 
 ### 8. Commit e merge
 
@@ -259,6 +263,8 @@ Em uma pasta nova, o Claude pode mostrar o aviso de confiança e segurar os hook
 ### 10. Localizar `claude` e `git`
 
 No macOS, um app aberto pelo Finder não herda o PATH do shell. Ao iniciar, o Boughs localiza os dois executáveis e confere a versão do `claude`. Se faltar algo, mostra o que instalar ou atualizar.
+
+Se o `claude` não existe, um botão roda o instalador oficial (`claude.ai/install.sh`, ou `install.ps1` no Windows), que instala só para o usuário e não pede administrador. Se é antigo demais, o botão roda `claude update`, que respeita a forma como ele foi instalado. O botão aparece no primeiro uso, nas configurações e na nova sessão que falhou por isso. Nada é instalado sem o clique. O git não tem botão, porque cada sistema instala de um jeito.
 
 No Windows, o npm põe no PATH um script, `claude.cmd`. Ele rodaria no `cmd`, que lê alguns caracteres do pedido como comandos, então o Boughs abre direto o `claude.exe` que vem no pacote. Se não achar, trata como não instalado.
 
@@ -340,7 +346,7 @@ CREATE TABLE sessions (
 - `agent`: qual agente roda na sessão. Na v1, sempre `claude`.
 - `claude_session_id`: UUID gerado pelo Boughs e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, o Boughs atualiza o valor.
 - `created_at` e `updated_at`: ISO 8601, em UTC.
-- `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em sessões criadas antes da etapa 3.
+- `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em pastas sem git e em sessões criadas antes da etapa 3.
 - `prompt`: primeira mensagem para o agente, acrescentada na migration 0003. Fica vazio se a sessão começou sem ela.
 - `merged_at`: horário do merge, acrescentado na migration 0005. Volta a ficar vazio se a sessão for retomada.
 - `removed_at`: horário em que a sessão saiu da lista, acrescentado na migration 0006. Fica vazio enquanto ela está na lista.
