@@ -6,7 +6,7 @@ import { useProjectSelection } from "../context/ProjectContext";
 import { projectKey } from "./useProject";
 import { projectsKey } from "./useProjects";
 
-/** Opens the given folder, or asks for one. Fails if it is not a repository sessions can use. */
+/** Opens the given folder, or asks for one. Fails if it is a repository that sessions cannot use. */
 export function useOpenProject() {
   const queryClient = useQueryClient();
   const { selectProject } = useProjectSelection();
