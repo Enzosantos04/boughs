@@ -50,6 +50,8 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
   const restoreSession = useRestoreSession();
   const [composing, setComposing] = useState(false);
 
+  const isPlain = project?.branch === null;
+
   // Rust lists the newest first.
   const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
   const unmerged = sessions.filter(({ mergedAt }) => !mergedAt);
@@ -111,6 +113,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
         <Timeline
           sessions={sessions}
           branch={project?.branch ?? null}
+          isPlain={isPlain}
           openId={active?.id ?? null}
           reviewing={openSession?.reviewing ?? false}
           composing={composing}
@@ -134,7 +137,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
         {sessions.length === 0 && !composing && (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>{text.noSessions}</p>
-            <p>{text.noSessionsHint}</p>
+            <p>{isPlain ? text.noSessionsHintPlain : text.noSessionsHint}</p>
           </div>
         )}
       </main>
