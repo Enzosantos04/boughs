@@ -39,7 +39,7 @@ export interface Session {
   /** First message to the agent. `null` if the session started without one. */
   prompt: string | null;
   repoPath: string;
-  /** `null` in folders without git, and in sessions created before worktrees existed. */
+  /** `null` if it works right in the folder of the project. */
   worktree: Worktree | null;
   status: SessionStatus;
   /** ISO 8601, in UTC. */
@@ -80,6 +80,8 @@ interface CreateSessionInput extends TerminalConnection {
   agent: AgentKind;
   prompt: string;
   repoPath: string;
+  /** Without it, or without git, the session works right in the folder. */
+  separateCopy: boolean;
 }
 
 interface OpenSessionInput extends TerminalConnection {
