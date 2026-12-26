@@ -87,21 +87,30 @@ impl WorktreeService {
                 path: repo_path,
                 branch: base_branch,
             } = project(&git, &folder)?;
-            let worktree = plan(
-                &dir,
-                &repo_path,
-                base_branch,
-                &slug,
-                &git.branches(&repo_path)?,
-            )?;
-            if let Err(error) = git.add_worktree(&repo_path, &worktree) {
-                // A failing post-checkout hook reports an error with the worktree already created.
-                if Path::new(&worktree.path).exists() {
-                    undo(&git, &repo_path, &worktree);
-                }
-                return Err(error);
-            }
+            let worktree = add(&git, &dir, &repo_path, &repo_path, base_branch, &slug)?;
             Ok((repo_path, worktree))
+        })
+        .await
+    }
+
+    /// Starts from the last commit of the branch that another worktree of the
+    /// repository is on.
+    pub async fn create_from(
+        &self,
+        repo_path: String,
+        folder: String,
+        prompt: &str,
+    ) -> Result<Worktree, AppError> {
+        let git = self.git().await?;
+        let dir = self.dir.clone();
+        let slug = slug(prompt);
+        let _creating = self.creating.lock().await;
+        blocking(move || {
+            require_folder(&folder)?;
+            let base_branch = git
+                .current_branch(&folder)?
+                .ok_or(AppError::SessionDetached)?;
+            add(&git, &dir, &repo_path, &folder, base_branch, &slug)
         })
         .await
     }
@@ -139,16 +148,18 @@ impl WorktreeService {
     }
 
     /// Commits what is pending in the session and merges it into the base
-    /// branch, in the user's folder. If it cannot, that folder stays as it was.
+    /// branch, in the folder that is on it: the user's or, if another session
+    /// started this one, the worktree of that session. If it cannot, that
+    /// folder stays as it was.
     pub async fn merge(
         &self,
-        repo_path: String,
+        folder: String,
         worktree: Worktree,
         message: Option<String>,
     ) -> Result<(), AppError> {
         let git = self.git().await?;
         let _merging = self.merging.lock().await;
-        blocking(move || merge(&git, &repo_path, &worktree, message.as_deref())).await
+        blocking(move || merge(&git, &folder, &worktree, message.as_deref())).await
     }
 
     /// The space each one takes and why it has to stay, if it does. `None` if
@@ -200,11 +211,12 @@ impl WorktreeService {
         .await
     }
 
-    /// Only for a worktree nobody has used yet: whatever is in the folder is lost.
-    pub async fn discard(&self, repo_path: String, worktree: Worktree) -> Result<(), AppError> {
+    /// Only for a worktree nobody has used yet: whatever is in its folder is
+    /// lost. `folder` is on the base branch.
+    pub async fn discard(&self, folder: String, worktree: Worktree) -> Result<(), AppError> {
         let git = self.git().await?;
         blocking(move || {
-            undo(&git, &repo_path, &worktree);
+            undo(&git, &folder, &worktree);
             Ok(())
         })
         .await
@@ -301,10 +313,31 @@ fn merge(
     }
 }
 
+/// Creates the branch and the folder. `folder` is on the base branch.
+fn add(
+    git: &Git,
+    dir: &Path,
+    repo_path: &str,
+    folder: &str,
+    base_branch: String,
+    slug: &str,
+) -> Result<Worktree, AppError> {
+    let worktree = plan(dir, repo_path, base_branch, slug, &git.branches(folder)?)?;
+    if let Err(error) = git.add_worktree(folder, &worktree) {
+        // A failing post-checkout hook reports an error with the worktree already created.
+        if Path::new(&worktree.path).exists() {
+            undo(git, folder, &worktree);
+        }
+        return Err(error);
+    }
+    Ok(worktree)
+}
+
 /// Best effort: what is left behind does not get in the way of other sessions.
-fn undo(git: &Git, repo_path: &str, worktree: &Worktree) {
-    let _ = git.remove_worktree(repo_path, worktree);
-    let _ = git.delete_merged_branch(repo_path, &worktree.branch);
+/// Git only deletes the branch from a folder that has its commits.
+fn undo(git: &Git, folder: &str, worktree: &Worktree) {
+    let _ = git.remove_worktree(folder, worktree);
+    let _ = git.delete_merged_branch(folder, &worktree.branch);
 }
 
 fn project(git: &Git, folder: &str) -> Result<Project, AppError> {
