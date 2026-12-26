@@ -11,18 +11,20 @@ import {
   sessionTitle,
   statusSentence,
 } from "../../format";
+import { useSessionColors } from "../../hooks/useSessionColors";
+import { useSettings } from "../../hooks/useSettings";
 import { text } from "../../i18n";
 import styles from "./ProjectRow.module.css";
 
-const FIRST_LANE = 24;
-const LANE_PITCH = 20;
 /** Lanes get closer together when they would take more than this. */
 const MAX_LANES_HEIGHT = 200;
-const TRUNK_GAP = 28;
-/** Leaves room for the name and the path of the project. */
-const MIN_TRUNK_Y = 68;
+const ROWS = {
+  standard: { first: 24, pitch: 20, trunkGap: 28, minTrunkY: 68, bottom: 32 },
+  compact: { first: 20, pitch: 17, trunkGap: 24, minTrunkY: 60, bottom: 26 },
+};
+/** For the name and the path of the project, over the trunk, and the summary. */
+const LARGER_TEXT = 6;
 const LOOPS = { first: 18, pitch: 12, bottom: 18 };
-const BOTTOM = 32;
 
 const COUNTS: [SessionStatus, (count: number) => string][] = [
   ["NeedsYou", (count) => text.needsYouCount(count)],
@@ -59,6 +61,11 @@ export function ProjectRow({
   onOpen,
 }: ProjectRowProps) {
   const { nowX, left } = scale;
+  const colorOf = useSessionColors(sessions);
+  const { density, textSize } = useSettings().appearance;
+  const { first, trunkGap, ...rows } = ROWS[density];
+  const extra = textSize === "larger" ? LARGER_TEXT : 0;
+  const minTrunkY = rows.minTrunkY + extra;
   const waiting = waitingFirst(sessions);
 
   // Sessions that ended before the visible range are only counted.
@@ -69,15 +76,15 @@ export function ProjectRow({
     ),
   );
   const gaps = Math.max(visible.length - 1, 0);
-  const pitch = Math.min(LANE_PITCH, MAX_LANES_HEIGHT / Math.max(gaps, 1));
+  const pitch = Math.min(rows.pitch, MAX_LANES_HEIGHT / Math.max(gaps, 1));
   const lanes = placeLines(visible, scale, "mini").map((line, index) => ({
     ...line,
-    y: FIRST_LANE + index * pitch,
+    y: first + index * pitch,
   }));
   const trunkY =
     lanes.length > 0
-      ? Math.max(MIN_TRUNK_Y, FIRST_LANE + gaps * pitch + TRUNK_GAP)
-      : MIN_TRUNK_Y;
+      ? Math.max(minTrunkY, first + gaps * pitch + trunkGap)
+      : minTrunkY;
   const originY = origins(
     visible,
     lanes.map(({ y }) => y),
@@ -88,7 +95,7 @@ export function ProjectRow({
     y: trunkY + LOOPS.first + row * LOOPS.pitch,
   }));
   const lowest = Math.max(...loops.map(({ y }) => y));
-  const height = loops.length > 0 ? lowest + LOOPS.bottom : trunkY + BOTTOM;
+  const height = loops.length > 0 ? lowest + LOOPS.bottom : trunkY + rows.bottom + extra;
 
   return (
     <li className={styles.item} data-selected={selected || undefined}>
@@ -117,17 +124,18 @@ export function ProjectRow({
         </span>
         <svg className={styles.drawing} width={width} height={height} aria-hidden>
           {lanes.map((lane, index) => (
-            <LaneDrawing
-              key={lane.session.id}
-              lane={lane}
-              originY={originY[index]}
-              left={left}
-              size="mini"
-              highlighted={lane.session === waiting[0]}
-              waiting={
-                lane.session.status === "Done" && helpersAtWork(lane.session.id, sessions) > 0
-              }
-            />
+            <g key={lane.session.id} style={colorOf(lane.session)}>
+              <LaneDrawing
+                lane={lane}
+                originY={originY[index]}
+                left={left}
+                size="mini"
+                highlighted={lane.session === waiting[0]}
+                waiting={
+                  lane.session.status === "Done" && helpersAtWork(lane.session.id, sessions) > 0
+                }
+              />
+            </g>
           ))}
           {loops.map((loop) => (
             <LoopDrawing
