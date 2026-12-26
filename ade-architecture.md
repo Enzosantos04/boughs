@@ -18,11 +18,11 @@ O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code e
 - Um worktree e uma branch por sessão
 - Status da sessão: trabalhando, precisa de você, terminou
 - Ver o diff e fazer merge
+- Servidor MCP, para uma sessão criar e comandar outras
 
 **Fica para depois**
 
 - Codex e OpenCode (aparecem na tela como "Em breve")
-- Servidor MCP, para um agente comandar outros
 - Daemon separado, para o agente continuar rodando com o app fechado
 
 ## Stack
@@ -82,12 +82,14 @@ src-tauri/migrations/
   0007_create_projects.sql
   0008_create_usage.sql
   0009_create_settings.sql
+  0010_add_orchestration_to_sessions.sql
+  0011_create_tasks.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
   error.rs                    AppError
   controllers/
-    session_controller.rs     criar, listar, digitar, interromper, encerrar, retomar, remover
+    session_controller.rs     criar, listar, mostrar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
     project_controller.rs     abrir e listar projetos
     program_controller.rs     conferir o Claude Code, o git e a conta do Claude
@@ -105,10 +107,12 @@ src-tauri/src/
     notification_service.rs   decide quais avisos do sistema enviar
     usage_service.rs          guarda o uso do Claude, pergunta o do Codex
     worktree_service.rs       criar, comparar, fazer merge e remover
+    orchestration_service.rs  atende as ferramentas do Boughs e acorda quem criou outras sessões
   repositories/
     session_repository.rs
     project_repository.rs
     usage_repository.rs
+    task_repository.rs
     settings_repository.rs
   domain/
     agent.rs                  AgentKind
@@ -122,6 +126,8 @@ src-tauri/src/
     project.rs                Project, RecentProject, SuggestedProject
     settings.rs               Settings e os valores padrão
     notification.rs           Notification e os textos dos avisos
+    orchestration.rs          ToolCall, News, Task e o que precisa de permissão
+    mailbox.rs                mensagens que esperam a vez e o que o usuário deixou digitado
   infra/
     database.rs               abre o SQLite, configura o WAL e roda as migrations
     pty.rs                    abre o terminal, lê e escreve
@@ -132,7 +138,8 @@ src-tauri/src/
     codex.rs                  pergunta o uso ao `codex app-server`
     status_line.rs            entra na linha de status do Claude Code e mantém a do usuário
     executables.rs            localiza `claude` e `git` e confere a versão
-    hook_server.rs            recebe os avisos do Claude Code
+    hook_server.rs            recebe os avisos do Claude Code e as chamadas MCP
+    mcp.rs                    o protocolo MCP, as ferramentas e as instruções para o agente
 ```
 
 ## Frontend
@@ -141,10 +148,11 @@ src-tauri/src/
 - **Tela inicial:** o app sempre abre nela. Mostra todos os projetos já abertos, com uma linha do tempo pequena de cada um. Os que precisam do usuário vêm primeiro, depois os abertos mais recentemente.
 - **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real. Lista também os três últimos repositórios em que o usuário rodou o Claude Code. Para isso, lê só a pasta e a data de cada conversa no histórico local, e deixa de fora pastas temporárias e worktrees.
 - **Configurações:** abrem pela engrenagem ou com `⌘,`, por cima da tela atual, que continua montada e não perde o que o usuário estava escrevendo.
-- **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca.
-- **Terminal:** clicar em uma sessão abre o terminal dela no meio da linha do tempo, um por vez.
-- **Diff:** abre no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
+- **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca. Enquanto o agente trabalha, a ponta é um spinner; mais lento, se ele só espera as sessões que criou. Uma sessão nova cresce a partir da origem, e as outras deslizam para abrir espaço. Para a curva aparecer desde o começo, a linha pode sair um pouco antes da hora real (`placeLines`). Com o sistema em "reduzir movimento", nada se anima.
+- **Terminal:** clicar em uma sessão abre o terminal dela, um por vez. A tela anda para o lado, como uma câmera ao longo das linhas: o passado sai pela esquerda, as pontas e os nomes de todas as sessões viram uma coluna estreita, e o terminal ocupa o resto. Nada fica por cima da linha do tempo. O terminal já nasce no tamanho final, então a animação não faz o Claude redesenhar a tela.
+- **Diff:** abre no mesmo painel, no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
 - **Sessão com merge:** sai das linhas e vira um arco embaixo da branch principal, da criação ao merge. As que ficaram fora do período visível continuam no menu "merged sessions".
+- **Sessão criada por outra:** sai da linha de quem a criou, logo abaixo dela. Depois do merge, fica só no menu "merged sessions", porque não voltou para a branch principal. Enquanto as filhas trabalham, a orquestradora parada aparece como "Waiting on N sessions".
 - **Período visível:** 2, 8 ou 24 horas, escolhido nas configurações. Uma sessão mais antiga começa na borda esquerda.
 - **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
@@ -183,7 +191,7 @@ Não usar `--bare`: esse modo ignora a assinatura e não executa hooks.
 | `PreToolUse` | não muda; mostra o que o agente está fazendo |
 | `PostToolUse` | `Working`, se era o pedido que esperava por você |
 | `PostToolUseFailure` | igual ao `PostToolUse` |
-| `Stop` | `Done` |
+| `Stop` | `Done`; traz a última mensagem do agente e o que ainda roda em segundo plano |
 | `StopFailure` | `Failed` |
 | `Interrupt` | `Done` |
 
@@ -262,6 +270,40 @@ Saem do Rust, para funcionar com a janela minimizada, e só quando a janela não
 
 O botão "Sign in" roda `claude auth login`, que abre o navegador. Para saber se há uma conta, o Boughs usa só o campo `loggedIn` de `claude auth status`.
 
+### 13. Orquestração por MCP
+
+Uma sessão pode criar outras, acompanhar e juntar o trabalho delas. O modelo é o do Orca: quem orquestra encerra o turno, e o Boughs a acorda quando há novidade. O Boughs entrega um servidor MCP a cada sessão, em `--mcp-config`, no mesmo servidor local e com o mesmo token dos hooks. Nenhum arquivo do usuário é alterado.
+
+| Ferramenta da orquestradora | O que faz | Pede permissão |
+|---|---|---|
+| `create_session` | cria uma sessão a partir do último commit da orquestradora, com um pedido ou uma tarefa do plano | sim |
+| `list_sessions` | lista as que ela criou | não |
+| `read_session` | status, relatório, última mensagem e arquivos mudados | não |
+| `send_message` | responde, corrige ou dá mais trabalho; com `interrupt`, para o que a filha está fazendo; reabre uma encerrada | sim |
+| `deny_permission` | nega o que a filha pediu ao usuário, com um motivo | sim |
+| `merge_session` | faz o merge na branch da orquestradora e encerra a sessão | sim |
+| `close_session` | encerra sem merge, junto com as que ela criou | sim |
+| `create_task`, `list_tasks`, `remove_task` | plano de tarefas, em que uma pode depender de outras | não |
+
+| Ferramenta da filha | O que faz | Pede permissão |
+|---|---|---|
+| `report_done` | conta que o trabalho acabou, com `succeeded` ou `failed` e um relatório | não |
+| `ask_orchestrator` | pergunta à orquestradora; a resposta chega como mensagem | não |
+
+- **Quem recebe:** toda sessão que o usuário cria, se a opção estiver ligada nas configurações. As filhas também podem criar outras, até o número de níveis escolhido, de 1 a 4. Cada sessão só alcança as que criou.
+- **Branches:** a filha parte da branch da orquestradora e volta para ela, no worktree dela. O usuário revisa e faz um merge só, o da orquestradora. Nenhuma ferramenta mexe na pasta dele. A orquestradora não pode passar pelo merge enquanto uma filha trabalha.
+- **Permissão:** o hook `PreToolUse` responde `ask`, para o Claude perguntar até no modo automático. Se o usuário escolher não ser mais perguntado, o Claude grava a regra em `.claude/settings.local.json` do repositório, e o Boughs a respeita. Uma regra `ask` em `--settings` não serve, porque venceria essa escolha.
+- **Fim do trabalho:** é o `report_done`, não o fim do turno. O `Stop` traz em `background_tasks` o que ainda roda, e sem o relatório o merge é recusado enquanto houver algo ali. O relatório chega à orquestradora quando o turno da filha acaba. Se ela esquecer, o hook `Stop` segura o fim do turno uma vez e a lembra.
+- **O que acorda a orquestradora:** um relatório, uma pergunta, um turno que acabou sem relatório, um erro da API, um processo que terminou, um pedido ao usuário sem resposta há 30 segundos e uma filha que não começou em 60 segundos.
+- **Mensagem:** é colada no terminal, sem caracteres de controle e com uma primeira linha fixa, para `!` e `/` não virarem comandos. Fica na fila até a sessão estar parada: em um pedido de permissão, o Enter aceitaria por engano. Também espera se o usuário deixou algo digitado, se acabou de interromper o turno ou se mandou um comando com `/`, até o próximo pedido dele. A fila só existe na memória.
+- **Negar uma permissão:** o hook `PermissionRequest` das filhas fica em aberto enquanto o usuário não responde, e o Claude pergunta no terminal ao mesmo tempo. Vale a primeira resposta. Apertar Esc não serve: o Claude registraria uma recusa do usuário, e o modo automático barraria o passo seguinte.
+- **Plano:** uma tarefa fica pronta quando as que ela espera terminam com `succeeded`. O status vem da sessão que a recebeu e não é gravado. O Boughs avisa quais estão prontas, mas quem cria a sessão é a orquestradora, depois do merge das anteriores.
+- **Hooks desligados:** com `disableAllHooks`, o Boughs não saberia quando acordar ninguém nem pediria permissão. Por isso, `create_session` é recusado com uma explicação.
+- **Terminal:** a filha abre sem ninguém olhando. O Boughs guarda a saída até a interface pedir por ela, com `attach_session`.
+- **Permissões da filha:** são do usuário, como em qualquer sessão. A orquestradora pode negar, mas não aprovar.
+
+O que o Orca tem e o Boughs não: outros agentes, filhas em outra máquina, várias no mesmo worktree, mensagens para um grupo, modelo por filha e a opção de deixar a orquestradora aprovar permissões.
+
 ## Banco de dados
 
 Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. As configurações ficam em uma linha só, em JSON: uma opção nova ganha o valor padrão sem precisar de migration.
@@ -302,7 +344,13 @@ CREATE TABLE sessions (
 - `prompt`: primeira mensagem para o agente, acrescentada na migration 0003. Fica vazio se a sessão começou sem ela.
 - `merged_at`: horário do merge, acrescentado na migration 0005. Volta a ficar vazio se a sessão for retomada.
 - `removed_at`: horário em que a sessão saiu da lista, acrescentado na migration 0006. Fica vazio enquanto ela está na lista.
+- `parent_id`: sessão que criou esta, acrescentado na migration 0010. Fica vazio se foi o usuário.
+- `outcome` e `report`: o que ela contou a quem a criou, acrescentados na migration 0010. Voltam a ficar vazios quando ela recebe outra mensagem.
 - `updated_at` muda junto com o status, então em uma sessão `Stopped` é o horário em que ela terminou.
+
+### Tabela `tasks`
+
+O plano de cada orquestradora: `owner_id`, `prompt`, `depends_on` (lista de IDs em JSON) e `session_id`, a última sessão que recebeu a tarefa.
 
 ### Tabela `status_changes`
 
@@ -364,3 +412,4 @@ O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a
 4. Status por hooks (feito)
 5. Diff e merge (feito)
 6. Retomar sessões depois de reabrir o app (feito, antes da 5)
+7. Orquestração por MCP (feito)
