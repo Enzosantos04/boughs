@@ -3,14 +3,14 @@ use std::sync::Arc;
 use boughs_lib::{
     domain::{
         agent::AgentKind,
-        session::{Session, SessionId, SessionStatus, StatusChange, TerminalSize},
+        session::{Outcome, Session, SessionId, SessionStatus, StatusChange, TerminalSize},
         worktree::Worktree,
     },
     error::AppError,
     infra::database,
     repositories::{
         session_repository::SessionRepository, settings_repository::SettingsRepository,
-        usage_repository::UsageRepository,
+        task_repository::TaskRepository, usage_repository::UsageRepository,
     },
     services::{
         notification_service::NotificationService, session_service::SessionService,
@@ -34,18 +34,21 @@ async fn start(dir: &TempDir, repository: &SessionRepository) -> SessionService 
     let settings = SettingsService::load(SettingsRepository::new(pool.clone()))
         .await
         .unwrap();
-    let notifications = Arc::new(NotificationService::new(Arc::new(settings)).0);
+    let settings = Arc::new(settings);
+    let notifications = Arc::new(NotificationService::new(settings.clone()).0);
     let usage = UsageService::new(UsageRepository::new(pool), notifications.clone()).into();
     let worktrees = WorktreeService::new(dir.path().join("worktrees")).into();
     SessionService::start(
         repository.clone(),
         worktrees,
         Arc::default(),
+        settings,
         usage,
         notifications,
     )
     .await
     .unwrap()
+    .0
 }
 
 fn session(path: &str) -> Session {
@@ -75,7 +78,11 @@ async fn history(repository: &SessionRepository, id: SessionId) -> Vec<SessionSt
 #[tokio::test]
 async fn keeps_sessions_after_reopening() {
     let dir = TempDir::new().unwrap();
-    let (first, second) = (session("/projects/café"), session("/projects/b"));
+    let first = session("/projects/café");
+    let second = Session {
+        parent_id: Some(first.id),
+        ..session("/projects/b")
+    };
     {
         let repository = open(&dir).await;
         repository.insert(&first).await.unwrap();
@@ -267,4 +274,36 @@ async fn does_not_resume_without_the_folder() {
         repository.list().await.unwrap()[0].status,
         SessionStatus::Stopped
     );
+}
+
+#[tokio::test]
+async fn keeps_the_report_and_the_plan_of_the_sessions() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let (parent, child) = (session("/a"), session("/b"));
+    repository.insert(&parent).await.unwrap();
+    repository.insert(&child).await.unwrap();
+
+    let report = Some((Outcome::Failed, "No access."));
+    repository.set_report(child.id, report).await.unwrap();
+    let found = repository.find(child.id).await.unwrap().unwrap();
+    assert_eq!(found.outcome, Some(Outcome::Failed));
+    assert_eq!(found.report.as_deref(), Some("No access."));
+    repository.set_report(child.id, None).await.unwrap();
+    assert_eq!(
+        repository.find(child.id).await.unwrap(),
+        Some(child.clone())
+    );
+
+    let path = dir.path().join("data").join("boughs.db");
+    let tasks = TaskRepository::new(database::open(&path).await.unwrap());
+    let first = tasks.insert(parent.id, "One", &[]).await.unwrap();
+    let second = tasks.insert(parent.id, "Two", &[first]).await.unwrap();
+    tasks.set_session(first, child.id).await.unwrap();
+    let plan = tasks.list(parent.id).await.unwrap();
+    assert_eq!((plan[0].id, plan[0].session_id), (first, Some(child.id)));
+    assert_eq!((plan[1].id, &*plan[1].depends_on), (second, &[first][..]));
+    assert_eq!(tasks.list(child.id).await.unwrap(), []);
+    tasks.delete(first).await.unwrap();
+    assert_eq!(tasks.list(parent.id).await.unwrap(), plan[1..]);
 }
