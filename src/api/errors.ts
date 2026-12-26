@@ -30,6 +30,8 @@ export interface ErrorDetails {
   Pty: string;
   Database: string;
   Update: string;
+  ThemeFile: string;
+  TerminalSettings: string;
   Internal: string;
 }
 
