@@ -74,6 +74,24 @@ impl WorktreeService {
         .await
     }
 
+    /// A repository as if it were a worktree that started from its own branch:
+    /// what changed in it is what is not in a commit.
+    pub async fn in_place(&self, repo_path: String) -> Result<Worktree, AppError> {
+        let git = self.git().await?;
+        blocking(move || {
+            require_folder(&repo_path)?;
+            let branch = git
+                .current_branch(&repo_path)?
+                .ok_or(AppError::DetachedHead)?;
+            Ok(Worktree {
+                path: repo_path,
+                base_branch: branch.clone(),
+                branch,
+            })
+        })
+        .await
+    }
+
     /// Current branch of each repository. `None` if it cannot be read, such as
     /// when the folder is gone.
     pub async fn current_branches(
