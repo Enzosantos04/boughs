@@ -18,7 +18,7 @@
 .option {
   position: relative;
   display: flex;
-  height: 30px;
+  height: calc(30px - 2 * var(--squeeze));
   align-items: center;
   gap: 6px;
   padding: 0 10px;
@@ -39,5 +39,5 @@
 }
 
 .soon {
-  font-size: 11px;
+  font-size: var(--text-small);
 }
