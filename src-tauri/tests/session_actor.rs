@@ -39,17 +39,20 @@ async fn service(dir: &TempDir) -> SessionService {
     let settings = SettingsService::load(SettingsRepository::new(pool.clone()))
         .await
         .unwrap();
-    let notifications = Arc::new(NotificationService::new(Arc::new(settings)).0);
+    let settings = Arc::new(settings);
+    let notifications = Arc::new(NotificationService::new(settings.clone()).0);
     let usage = UsageService::new(UsageRepository::new(pool.clone()), notifications.clone()).into();
     SessionService::start(
         SessionRepository::new(pool),
         worktrees,
         Arc::default(),
+        settings,
         usage,
         notifications,
     )
     .await
     .unwrap()
+    .0
 }
 
 fn shell(script: &str) -> pty::PtyProcess {
