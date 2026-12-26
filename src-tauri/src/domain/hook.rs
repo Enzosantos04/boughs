@@ -5,7 +5,7 @@ use crate::domain::usage::UsageWindow;
 
 const DETAIL_CHARS: usize = 200;
 /// Input fields that best describe a tool call, in order of preference.
-const DETAIL_FIELDS: [&str; 7] = [
+const DETAIL_FIELDS: [&str; 12] = [
     "command",
     "file_path",
     "notebook_path",
@@ -13,6 +13,11 @@ const DETAIL_FIELDS: [&str; 7] = [
     "url",
     "query",
     "description",
+    "prompt",
+    "message",
+    "reason",
+    "question",
+    "report",
 ];
 
 /// What reaches Boughs from a session.
@@ -41,7 +46,12 @@ pub enum HookEvent {
     PermissionRequested(ToolUse),
     /// Whether it worked or not.
     ToolFinished(ToolUse),
-    TurnFinished,
+    TurnFinished {
+        /// What the agent said at the end.
+        message: Option<String>,
+        /// What still runs in the background, in words.
+        background: Vec<String>,
+    },
     TurnFailed {
         reason: String,
     },
@@ -120,6 +130,10 @@ mod tests {
                 json!({ "questions": [{ "question": "Red?" }] })
             ),
             Some("Red?".into())
+        );
+        assert_eq!(
+            detail("Agent", json!({ "prompt": "Long", "description": "Short" })),
+            Some("Short".into())
         );
         assert_eq!(detail("ExitPlanMode", json!({})), None);
         assert_eq!(detail("Bash", Value::Null), None);
