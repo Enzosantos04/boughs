@@ -195,11 +195,14 @@ impl SessionService {
         self.shared.changed.subscribe()
     }
 
+    /// With `separate_copy`, it gets its own worktree and branch. Without it, or
+    /// without git, it works right in the folder.
     pub async fn create(
         &self,
         agent: AgentKind,
         prompt: Option<String>,
         folder: String,
+        separate_copy: bool,
         size: TerminalSize,
     ) -> Result<(Session, mpsc::Receiver<SessionEvent>), AppError> {
         if !agent.is_supported() {
@@ -208,12 +211,12 @@ impl SessionService {
 
         // Before the worktree, so a missing Claude leaves nothing to undo.
         let claude = self.claude.executable().await?;
-        let (repo_path, worktree) = if worktree_service::is_plain(&folder).await? {
-            // Without git there is no copy to make: it works right in the folder.
-            (self.worktrees.project(folder).await?.path, None)
-        } else {
+        let (repo_path, worktree) = if separate_copy && !worktree_service::is_plain(&folder).await?
+        {
             let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;
             (repo_path, Some(worktree))
+        } else {
+            (self.worktrees.project(folder).await?.path, None)
         };
         let session = Session::new(agent, prompt, repo_path.clone(), worktree);
         let events = self.open_new(claude, &session, repo_path, size).await?;
@@ -237,7 +240,10 @@ impl SessionService {
             ));
         }
         let parent = self.find(parent).await?;
-        let folder = parent.worktree.ok_or(AppError::NoWorktree)?.path;
+        let folder = parent.working_dir().to_string();
+        if worktree_service::is_plain(&folder).await? {
+            return Err(AppError::NoWorktree);
+        }
         let repo_path = parent.repo_path;
         let claude = self.claude.executable().await?;
         let worktree = self
@@ -379,8 +385,9 @@ impl SessionService {
     ) -> Result<mpsc::Receiver<SessionEvent>, AppError> {
         let is_child = session.parent_id.is_some();
         let settings = self.settings.current().await;
-        let starts_others = session.worktree.is_some()
-            && settings.orchestration
+        let starts_others = settings.orchestration
+            // The others need a branch to start from and to go back to.
+            && !worktree_service::is_plain(session.working_dir()).await?
             && self.level(session).await? < settings.orchestration_levels;
         // Opened by the user, it has nothing new to do.
         let owes_report = is_child && !matches!(conversation, Conversation::Resumed(None));
@@ -510,7 +517,7 @@ impl SessionService {
     }
 
     pub async fn diff(&self, id: SessionId) -> Result<Diff, AppError> {
-        let (_, worktree) = self.worktree(id).await?;
+        let worktree = self.changed(id).await?;
         self.worktrees.diff(worktree).await
     }
 
@@ -520,7 +527,7 @@ impl SessionService {
         path: String,
         old_path: Option<String>,
     ) -> Result<FileDiff, AppError> {
-        let (_, worktree) = self.worktree(id).await?;
+        let worktree = self.changed(id).await?;
         self.worktrees.file_diff(worktree, path, old_path).await
     }
 
@@ -551,9 +558,9 @@ impl SessionService {
                 child.background.join(", ")
             )));
         }
-        let (_, base) = self.worktree(parent).await?;
+        let base = self.find(parent).await?.working_dir().to_string();
         let (_, worktree) = self.worktree(id).await?;
-        self.merge_into(base.path, id, worktree, message).await?;
+        self.merge_into(base, id, worktree, message).await?;
         self.shared.dismiss(id);
         Ok(())
     }
@@ -596,6 +603,19 @@ impl SessionService {
             .find(id)
             .await?
             .ok_or(AppError::SessionNotFound)
+    }
+
+    /// What the diff of a session looks at. Without its own copy, it is all that
+    /// is not in a commit in the folder, no matter who changed it.
+    async fn changed(&self, id: SessionId) -> Result<Worktree, AppError> {
+        let session = self.find(id).await?;
+        if let Some(worktree) = session.worktree {
+            return Ok(worktree);
+        }
+        if worktree_service::is_plain(&session.repo_path).await? {
+            return Err(AppError::NoWorktree);
+        }
+        self.worktrees.in_place(session.repo_path).await
     }
 
     /// The repository and the worktree of a session.
