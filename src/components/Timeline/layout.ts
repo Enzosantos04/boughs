@@ -1,5 +1,6 @@
 import type { Session } from "../../api/sessions";
 import type { TimelineRange } from "../../api/settings";
+import { LANE_SIZES, START_DOTS, type LineSize } from "./sizes";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -34,8 +35,14 @@ const ROOMY = { first: 60, pitch: 100 };
 const COMPACT = { first: 32, pitch: 42 };
 /** Below this distance there is no room for the card of a session that needs the user. */
 const ROOMY_MIN_PITCH = 96;
-const OPEN = { first: 28, pitch: 34, selectedGap: 14, panelGap: 32, trunkGap: 40, minPanel: 280 };
+/**
+ * With a session open, the view moves along the lines until only their ends are
+ * left, and the panel takes the rest.
+ */
+const OPEN = { ends: 40, names: { share: 0.18, min: 176, max: 260 } };
 const MIN_TITLE_WIDTH = 220;
+/** How far from its time a line may start, to be seen apart from the others. */
+const MAX_SHIFT = 120;
 
 /** The line of a session. */
 export interface Line {
@@ -52,6 +59,8 @@ export interface Line {
 
 export interface Lane extends Line {
   y: number;
+  /** The line it leaves: the trunk or, if another session started it, that one. */
+  originY: number;
   height: number;
   /** Room for the name above the line. `null` puts it to the right of "Now". */
   titleWidth: number | null;
@@ -78,8 +87,14 @@ export interface TimelineLayout {
   lanes: Lane[];
   loops: Loop[];
   ticks: { x: number; time: number }[];
-  /** Where the open session's terminal goes. */
-  panel: { top: number; height: number } | null;
+  /** What changes with a session open. */
+  open: {
+    /** How far the view moves along the lines. */
+    shift: number;
+    /** Where the names end and the panel starts. */
+    namesEnd: number;
+    panelWidth: number;
+  };
 }
 
 interface LayoutInput {
@@ -101,25 +116,29 @@ export function computeLayout({
   now,
 }: LayoutInput): TimelineLayout {
   const nowX = Math.round(width - Math.min(376, Math.max(260, width * 0.294)));
+  const { share, min, max } = OPEN.names;
+  const names = Math.round(Math.min(max, Math.max(min, width * share)));
   const scale = createScale({ range, now, left: 0, nowX });
 
   // A merged session only gets a line of its own while it is open.
-  const ownLines = sessions.filter(({ id, mergedAt }) => !mergedAt || id === openId);
-  const openIndex = ownLines.findIndex(({ id }) => id === openId);
-  // The terminal needs the room of the loops.
-  const loops = openIndex >= 0 ? [] : placeLoops(sessions, scale);
-  const rows =
-    openIndex >= 0
-      ? openRows(ownLines.length, openIndex, height)
-      : closedRows(ownLines.length, height, Math.max(0, ...loops.map(({ row }) => row + 1)));
+  const ownLines = byOrigin(sessions.filter(({ id, mergedAt }) => !mergedAt || id === openId));
+  const hasOpenLine = ownLines.some(({ id }) => id === openId);
+  const loops = placeLoops(
+    sessions.filter(({ id }) => id !== openId),
+    scale,
+  );
+  const loopRows = Math.max(0, ...loops.map(({ row }) => row + 1));
+  const rows = placeRows(ownLines.length, height, loopRows);
 
-  const lanes = ownLines.map((session, index) => {
-    const line = placeLine(session, scale);
+  const originY = origins(ownLines, rows.ys, rows.trunkY);
+  const lines = placeLines(ownLines, scale, rows.compact ? "compact" : "roomy");
+  const lanes = lines.map((line, index) => {
     const titleWidth = nowX - line.startX - 48;
-    const hasTitle = (!rows.compact || index === openIndex) && titleWidth >= MIN_TITLE_WIDTH;
+    const hasTitle = !rows.compact && !hasOpenLine && titleWidth >= MIN_TITLE_WIDTH;
     return {
       ...line,
       y: rows.ys[index],
+      originY: originY[index],
       height: rows.pitch,
       titleWidth: hasTitle ? titleWidth : null,
     };
@@ -132,7 +151,38 @@ export function computeLayout({
     lanes,
     loops: loops.map(({ row, ...loop }) => ({ ...loop, y: rows.trunkY + first + row * pitch })),
     ticks: scale.ticks,
+    open: {
+      shift: nowX - OPEN.ends,
+      namesEnd: nowX + names,
+      panelWidth: width - OPEN.ends - names,
+    },
   };
+}
+
+/**
+ * Puts the sessions that another one started right under it, the newest first,
+ * each with its own. With that and the rest from the oldest to the newest, no
+ * line crosses another.
+ */
+export function byOrigin(sessions: Session[]) {
+  const ids = new Set(sessions.map(({ id }) => id));
+  const isChild = ({ parentId }: Session) => parentId !== null && ids.has(parentId);
+  const withChildren = (session: Session): Session[] => [
+    session,
+    ...sessions
+      .filter(({ parentId }) => parentId === session.id)
+      .reverse()
+      .flatMap(withChildren),
+  ];
+  return sessions.filter((session) => !isChild(session)).flatMap(withChildren);
+}
+
+/** Where each line starts from. `ys` has the position of each session. */
+export function origins(sessions: Session[], ys: number[], trunkY: number) {
+  return sessions.map(({ parentId }) => {
+    const parent = sessions.findIndex(({ id }) => id === parentId);
+    return parent >= 0 ? ys[parent] : trunkY;
+  });
 }
 
 export function createScale({
@@ -167,6 +217,29 @@ export function placeLine(session: Session, { left, nowX, toX }: Scale): Line {
   };
 }
 
+/**
+ * Lines of sessions that did not merge. One that has just started is already
+ * long enough to show its curve, and those that start together stay apart.
+ */
+export function placeLines(sessions: Session[], scale: Scale, size: LineSize): Line[] {
+  const { curve, dot } = LANE_SIZES[size];
+  const shortest = curve + dot + 12;
+  const apart = 2 * START_DOTS[size] + 4;
+  const newestFirst = [...sessions].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
+  const lines = new Map<string, Line>();
+  let limit = Infinity;
+  for (const session of newestFirst) {
+    const line = placeLine(session, scale);
+    const wanted = Math.min(line.startX, line.endX - shortest, limit);
+    const startX = Math.max(scale.left, line.startX - MAX_SHIFT, wanted);
+    lines.set(session.id, { ...line, startX });
+    limit = startX - apart;
+  }
+  return sessions.flatMap(({ id }) => lines.get(id) ?? []);
+}
+
 /** Where the agent worked and where the last status began, within the line. */
 function progress(
   { changes }: Session,
@@ -187,6 +260,8 @@ function progress(
 export function placeLoops(sessions: Session[], scale: Scale) {
   const rowEnds: number[] = [];
   return sessions.flatMap((session) => {
+    // Went back to the session that started it, not to the trunk.
+    if (session.parentId) return [];
     // Merged before the visible range.
     if (!session.mergedAt || scale.toX(Date.parse(session.mergedAt)) < scale.left) return [];
     const line = placeLine(session, scale);
@@ -201,7 +276,7 @@ function loopRoom(rows: number, { first, pitch, bottom }: Rows) {
   return rows > 0 ? first + (rows - 1) * pitch + bottom : TRUNK_BOTTOM;
 }
 
-function closedRows(count: number, available: number, loopRows: number) {
+function placeRows(count: number, available: number, loopRows: number) {
   const gaps = Math.max(count - 1, 1);
   const room = available - loopRoom(loopRows, LOOPS) - TRUNK_GAP - ROOMY.first;
   const fitting = Math.min(ROOMY.pitch, room / gaps);
@@ -211,23 +286,7 @@ function closedRows(count: number, available: number, loopRows: number) {
   const ys = Array.from({ length: count }, (_, index) => first + index * pitch);
   const bottom = loopRoom(loopRows, compact ? COMPACT_LOOPS : LOOPS);
   const height = Math.max(available, (ys.at(-1) ?? 0) + TRUNK_GAP + bottom);
-  return { ys, pitch, compact, height, trunkY: height - bottom, panel: null };
-}
-
-/** The other sessions shrink to make room for the terminal. */
-function openRows(count: number, openIndex: number, available: number) {
-  const { first, pitch, selectedGap, panelGap, trunkGap, minPanel } = OPEN;
-  const selectedY = first + openIndex * pitch + (openIndex > 0 ? selectedGap : 0);
-  const top = selectedY + panelGap;
-  const below = (count - 1 - openIndex) * pitch + trunkGap + TRUNK_BOTTOM;
-  const height = Math.max(available, top + minPanel + below);
-  const panel = { top, height: height - below - top };
-  const ys = Array.from({ length: count }, (_, index) => {
-    if (index < openIndex) return first + index * pitch;
-    if (index === openIndex) return selectedY;
-    return top + panel.height + (index - openIndex) * pitch;
-  });
-  return { ys, pitch, compact: true, height, trunkY: height - TRUNK_BOTTOM, panel };
+  return { ys, pitch, compact, height, trunkY: height - bottom };
 }
 
 /** Marks on round local times, such as 14:20 and 14:40. */
