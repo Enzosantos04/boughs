@@ -31,6 +31,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Diff and merge.** Review what each session changed, file by file, and merge it into your branch from the app. If there is a conflict, your folder goes back to how it was.
 - **Resume any time.** Ending a session or closing the app does not lose the conversation. Resume it in the same folder and branch.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
+- **Sessions that start sessions.** Ask one to split the work. It starts the others, answers them and merges their work into its own branch, and you review it all at once.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
 - **Several projects.** Switch between repositories while sessions keep running in the others.
 - **Local by design.** Sessions are stored in a SQLite file on your computer. Claude Code handles sign-in, and Boughs never reads your token.
@@ -41,7 +42,7 @@ These are screens from the app, with a made-up project.
 
 ### Session
 
-Select a session to open its terminal inside the timeline. The others shrink to make room. Here, Claude waits for permission to run the tests.
+Select a session to open its terminal. The view moves along the lines, and the other sessions stay next to it, with what each one is doing now. Here, Claude waits for permission to run the tests.
 
 ![An open session, with its terminal and details](docs/images/session.png)
 
@@ -122,9 +123,22 @@ Some details worth knowing:
 - A merged session can be resumed and merged again.
 - Merging a session, ending it or removing it from the list keeps its branch and worktree. To free up the space, open the settings and choose the worktrees to delete: the branch stays, and resuming the session brings the folder back. Boughs does not delete one with changes that are not in a commit.
 
+### Splitting work between sessions
+
+Ask for it in any session you start, such as "split this into three sessions". Claude does it with tools that Boughs gives it:
+
+- The new sessions start from the last commit of the one that created them, and show up on the timeline coming out of it. You can open and answer them like any other.
+- You do not have to watch. When one finishes, asks something or gets stuck, Boughs wakes the session that created it with a message. If you left something typed there, the message waits until you send or erase it.
+- When some work depends on other, Claude plans it as tasks and starts each one when it is ready.
+- Claude asks you before it starts, messages, denies, merges or ends a session, even in auto mode. You can choose not to be asked again for a tool. Each session uses your plan.
+- Their work goes back to the branch of the session that created them. Your folder only changes when you merge that one.
+- A session created by another can create more, up to four levels.
+
+You can turn this off or choose fewer levels in the settings.
+
 ### Settings
 
-Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
+Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, whether sessions can start others, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
 
 ### Updates
 
@@ -174,6 +188,7 @@ Boughs never reads your credentials.
 - [x] Updates from inside the app
 - [x] Installer for macOS
 - [x] Installer for Windows
+- [x] Sessions that start and follow others
 - [ ] Installer for Linux
 - [ ] Codex and OpenCode
 
