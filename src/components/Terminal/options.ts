@@ -1,6 +1,6 @@
 import type { ITerminalOptions } from "@xterm/xterm";
 import type { TerminalColors, TerminalLook } from "../../api/settings";
-import { mix } from "../../theme/color";
+import { contrast, mix, READABLE } from "../../theme/color";
 import { terminalColors, themeVariables, type Theme } from "../../theme/themes";
 
 /** The ones the terminal shows, from the theme or its own. */
@@ -62,8 +62,15 @@ export function terminalOptions(look: TerminalLook, theme: Theme): ITerminalOpti
 
 /** The CSS variables of what goes around the text. */
 export function terminalVariables(look: TerminalLook, theme: Theme): Record<`--${string}`, string> {
+  const under = background(look, theme);
+  const { text, textMuted, removed, terminal, border } = theme.colors;
+  // What is around the terminal has the texts of the theme. If they get lost in its
+  // background, such as a light one in a dark app, that part stays in the theme.
+  const blends = [text, textMuted, removed].every((color) => contrast(color, under) >= READABLE);
   return {
-    "--terminal-background": background(look, theme),
+    "--terminal-background": under,
+    "--terminal-frame": blends ? under : terminal,
+    "--terminal-edge": blends ? themeVariables(theme)["--color-grid"] : border,
     "--terminal-padding": `${look.padding}px`,
   };
 }
