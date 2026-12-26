@@ -12,6 +12,10 @@ export interface Settings {
   timelineRange: TimelineRange;
   /** Whether the footer shows the usage. */
   showUsage: boolean;
+  /** Whether a session gets the tools to start others. */
+  orchestration: boolean;
+  /** From 1 to 4. With 1, the sessions that others started start no more. */
+  orchestrationLevels: number;
 }
 
 export function getSettings() {
