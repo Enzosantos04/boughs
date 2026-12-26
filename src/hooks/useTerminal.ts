@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { TerminalInstance } from "../components/Terminal/terminals";
+import { refreshTerminal, type TerminalInstance } from "../components/Terminal/terminals";
 
 /** Waits for the window drag to settle: every resize makes Claude redraw the screen. */
 const RESIZE_DELAY_MS = 100;
@@ -15,7 +15,7 @@ export function useTerminal(terminal: TerminalInstance) {
     const { xterm, fit, host } = terminal;
     container.append(host);
     if (!xterm.element) xterm.open(host);
-    fit.fit();
+    refreshTerminal(terminal);
     xterm.focus();
 
     let timer: number | undefined;

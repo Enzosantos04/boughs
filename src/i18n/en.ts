@@ -399,6 +399,16 @@ export const en = {
     "Bright cyan",
     "Bright white",
   ],
+  chooseTerminalFile: "Choose the file",
+  /** A made-up conversation, with what Claude Code prints around it. */
+  terminalConversation: {
+    request: "Add shipping to the total",
+    reply: "The total only counts the products. I’ll add the shipping.",
+    changed: "Added 1 line, removed 1 line",
+    tests: ["adds shipping to the total", "warns when the ZIP code does not exist"],
+    done: "Done. The total now includes shipping, in",
+  },
+  terminalColorsNotImported: "The colors did not come, so yours stay the same.",
 };
 
 export type Text = typeof en;

@@ -1,0 +1,65 @@
+.view {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.main {
+  min-height: 0;
+  flex: 1;
+  padding: 28px 11% 32px;
+  overflow: hidden auto;
+}
+
+.error {
+  margin-bottom: 16px;
+  color: var(--color-danger);
+  user-select: text;
+}
+
+.columns {
+  display: grid;
+  align-items: start;
+  gap: 40px;
+  grid-template-columns: minmax(0, 440fr) minmax(0, 520fr);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* All the same height, with a switch or with a button. */
+.options section > div {
+  min-height: 38px;
+}
+
+/* The example stays in sight while the user goes through the options. */
+.result {
+  position: sticky;
+  top: 0;
+}
+
+.version {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logo {
+  width: 16px;
+  height: 16px;
+  opacity: 0.6;
+}
+
+@media (width < 1000px) {
+  .main {
+    padding-right: 5%;
+    padding-left: 5%;
+  }
+
+  .columns {
+    gap: 32px;
+  }
+}

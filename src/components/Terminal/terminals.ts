@@ -1,6 +1,6 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { SerializeAddon } from "@xterm/addon-serialize";
-import { Terminal as Xterm } from "@xterm/xterm";
+import { Terminal as Xterm, type ITerminalOptions } from "@xterm/xterm";
 import { resizeSession, writeSession } from "../../api/sessions";
 
 /**
@@ -19,23 +19,31 @@ export interface TerminalInstance {
 
 const terminals = new Map<string, TerminalInstance>();
 
-export function createTerminal(): TerminalInstance {
-  const styles = getComputedStyle(document.documentElement);
-  const color = (name: string) => styles.getPropertyValue(name).trim();
+/** The look of all of them. `useTerminalLook` sets it before the first one is created. */
+let options: ITerminalOptions = {};
 
+export function setTerminalOptions(next: ITerminalOptions) {
+  options = next;
+  for (const terminal of terminals.values()) {
+    if (terminal.host.isConnected) refreshTerminal(terminal);
+  }
+}
+
+/**
+ * Only for one on screen: the others wait until they are shown, because without a size
+ * they cannot fit. xterm ignores what did not change, and so does the process.
+ */
+export function refreshTerminal({ xterm, fit }: TerminalInstance) {
+  xterm.options = options;
+  fit.fit();
+}
+
+export function createTerminal(): TerminalInstance {
   const xterm = new Xterm({
     cols: 100,
     rows: 30,
     scrollback: 10_000,
-    fontFamily: color("--font-mono"),
-    fontSize: 12,
-    lineHeight: 1.2,
-    theme: {
-      background: color("--color-terminal"),
-      foreground: color("--color-text"),
-      cursor: color("--color-accent"),
-      selectionBackground: color("--color-selection"),
-    },
+    ...options,
   });
   const fit = new FitAddon();
   xterm.loadAddon(fit);

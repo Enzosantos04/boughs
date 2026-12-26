@@ -435,4 +435,14 @@ export const pt: Text = {
     "Ciano vivo",
     "Branco vivo",
   ],
+  chooseTerminalFile: "Escolher o arquivo",
+  /** A made-up conversation, with what Claude Code prints around it. */
+  terminalConversation: {
+    request: "Some o frete no total",
+    reply: "O total só conta os produtos. Vou somar o frete.",
+    changed: "1 linha adicionada, 1 removida",
+    tests: ["soma o frete no total", "avisa quando o CEP não existe"],
+    done: "Pronto. O total agora inclui o frete, em",
+  },
+  terminalColorsNotImported: "As cores não vieram, então as suas continuam iguais.",
 };
