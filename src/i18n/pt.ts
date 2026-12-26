@@ -43,7 +43,7 @@ export const pt: Text = {
     Pty: (reason) => `O terminal falhou: ${reason}`,
     Database: (reason) => `O banco de dados falhou: ${reason}`,
     Update: (reason) => `Não foi possível atualizar o Boughs: ${reason}`,
-    ThemeFile: (reason) => `Não foi possível usar o arquivo do tema: ${reason}`,
+    ThemeFile: (reason) => `Não foi possível usar o tema: ${reason}`,
     TerminalSettings: (reason) =>
       `Não foi possível ler as configurações do outro terminal: ${reason}`,
     Internal: (reason) => `Erro interno: ${reason}`,
