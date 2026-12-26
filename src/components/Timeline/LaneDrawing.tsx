@@ -1,36 +1,53 @@
+import { useIsNew } from "../../hooks/useIsNew";
 import type { Line } from "./layout";
 import styles from "./lines.module.css";
 import { LANE_SIZES, START_DOTS, type LineSize } from "./sizes";
 
 interface LaneDrawingProps {
   lane: Line & { y: number };
-  trunkY: number;
+  /** The line it leaves: the trunk or the one of another session. */
+  originY: number;
   /** Where the visible range starts. */
   left?: number;
   size: LineSize;
   /** Draws a larger end. */
   highlighted: boolean;
+  /** Its turn is over, but it goes on when the sessions that it started finish. */
+  waiting?: boolean;
 }
 
 export function LaneDrawing({
   lane: { session, y, startX, endX, startVisible, working, statusX },
-  trunkY,
+  originY,
   left = 0,
   size,
   highlighted,
+  waiting = false,
 }: LaneDrawingProps) {
+  const isNew = useIsNew(session.createdAt);
   const { curve, dot, thickness } = LANE_SIZES[size];
   const radius = Math.min(curve, endX - startX);
   const curveEnd = startVisible ? startX + radius : left;
+  // The trunk is below, and the session that started this one, above.
+  const bend = originY > y ? y + radius : y - radius;
   const path = startVisible
-    ? `M${startX} ${trunkY}V${y + radius}Q${startX} ${y} ${startX + radius} ${y}H${endX}`
+    ? `M${startX} ${originY}V${bend}Q${startX} ${y} ${startX + radius} ${y}H${endX}`
     : `M${left} ${y}H${endX}`;
   const cross = dot * 0.4;
+  const { status } = session;
+  const isTurning = status === "Starting" || status === "Working" || waiting;
+  const endRadius = highlighted ? Math.min(10, dot * 1.5) : dot;
 
   return (
-    <g data-status={session.status} data-merged={session.mergedAt ? true : undefined}>
-      <path className={styles.line} d={path} />
-      {session.status === "Failed" && (
+    <g
+      data-status={status}
+      data-merged={session.mergedAt ? true : undefined}
+      data-new={isNew || undefined}
+      data-waiting={waiting || undefined}
+    >
+      {/* With a length of 1, so that the animation that draws it does not measure it. */}
+      <path className={styles.line} d={path} pathLength={1} />
+      {status === "Failed" && (
         <path className={styles.failedLine} d={`M${Math.max(statusX, curveEnd)} ${y}H${endX}`} />
       )}
       {working.map(({ from, to }, index) => {
@@ -47,20 +64,35 @@ export function LaneDrawing({
         );
       })}
       {startVisible && (
-        <circle className={styles.dot} cx={startX} cy={trunkY} r={START_DOTS[size]} />
+        <circle className={styles.dot} cx={startX} cy={originY} r={START_DOTS[size]} />
       )}
-      <circle
-        className={styles.end}
-        cx={endX}
-        cy={y}
-        r={highlighted ? Math.min(10, dot * 1.5) : dot}
-      />
-      {session.status === "Failed" && (
+      {status === "NeedsYou" && (
+        <circle className={styles.call} cx={endX} cy={y} r={endRadius} />
+      )}
+      {isTurning ? (
+        <Spinner x={endX} y={y} radius={endRadius} />
+      ) : (
+        <circle className={styles.end} cx={endX} cy={y} r={endRadius} />
+      )}
+      {status === "Failed" && (
         <path
           className={styles.cross}
           d={`M${endX - cross} ${y - cross}l${2 * cross} ${2 * cross}m0 ${-2 * cross}l${-2 * cross} ${2 * cross}`}
         />
       )}
+    </g>
+  );
+}
+
+/** The end of a line that is still growing. */
+function Spinner({ x, y, radius }: { x: number; y: number; radius: number }) {
+  return (
+    <g className={styles.spinner}>
+      {/* Keeps the lines behind it away from the ring. */}
+      <circle className={styles.halo} cx={x} cy={y} r={radius + 3} />
+      <circle className={styles.track} cx={x} cy={y} r={radius} />
+      <circle className={styles.ring} cx={x} cy={y} r={radius} pathLength={100} />
+      <circle className={styles.core} cx={x} cy={y} r={radius * 0.42} />
     </g>
   );
 }
