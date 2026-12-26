@@ -11,6 +11,7 @@ import type {
   TextSize,
 } from "../../api/settings";
 import { Button } from "../../components/Button/Button";
+import { FontPicker } from "../../components/FontPicker/FontPicker";
 import { Footer } from "../../components/Footer/Footer";
 import { Segmented } from "../../components/Segmented/Segmented";
 import { Row, Section, SettingsHeader } from "../../components/SettingsLayout/SettingsLayout";
@@ -126,6 +127,14 @@ export function AppearanceView({
             </Row>
           </Section>
           <Section title={text.textAndSpace}>
+            <Row label={text.appFont}>
+              <FontPicker
+                label={text.appFont}
+                defaultLabel={text.systemFont}
+                value={appearance.font}
+                onChange={(font) => change({ font })}
+              />
+            </Row>
             <Row label={text.textSize}>
               <Segmented
                 label={text.textSize}
