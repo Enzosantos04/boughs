@@ -35,7 +35,10 @@ export interface DiffLine {
   text: string;
 }
 
-/** What the session changed since it left its base branch, committed or not. */
+/**
+ * What the session changed since it left its base branch, committed or not.
+ * Without its own copy, all that is not in a commit in the folder.
+ */
 export function getDiff(id: string) {
   return invoke<Diff>("get_diff", { id });
 }
