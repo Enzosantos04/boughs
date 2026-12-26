@@ -36,6 +36,9 @@ pub enum AppError {
     NoWorktree,
     #[error("The agent is still working. Wait for it to finish and try again.")]
     AgentBusy,
+    /// Only for the agents, about a tool of Boughs.
+    #[error("{0}")]
+    Refused(String),
     #[error("Write a message for the commit.")]
     CommitMessageMissing,
     #[error("There is nothing to merge.")]
