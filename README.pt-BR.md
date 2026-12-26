@@ -33,6 +33,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
 - **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
+- **Do seu jeito.** Sete temas, claros e escuros, e um editor para criar o seu. Cada sessão pode ter a própria cor.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
 - **Tudo no seu computador.** As sessões ficam em um arquivo SQLite local. O login é feito pelo Claude Code, e o Boughs nunca lê o seu token.
 
@@ -143,6 +144,12 @@ Dá para desligar ou escolher menos níveis nas configurações.
 ### Configurações
 
 Abra pela engrenagem ou com `Cmd+,`. Você escolhe o idioma, inglês ou português, os avisos, se as sessões podem criar outras, quanto tempo a linha do tempo mostra e se o uso aparece no rodapé. Também vê qual Claude Code e qual Git estão em uso e quanto espaço os worktrees ocupam.
+
+Em **Aparência**, você escolhe um tema para quando o sistema está claro e outro para quando está escuro, ou sempre o mesmo. Também dá para:
+
+- Criar um tema a partir de qualquer outro, com uma prévia ao vivo e um aviso quando uma cor é difícil de ler. Exporte para um arquivo, para compartilhar, ou importe um.
+- Dar uma cor para a linha de cada sessão e escolher a espessura das linhas, a cor dos botões principais, a fonte, o tamanho do texto e a densidade.
+- Ajustar o terminal: cores, fonte, cursor e margem. O Boughs pode copiar tudo isso do Ghostty ou do Warp, e só lê os arquivos deles. Os temas que já vêm com o Warp não podem ser copiados, só os que você adicionou a ele.
 
 ### Atualizações
 
