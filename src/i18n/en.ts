@@ -394,6 +394,7 @@ export const en = {
     tests: ["adds shipping to the total", "warns when the ZIP code does not exist"],
     done: "Done. The total now includes shipping, in",
   },
+  terminalColorsNotImported: "The colors did not come, so yours stay the same.",
 };
 
 export type Text = typeof en;
