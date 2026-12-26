@@ -1,7 +1,9 @@
+import type { LineWidth } from "../../api/settings";
 import { useIsNew } from "../../hooks/useIsNew";
+import { useSettings } from "../../hooks/useSettings";
 import type { Line } from "./layout";
 import styles from "./lines.module.css";
-import { LANE_SIZES, START_DOTS, type LineSize } from "./sizes";
+import { IDLE_THICKNESS, LANE_SIZES, LINE_SCALES, START_DOTS, type LineSize } from "./sizes";
 
 interface LaneDrawingProps {
   lane: Line & { y: number };
@@ -14,6 +16,8 @@ interface LaneDrawingProps {
   highlighted: boolean;
   /** Its turn is over, but it goes on when the sessions that it started finish. */
   waiting?: boolean;
+  /** The choice of the user, if it is not set. */
+  lineWidth?: LineWidth;
 }
 
 export function LaneDrawing({
@@ -23,9 +27,14 @@ export function LaneDrawing({
   size,
   highlighted,
   waiting = false,
+  lineWidth,
 }: LaneDrawingProps) {
   const isNew = useIsNew(session.createdAt);
-  const { curve, dot, thickness } = LANE_SIZES[size];
+  const { appearance } = useSettings();
+  const scale = LINE_SCALES[lineWidth ?? appearance.lineWidth];
+  const { curve, dot } = LANE_SIZES[size];
+  const thickness = LANE_SIZES[size].thickness * scale;
+  const idleThickness = IDLE_THICKNESS * scale;
   const radius = Math.min(curve, endX - startX);
   const curveEnd = startVisible ? startX + radius : left;
   // The trunk is below, and the session that started this one, above.
@@ -46,9 +55,13 @@ export function LaneDrawing({
       data-waiting={waiting || undefined}
     >
       {/* With a length of 1, so that the animation that draws it does not measure it. */}
-      <path className={styles.line} d={path} pathLength={1} />
+      <path className={styles.line} strokeWidth={idleThickness} d={path} pathLength={1} />
       {status === "Failed" && (
-        <path className={styles.failedLine} d={`M${Math.max(statusX, curveEnd)} ${y}H${endX}`} />
+        <path
+          className={styles.failedLine}
+          strokeWidth={idleThickness}
+          d={`M${Math.max(statusX, curveEnd)} ${y}H${endX}`}
+        />
       )}
       {working.map(({ from, to }, index) => {
         // The round ends go past the points by half the thickness.
