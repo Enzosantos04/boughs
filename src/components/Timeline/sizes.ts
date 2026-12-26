@@ -1,3 +1,5 @@
+import type { LineWidth } from "../../api/settings";
+
 /** `mini` is for several projects on the same screen. */
 export type LineSize = "roomy" | "compact" | "mini";
 
@@ -20,5 +22,11 @@ export const LOOP_SIZES: Record<LineSize, Size> = {
   compact: { curve: 14, dot: 8, thickness: 5 },
   mini: { curve: 9, dot: 6, thickness: 4 },
 };
+
+/** Of every line, from the sizes above. */
+export const LINE_SCALES: Record<LineWidth, number> = { thin: 0.5, medium: 0.75, thick: 1 };
+
+/** Between the parts where the agent works. */
+export const IDLE_THICKNESS = 2;
 
 export const START_DOTS: Record<LineSize, number> = { roomy: 7, compact: 7, mini: 4.5 };
