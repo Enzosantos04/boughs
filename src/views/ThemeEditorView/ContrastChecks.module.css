@@ -49,7 +49,7 @@
 
 .letters {
   color: var(--sample);
-  font-size: 17px;
+  font-size: calc(var(--text-body) + 5px);
 }
 
 .code {
