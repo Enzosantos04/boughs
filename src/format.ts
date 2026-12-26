@@ -32,7 +32,7 @@ export function errorMessage(error: unknown) {
   return translate?.(error.detail) ?? error.message;
 }
 
-function isAppError(error: unknown): error is AppError<keyof ErrorDetails> {
+export function isAppError(error: unknown): error is AppError<keyof ErrorDetails> {
   return typeof error === "object" && error !== null && "kind" in error;
 }
 
