@@ -34,8 +34,9 @@ async fn remembers_the_projects_the_user_opened() {
         // Only looking at it does not count.
         service.find(folder(&first)).await.unwrap();
 
-        let plain = TempDir::new().unwrap();
-        let refused = service.open(folder(&plain)).await;
+        let broken = TempDir::new().unwrap();
+        std::fs::create_dir(broken.path().join(".git")).unwrap();
+        let refused = service.open(folder(&broken)).await;
         assert!(matches!(refused, Err(AppError::NotARepository(_))));
     }
 
@@ -61,4 +62,29 @@ async fn remembers_the_projects_the_user_opened() {
     service.open(folder(&first)).await.unwrap();
     drop(second);
     assert_eq!(list().await, [other, (second_path, None)]);
+}
+
+#[tokio::test]
+async fn opens_a_folder_without_git() {
+    let (data, plain) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let repo = repository();
+    let (service, _) = open(&data).await;
+    let folder = |dir: &TempDir| dir.path().to_str().unwrap().to_string();
+    let opened = service.open(folder(&plain)).await.unwrap();
+    assert_eq!((opened.path, opened.branch), (folder(&plain), None));
+    service.open(folder(&repo)).await.unwrap();
+
+    let list = async || {
+        let projects = service.list().await.unwrap();
+        let summary = projects
+            .into_iter()
+            .map(|item| (item.branch, item.is_plain));
+        summary.collect::<Vec<_>>()
+    };
+    let main = (Some("main".to_string()), false);
+    assert_eq!(list().await, [main.clone(), (None, true)]);
+
+    // One that is gone is not a folder without git.
+    drop(plain);
+    assert_eq!(list().await, [main, (None, false)]);
 }
