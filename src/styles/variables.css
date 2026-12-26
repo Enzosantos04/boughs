@@ -31,6 +31,21 @@
   --radius: 6px;
   --radius-large: 12px;
 
+  /* The thick line of a session at work. Each session sets its own if the user wants so. */
+  --color-working: #ecebe7;
+  --color-loop: #6a6a69;
+  --color-loop-working: #858480;
+  --color-button: #ecebe7;
+  --color-button-hover: #ffffff;
+  --color-on-button: #111112;
+  /* Over a line or a row, on any background. */
+  --color-hover: rgb(236 235 231 / 4%);
+  --color-active: rgb(236 235 231 / 6%);
+
+  --text-small: 11px;
+  --text-body: 12px;
+  --text-title: 13px;
+
   --font-ui: system-ui, sans-serif;
   --font-mono: Menlo, ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
 }
