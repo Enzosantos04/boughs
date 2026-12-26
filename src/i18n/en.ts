@@ -94,11 +94,18 @@ export const en = {
   untitled: "Untitled session",
   noSessions: "No sessions yet",
   noSessionsHintPlain: "This folder has no git, so they all work right in it.",
-  noSessionsHint: "Each one gets its own branch and its own copy of the project.",
+  noSessionsHint: "They work in your folder, or each one in its own copy. You choose.",
   collapse: "Collapse",
   legendWorking: "working",
   legendIdle: "idle",
 
+  whereToWork: "Where to work",
+  inFolder: "In the project folder",
+  inCopy: "In a separate copy",
+  inFolderHint: "Changes your files directly and takes no extra space.",
+  inCopyHint: "On its own branch, to merge later. Takes extra space.",
+  folderDiffHint:
+    "All that is not in a commit in your folder, no matter who changed it. There is nothing to merge.",
   startsInFolder: "The session starts here, right in the folder",
   plainFolderHint:
     "This folder has no git. The session changes your files directly, with no copy, diff or merge.",
@@ -147,7 +154,7 @@ export const en = {
 
   welcome: "Many agents,\none timeline.",
   welcomeHint:
-    "Give each agent a task and follow them all in one place. Each session works in its own copy of the project, and your folder only changes when you merge.",
+    "Give each agent a task and follow them all in one place. They work in your folder, or in a copy of the project that you review and merge.",
   found: "found",
   dragProject: "Drag a project folder here",
   anyFolder: "Any folder works. Without git, sessions change it directly.",
@@ -196,7 +203,7 @@ export const en = {
   sessions: "Sessions",
   orchestration: "Let sessions start others",
   orchestrationHint:
-    "Ask one to split the work. It starts from its own branch and merges the results there, asking you first. Applies to sessions opened from now on.",
+    "Ask one to split the work. The new ones get a copy each, start from its branch and go back to it, asking you first. Applies to sessions opened from now on.",
   orchestrationLevels: "Levels",
   orchestrationLevelsHint:
     "With 1, only the sessions you start can start others. With more, the ones they start can too.",
