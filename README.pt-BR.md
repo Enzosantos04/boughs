@@ -25,7 +25,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 ## Recursos
 
-- **Sessões isoladas.** Cada sessão tem o seu worktree e a sua branch, criados a partir do último commit da branch atual.
+- **Sessões isoladas.** Cada sessão tem o seu worktree e a sua branch, criados a partir do último commit da branch atual. Uma pasta sem git também serve, só que sem isolamento: as sessões mudam os arquivos direto nela.
 - **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
 - **Status ao vivo.** O Claude Code avisa o Boughs quando está trabalhando, esperando você ou quando terminou. O traço grosso mostra que ele está trabalhando, e uma sessão que precisa de você ganha destaque.
 - **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
@@ -54,7 +54,7 @@ Descreva a tarefa e escolha o agente. A linha do tempo mostra de onde a sessão 
 
 ### Primeiro uso
 
-Escolha um repositório git para começar.
+Escolha uma pasta para começar.
 
 ![A tela de primeiro uso, que pede a pasta de um projeto](docs/images/first-run.png)
 
@@ -64,8 +64,8 @@ Escolha um repositório git para começar.
 
 | Ferramenta | Versão |
 | --- | --- |
-| [Claude Code](https://code.claude.com/docs) | 2.1.335 ou mais nova, com o login já feito |
-| Git | Qualquer versão recente |
+| [Claude Code](https://code.claude.com/docs) | 2.1.335 ou mais nova. O Boughs pode instalar e abrir o login |
+| Git | Qualquer versão recente. Sem ele, só funcionam as pastas sem git |
 
 ### Instalar
 
@@ -108,7 +108,7 @@ O Boughs é desenvolvido e usado no macOS. No Linux, ele compila e passa em todo
 
 ## Como funciona
 
-1. Você escolhe um repositório e inicia uma sessão. Na primeira vez, o Boughs avisa se o Claude Code ou o Git não foi encontrado.
+1. Você escolhe uma pasta e inicia uma sessão. Se o Claude Code não estiver instalado ou for antigo demais, um botão roda o [instalador oficial](https://code.claude.com/docs/en/setup) ou atualiza.
 2. O Boughs cria uma branch, como `corrige-o-formulário-de-login`, e um worktree para ela na pasta de dados do app.
 3. O Claude Code abre nesse worktree. Na primeira vez, ele pode perguntar se você confia no repositório.
 4. O agente trabalha ali. A sua pasta e a sua branch atual não são alteradas.
@@ -118,6 +118,7 @@ Alguns detalhes importantes:
 
 - Mudanças sem commit na sua pasta não são copiadas para a sessão.
 - Arquivos ignorados pelo git, como `.env` e `node_modules`, também não são copiados.
+- Em uma pasta sem git não há worktree, branch, diff nem merge, e uma sessão não cria outras. Duas sessões nela podem mudar os mesmos arquivos. Se você rodar `git init` e fizer um commit, as próximas ganham a própria cópia.
 - Portas e bancos de dados são os mesmos para todas as sessões. Só os arquivos ficam isolados.
 - Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
 - Uma sessão que já passou pelo merge pode ser retomada e passar por outro.
