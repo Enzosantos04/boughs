@@ -430,4 +430,5 @@ export const pt: Text = {
     tests: ["soma o frete no total", "avisa quando o CEP não existe"],
     done: "Pronto. O total agora inclui o frete, em",
   },
+  terminalColorsNotImported: "As cores não vieram, então as suas continuam iguais.",
 };
