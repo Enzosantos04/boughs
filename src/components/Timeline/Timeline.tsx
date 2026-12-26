@@ -73,9 +73,10 @@ export function Timeline({
   // The panel covers what goes past it.
   const right = isOpen && size && layout ? size.width - layout.open.namesEnd : 0;
   const merged = sessions.filter(({ mergedAt }) => mergedAt);
-  // One that another session started goes back to it, not to the trunk.
+  // One that another session started goes back to it, not to the trunk, and one
+  // without its own copy has nothing to merge.
   const returning =
-    reviewing && sessions.some(({ id, parentId }) => id === openId && !parentId);
+    reviewing && sessions.some(({ id, parentId, worktree }) => id === openId && !parentId && worktree);
 
   return (
     <div
