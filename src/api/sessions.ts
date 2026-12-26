@@ -54,6 +54,10 @@ export interface Session {
   activity: Activity | null;
   /** Error code of the last turn, if it failed. */
   failure: string | null;
+  /** The session that started this one. `null` if it was the user. */
+  parentId: string | null;
+  /** Another session started it, and `attachSession` was not called yet. */
+  awaitingTerminal: boolean;
 }
 
 export interface SessionExit {
@@ -78,7 +82,7 @@ interface CreateSessionInput extends TerminalConnection {
   repoPath: string;
 }
 
-interface ResumeSessionInput extends TerminalConnection {
+interface OpenSessionInput extends TerminalConnection {
   id: string;
 }
 
@@ -88,8 +92,13 @@ export function createSession({ onOutput, onExit, ...input }: CreateSessionInput
 }
 
 /** Opens a session that has ended, with its conversation. */
-export function resumeSession({ onOutput, onExit, ...input }: ResumeSessionInput) {
+export function resumeSession({ onOutput, onExit, ...input }: OpenSessionInput) {
   return invoke<void>("resume_session", { ...input, ...channels({ onOutput, onExit }) });
+}
+
+/** Shows a session that another one started. Its output comes since the beginning. */
+export function attachSession({ onOutput, onExit, ...input }: OpenSessionInput) {
+  return invoke<void>("attach_session", { ...input, ...channels({ onOutput, onExit }) });
 }
 
 function channels({ onOutput, onExit }: Omit<TerminalConnection, "size">) {
