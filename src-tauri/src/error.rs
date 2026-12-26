@@ -24,6 +24,8 @@ pub enum AppError {
         "Claude Code {found} is installed, but Boughs needs {minimum} or newer. Run `claude update`."
     )]
     ClaudeOutdated { found: String, minimum: String },
+    #[error("Could not install Claude Code: {0}")]
+    ClaudeInstall(String),
     #[error("Could not read the Claude Code version: {0}")]
     ClaudeVersion(String),
     #[error("The folder must be a git repository. Git said: {0}")]
