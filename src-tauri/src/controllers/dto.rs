@@ -114,6 +114,8 @@ pub struct SessionDto {
     changes: Vec<StatusChangeDto>,
     activity: Option<ActivityDto>,
     failure: Option<String>,
+    parent_id: Option<SessionId>,
+    awaiting_terminal: bool,
 }
 
 impl From<SessionOverview> for SessionDto {
@@ -133,6 +135,8 @@ impl From<SessionOverview> for SessionDto {
             changes: overview.changes.into_iter().map(Into::into).collect(),
             activity: overview.activity.map(Into::into),
             failure: overview.failure,
+            parent_id: session.parent_id,
+            awaiting_terminal: overview.awaiting_terminal,
         }
     }
 }
