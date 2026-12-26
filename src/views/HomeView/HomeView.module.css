@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   padding: 0 16px;
-  margin-bottom: 48px;
+  margin-bottom: calc(48px - 6 * var(--squeeze));
 }
 
 .logo {
@@ -26,7 +26,7 @@
 
 .title {
   margin-right: 12px;
-  font-size: 28px;
+  font-size: var(--text-heading);
   font-weight: 600;
 }
 
@@ -78,7 +78,7 @@
 .projects {
   padding-left: 16px;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: var(--text-title);
   font-weight: 600;
 }
 
