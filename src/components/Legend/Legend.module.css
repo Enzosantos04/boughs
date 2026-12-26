@@ -7,17 +7,16 @@
 
 .working::before,
 .idle::before {
+  height: var(--thickness);
   background: var(--color-text-muted);
   content: "";
 }
 
 .working::before {
   width: 30px;
-  height: 6px;
   border-radius: 3px;
 }
 
 .idle::before {
   width: 26px;
-  height: 2px;
 }
