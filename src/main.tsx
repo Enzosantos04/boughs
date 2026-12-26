@@ -3,8 +3,10 @@ import { createRoot } from "react-dom/client";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getSettings } from "./api/settings";
+import { listThemes } from "./api/themes";
 import { App } from "./App";
 import { settingsKey } from "./hooks/useSettings";
+import { themesKey } from "./hooks/useThemes";
 import { setLanguage } from "./i18n";
 import "@xterm/xterm/css/xterm.css";
 import "./styles/variables.css";
@@ -26,9 +28,14 @@ const queryClient = new QueryClient({
   },
 });
 
-/** The settings come first: they tell the language of the first screen. */
+/** The settings come first: they tell the language and the theme of the first screen. */
 async function start() {
-  const settings = await queryClient.fetchQuery({ queryKey: settingsKey, queryFn: getSettings });
+  const [settings, themes] = await Promise.all([
+    queryClient.fetchQuery({ queryKey: settingsKey, queryFn: getSettings }),
+    // Without the themes of the user, the app still opens, in one of its own.
+    listThemes().catch(() => []),
+  ]);
+  queryClient.setQueryData(themesKey, themes);
   setLanguage(settings.language);
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
