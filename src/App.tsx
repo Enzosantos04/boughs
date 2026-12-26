@@ -2,6 +2,7 @@ import { Activity } from "react";
 import { ActiveSessionProvider } from "./context/ActiveSessionContext";
 import { ProjectProvider, useProjectSelection } from "./context/ProjectContext";
 import { SettingsProvider, useSettingsScreen } from "./context/SettingsContext";
+import { useAttachTerminals } from "./hooks/useAttachTerminals";
 import { useProjects } from "./hooks/useProjects";
 import { useSessions, useSessionUpdates } from "./hooks/useSessions";
 import { useSettings } from "./hooks/useSettings";
@@ -26,6 +27,7 @@ export function App() {
 
 function Screens() {
   useSessionUpdates();
+  useAttachTerminals();
   useUsageUpdates();
   const { language } = useSettings();
   const { isOpen, openSettings, closeSettings } = useSettingsScreen();
