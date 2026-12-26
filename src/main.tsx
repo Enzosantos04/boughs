@@ -6,8 +6,10 @@ import { getSettings } from "./api/settings";
 import { listThemes } from "./api/themes";
 import { App } from "./App";
 import { settingsKey } from "./hooks/useSettings";
-import { themesKey } from "./hooks/useThemes";
+import { systemIsDark, themesKey } from "./hooks/useThemes";
 import { setLanguage } from "./i18n";
+import { applyLook } from "./theme/look";
+import { currentTheme } from "./theme/themes";
 import "@xterm/xterm/css/xterm.css";
 import "./styles/variables.css";
 import "./styles/global.css";
@@ -37,6 +39,9 @@ async function start() {
   ]);
   queryClient.setQueryData(themesKey, themes);
   setLanguage(settings.language);
+  // Before anything shows, or a light app would open dark for a moment.
+  const { appearance } = settings;
+  applyLook(currentTheme(appearance, systemIsDark(), themes), appearance);
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
