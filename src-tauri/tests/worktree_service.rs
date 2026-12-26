@@ -70,6 +70,21 @@ async fn uses_the_repository_root_and_the_current_branch() {
 }
 
 #[tokio::test]
+async fn a_folder_without_git_is_a_project_without_a_branch() {
+    let (plain, data) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let service = service(&data);
+    let project = service.project(format!("{}/", text(plain.path()))).await;
+    let project = project.unwrap();
+    assert_eq!(project.path, text(plain.path()));
+    assert_eq!(project.branch, None);
+
+    // Broken, but not outside git: it must not lose the isolation in silence.
+    fs::create_dir(plain.path().join(".git")).unwrap();
+    let result = service.project(text(plain.path())).await;
+    assert!(matches!(result, Err(AppError::NotARepository(_))));
+}
+
+#[tokio::test]
 async fn does_not_repeat_the_name_of_a_branch() {
     let (repo, data) = (repository(), TempDir::new().unwrap());
     let service = service(&data);
