@@ -1,6 +1,6 @@
 import type { CursorShape, TerminalLook } from "../../api/settings";
 import type { ImportedLook } from "../../api/themes";
-import logo from "../../assets/logo.svg";
+import { Logo } from "../../components/BrandIcon/BrandIcon";
 import { FontPicker } from "../../components/FontPicker/FontPicker";
 import { Footer } from "../../components/Footer/Footer";
 import { Segmented } from "../../components/Segmented/Segmented";
@@ -161,7 +161,7 @@ export function TerminalLookView({ onBack }: { onBack: () => void }) {
       <Footer>
         {version && (
           <span className={styles.version}>
-            <img className={styles.logo} src={logo} alt="" />
+            <Logo className={styles.logo} />
             {text.appVersion(version)}
           </span>
         )}
