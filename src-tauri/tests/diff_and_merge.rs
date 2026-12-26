@@ -60,6 +60,13 @@ impl Fixture {
         fs::write(self.session().join(name), text).unwrap();
     }
 
+    /// Of the folder of the user.
+    async fn files_in_place(&self) -> Vec<String> {
+        let folder = self.service.in_place(self.root.clone()).await.unwrap();
+        let diff = self.service.diff(folder).await.unwrap();
+        diff.files.into_iter().map(|file| file.path).collect()
+    }
+
     async fn files(&self) -> Vec<ChangedFile> {
         let diff = self.service.diff(self.worktree.clone()).await.unwrap();
         diff.files
@@ -322,4 +329,21 @@ async fn does_nothing_when_the_users_folder_is_not_ready() {
     refused(|error| matches!(error, AppError::Git(message) if message.contains("new.txt"))).await;
     let text = fs::read_to_string(repo.join("new.txt")).unwrap();
     assert_eq!(text, "of the user\n");
+}
+
+#[tokio::test]
+async fn the_diff_of_the_folder_is_what_is_not_in_a_commit() {
+    let test = Fixture::new().await;
+    // What a session with its own copy does is not there.
+    test.write("elsewhere.txt", "x\n");
+    assert!(test.files_in_place().await.is_empty());
+
+    let root = Path::new(&test.root);
+    fs::write(root.join("file.txt"), "one\n2\nthree\n").unwrap();
+    fs::write(root.join("new.txt"), "new\n").unwrap();
+    assert_eq!(test.files_in_place().await, ["file.txt", "new.txt"]);
+
+    git(root, &["add", "."]);
+    git(root, &["commit", "--quiet", "-m", "third"]);
+    assert!(test.files_in_place().await.is_empty());
 }
