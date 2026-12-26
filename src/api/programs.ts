@@ -20,6 +20,11 @@ export function checkPrograms() {
   return invoke<Programs>("check_programs");
 }
 
+/** Installs Claude Code, or updates it if it is too old. Takes minutes. */
+export function installClaude() {
+  return invoke<void>("install_claude");
+}
+
 /** Whether Claude Code has an account to use. */
 export function isSignedIn() {
   return invoke<boolean>("is_signed_in");
