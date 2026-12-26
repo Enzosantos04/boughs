@@ -3,10 +3,12 @@ import type { AgentKind } from "../../api/agents";
 import { useAgents } from "../../hooks/useAgents";
 import { useCreateSession } from "../../hooks/useCreateSession";
 import { useOpenProject } from "../../hooks/useOpenProject";
+import { useProject } from "../../hooks/useProject";
 import { errorMessage } from "../../format";
 import { text } from "../../i18n";
 import { AgentPicker } from "../AgentPicker/AgentPicker";
 import { Button } from "../Button/Button";
+import { InstallClaude } from "../InstallClaude/InstallClaude";
 import styles from "./NewSessionDialog.module.css";
 
 interface NewSessionDialogProps {
@@ -21,6 +23,7 @@ export function NewSessionDialog({ projectPath, onCreated, onClose }: NewSession
   const { data: agents = [], error: agentsError } = useAgents();
   const createSession = useCreateSession();
   const openProject = useOpenProject();
+  const { data: project } = useProject(projectPath);
   const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null);
   const [prompt, setPrompt] = useState("");
 
@@ -76,12 +79,18 @@ export function NewSessionDialog({ projectPath, onCreated, onClose }: NewSession
           onChange={(event) => setPrompt(event.target.value)}
           onKeyDown={submitWithShortcut}
         />
+        {project?.branch === null && <p className={styles.hint}>{text.plainFolderHint}</p>}
         <AgentPicker agents={agents} value={agent} onChange={setChosenAgent} />
         {error && (
           <p role="alert" className={styles.error}>
             {errorMessage(error)}
           </p>
         )}
+        <InstallClaude
+          className={styles.install}
+          error={createSession.error}
+          onInstalled={createSession.reset}
+        />
         <footer className={styles.footer}>
           <span className={styles.path} title={projectPath}>
             {projectPath}
