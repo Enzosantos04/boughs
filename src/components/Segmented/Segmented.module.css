@@ -29,6 +29,13 @@
   outline: 2px solid var(--color-accent);
 }
 
+/* On macOS, a radio loses `:focus-visible` when the arrows reach it, and a click does not focus it. */
+@supports (font: -apple-system-body) {
+  .option:has(:focus) {
+    outline: 2px solid var(--color-accent);
+  }
+}
+
 /* Invisible, but still there for the keyboard and screen readers. */
 .input {
   position: absolute;
