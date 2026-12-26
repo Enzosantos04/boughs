@@ -13,6 +13,10 @@ pub struct Settings {
     pub timeline_range: TimelineRange,
     /// Whether the footer shows the usage.
     pub show_usage: bool,
+    /// Whether a session gets the tools to start others.
+    pub orchestration: bool,
+    /// How far the sessions that others started go: with 1, they start no more.
+    pub orchestration_levels: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +43,8 @@ impl Default for Settings {
             notify_usage: true,
             timeline_range: TimelineRange::TwoHours,
             show_usage: true,
+            orchestration: true,
+            orchestration_levels: 4,
         }
     }
 }
