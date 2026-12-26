@@ -67,6 +67,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             agent_controller::list_agents,
             program_controller::check_programs,
+            program_controller::install_claude,
             program_controller::is_signed_in,
             program_controller::sign_in,
             project_controller::get_project,
