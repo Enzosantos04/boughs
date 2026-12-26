@@ -38,9 +38,12 @@ use crate::{
     },
     repositories::session_repository::SessionRepository,
     services::{
-        blocking, claude_service::ClaudeService, notification_service::NotificationService,
-        settings_service::SettingsService, usage_service::UsageService,
-        worktree_service::WorktreeService,
+        blocking,
+        claude_service::ClaudeService,
+        notification_service::NotificationService,
+        settings_service::SettingsService,
+        usage_service::UsageService,
+        worktree_service::{self, WorktreeService},
     },
 };
 
@@ -205,7 +208,13 @@ impl SessionService {
 
         // Before the worktree, so a missing Claude leaves nothing to undo.
         let claude = self.claude.executable().await?;
-        let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;
+        let (repo_path, worktree) = if worktree_service::is_plain(&folder).await? {
+            // Without git there is no copy to make: it works right in the folder.
+            (self.worktrees.project(folder).await?.path, None)
+        } else {
+            let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;
+            (repo_path, Some(worktree))
+        };
         let session = Session::new(agent, prompt, repo_path.clone(), worktree);
         let events = self.open_new(claude, &session, repo_path, size).await?;
         Ok((session, events))
