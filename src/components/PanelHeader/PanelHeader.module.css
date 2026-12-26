@@ -1,6 +1,6 @@
 .header {
   display: flex;
-  height: 44px;
+  height: calc(44px - 3 * var(--squeeze));
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
@@ -12,7 +12,7 @@
   overflow: hidden;
   margin-right: auto;
   padding-right: var(--space-3);
-  font-size: 13px;
+  font-size: var(--text-title);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
