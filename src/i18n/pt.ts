@@ -128,11 +128,18 @@ export const pt: Text = {
   untitled: "Sessão sem nome",
   noSessions: "Nenhuma sessão ainda",
   noSessionsHintPlain: "Esta pasta não tem git, então todas trabalham direto nela.",
-  noSessionsHint: "Cada uma tem a própria branch e a própria cópia do projeto.",
+  noSessionsHint: "Elas trabalham na sua pasta, ou cada uma em uma cópia. Você escolhe.",
   collapse: "Recolher",
   legendWorking: "trabalhando",
   legendIdle: "parada",
 
+  whereToWork: "Onde trabalhar",
+  inFolder: "Na pasta do projeto",
+  inCopy: "Em cópia separada",
+  inFolderHint: "Muda os seus arquivos direto e não ocupa mais espaço.",
+  inCopyHint: "Tem branch própria e merge. Ocupa mais espaço.",
+  folderDiffHint:
+    "Tudo o que está sem commit na sua pasta, não importa quem mudou. Não há merge a fazer.",
   startsInFolder: "A sessão nasce aqui, direto na pasta",
   plainFolderHint:
     "Esta pasta não tem git. A sessão muda os seus arquivos direto, sem cópia, diff nem merge.",
@@ -182,7 +189,7 @@ export const pt: Text = {
 
   welcome: "Vários agentes,\numa linha do tempo.",
   welcomeHint:
-    "Dê uma tarefa para cada agente e acompanhe todos em um lugar só. Cada sessão trabalha em uma cópia do projeto, e a sua pasta só muda quando você fizer o merge.",
+    "Dê uma tarefa para cada agente e acompanhe todos em um lugar só. Eles trabalham na sua pasta, ou em uma cópia do projeto que você revisa e junta com um merge.",
   found: "encontrado",
   dragProject: "Arraste a pasta de um projeto para cá",
   anyFolder: "Qualquer pasta serve. Sem git, as sessões mudam os arquivos direto nela.",
@@ -231,7 +238,7 @@ export const pt: Text = {
   sessions: "Sessões",
   orchestration: "Sessões podem criar outras",
   orchestrationHint:
-    "Peça a uma delas para dividir o trabalho. As novas partem da branch dela e voltam para lá, e ela pede a sua permissão antes. Vale para as sessões abertas daqui em diante.",
+    "Peça a uma delas para dividir o trabalho. As novas ganham uma cópia cada, partem da branch dela e voltam para lá, e ela pede a sua permissão antes. Vale para as sessões abertas daqui em diante.",
   orchestrationLevels: "Níveis",
   orchestrationLevelsHint:
     "Com 1, só as sessões que você cria podem criar outras. Com mais, as criadas por elas também.",
