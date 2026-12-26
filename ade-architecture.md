@@ -72,6 +72,7 @@ src/
   i18n/                       textos da interface
   api/                        único lugar que chama invoke, com os tipos dos DTOs
   styles/                     variáveis e CSS global
+  theme/                      temas que vêm com o app, contraste e como um tema vira CSS
 src-tauri/migrations/
   0001_create_sessions.sql
   0002_add_worktree_to_sessions.sql
@@ -84,6 +85,7 @@ src-tauri/migrations/
   0009_create_settings.sql
   0010_add_orchestration_to_sessions.sql
   0011_create_tasks.sql
+  0012_create_themes.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -95,6 +97,8 @@ src-tauri/src/
     program_controller.rs     conferir o Claude Code, o git e a conta do Claude, instalar o Claude Code
     diff_controller.rs        ver o diff, fazer merge
     settings_controller.rs    ler e salvar as configurações
+    theme_controller.rs       temas do usuário: listar, salvar, apagar, importar e exportar
+    look_controller.rs        listar as fontes, ler a aparência de outro terminal
     worktree_controller.rs    ver o espaço dos worktrees e apagar
     update_controller.rs      procurar e instalar a versão nova
     usage_controller.rs       uso dos planos do Claude e do Codex
@@ -104,6 +108,8 @@ src-tauri/src/
     project_service.rs        abrir, lembrar e listar projetos
     claude_service.rs         o Claude Code instalado e o login
     settings_service.rs       configurações do usuário
+    theme_service.rs          confere e guarda os temas, lê e grava os arquivos
+    look_service.rs           fontes do sistema e aparência do Ghostty e do Warp
     notification_service.rs   decide quais avisos do sistema enviar
     usage_service.rs          guarda o uso do Claude, pergunta o do Codex
     worktree_service.rs       criar, comparar, fazer merge e remover
@@ -114,6 +120,7 @@ src-tauri/src/
     usage_repository.rs
     task_repository.rs
     settings_repository.rs
+    theme_repository.rs
   domain/
     agent.rs                  AgentKind
     session.rs                Session, SessionId, SessionStatus, StatusChange
@@ -125,6 +132,10 @@ src-tauri/src/
     event.rs                  SessionEvent
     project.rs                Project, RecentProject, SuggestedProject
     settings.rs               Settings e os valores padrão
+    theme.rs                  Theme e o que um tema precisa ter
+    imported_look.rs          o que dá para trazer de outro terminal
+    font.rs                   Font
+    color.rs                  leitura das cores
     notification.rs           Notification e os textos dos avisos
     orchestration.rs          ToolCall, News, Task e o que precisa de permissão
     mailbox.rs                mensagens que esperam a vez e o que o usuário deixou digitado
@@ -133,7 +144,10 @@ src-tauri/src/
     pty.rs                    abre o terminal, lê e escreve
     session_actor.rs          uma task por sessão, dona do processo
     claude.rs                 monta o comando e os hooks, faz o login, lê onde o Claude foi usado
-    disk.rs                   soma o espaço de uma pasta
+    disk.rs                   soma o espaço de uma pasta, lê arquivos pequenos
+    fonts.rs                  lista as fontes instaladas
+    ghostty.rs                lê a configuração do Ghostty
+    warp.rs                   lê as configurações e os temas do Warp
     git.rs                    executa o comando git
     codex.rs                  pergunta o uso ao `codex app-server`
     status_line.rs            entra na linha de status do Claude Code e mantém a do usuário
@@ -149,7 +163,10 @@ src-tauri/src/
 - **Tela inicial:** o app sempre abre nela. Mostra todos os projetos já abertos, com uma linha do tempo pequena de cada um. Os que precisam do usuário vêm primeiro, depois os abertos mais recentemente.
 - **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, com um botão para instalar ou atualizar o Claude Code e outro para entrar na conta, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real. Lista também os três últimos repositórios em que o usuário rodou o Claude Code. Para isso, lê só a pasta e a data de cada conversa no histórico local, e deixa de fora pastas temporárias e worktrees.
 - **Configurações:** abrem pela engrenagem ou com `⌘,`, por cima da tela atual, que continua montada e não perde o que o usuário estava escrevendo.
-- **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca. Enquanto o agente trabalha, a ponta é um spinner; mais lento, se ele só espera as sessões que criou. Uma sessão nova cresce a partir da origem, e as outras deslizam para abrir espaço. Para a curva aparecer desde o começo, a linha pode sair um pouco antes da hora real (`placeLines`). Com o sistema em "reduzir movimento", nada se anima.
+- **Temas:** sete vêm com o app, em `src/theme/builtIn.ts`, e o usuário pode criar outros. Ele escolhe um claro e um escuro, e usa um deles sempre ou segue o sistema. O tema em uso vira variáveis de CSS no `<html>` antes da primeira tela; uma prévia usa as mesmas variáveis no próprio elemento. As cores que o usuário não escolhe, como o fundo de uma linha adicionada, são calculadas das outras. O editor avisa quando o contraste fica abaixo de 4,5:1. Para quem não mexe em nada, o app continua com o tema Boughs, escuro.
+- **Cor das linhas:** uma só ou uma por sessão, na ordem em que foram criadas. A cor nunca é o único sinal do status: a espessura e a ponta continuam dizendo o que acontece.
+- **Aparência do terminal:** usa as cores do tema ou cores próprias. Os terminais abertos mudam na hora, sem perder o histórico. Do Ghostty e do Warp, o Boughs só lê os arquivos. Os temas que já vêm com o Warp ficam dentro do programa e não podem ser copiados.
+- **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca. Enquanto o agente trabalha, a ponta é um spinner; mais lento, se ele só espera as sessões que criou. Uma sessão nova cresce a partir da origem, e as outras deslizam para abrir espaço. Para a curva aparecer desde o começo, a linha pode sair um pouco antes da hora real (`placeLines`). Com o sistema em "reduzir movimento", ou com essa opção ligada na aparência, nada se anima.
 - **Terminal:** clicar em uma sessão abre o terminal dela, um por vez. A tela anda para o lado, como uma câmera ao longo das linhas: o passado sai pela esquerda, as pontas e os nomes de todas as sessões viram uma coluna estreita, e o terminal ocupa o resto. Nada fica por cima da linha do tempo. O terminal já nasce no tamanho final, então a animação não faz o Claude redesenhar a tela.
 - **Diff:** abre no mesmo painel, no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
 - **Sessão com merge:** sai das linhas e vira um arco embaixo da branch principal, da criação ao merge. As que ficaram fora do período visível continuam no menu "merged sessions".
@@ -323,7 +340,7 @@ O que o Orca tem e o Boughs não: outros agentes, filhas em outra máquina, filh
 
 ## Banco de dados
 
-Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. As configurações ficam em uma linha só, em JSON: uma opção nova ganha o valor padrão sem precisar de migration.
+Um único arquivo SQLite, `boughs.db`, na pasta de dados do app. As configurações ficam em uma linha só, em JSON: uma opção nova ganha o valor padrão sem precisar de migration. Cada tema do usuário é uma linha da tabela `themes`, também em JSON.
 
 ### Configuração
 
