@@ -2,10 +2,11 @@ import type { Program } from "../../api/programs";
 import logo from "../../assets/logo.svg";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
+import { InstallClaude } from "../../components/InstallClaude/InstallClaude";
 import { TitleBar } from "../../components/TitleBar/TitleBar";
 import { useFolderDrop } from "../../hooks/useFolderDrop";
 import { useOpenProject } from "../../hooks/useOpenProject";
-import { useAppVersion, usePrograms } from "../../hooks/usePrograms";
+import { useAppVersion, useClaudeAccount, usePrograms } from "../../hooks/usePrograms";
 import { useNow } from "../../hooks/useNow";
 import { useProjects, useSuggestedProjects } from "../../hooks/useProjects";
 import { useShortcut } from "../../hooks/useShortcut";
@@ -43,6 +44,8 @@ export function FirstRunView() {
               {programs && <ProgramCheck name="Claude Code" program={programs.claude} />}
               {programs && <ProgramCheck name="Git" program={programs.git} />}
             </ul>
+            {programs && <InstallClaude error={programs.claude.error} />}
+            {programs?.claude.path && <SignIn />}
           </section>
           {/* The list changes the drop area, so both appear together. */}
           <section className={styles.choose} data-loading={isLoadingSuggestions || undefined}>
@@ -53,7 +56,7 @@ export function FirstRunView() {
             >
               <div>
                 <h2 className={styles.dropTitle}>{text.dragProject}</h2>
-                <p className={styles.muted}>{text.mustBeRepository}</p>
+                <p className={styles.muted}>{text.anyFolder}</p>
               </div>
               <Button
                 className={styles.chooseFolder}
@@ -100,6 +103,20 @@ export function FirstRunView() {
         <TimelineExample />
       </main>
       <Footer>{version && <span>{text.appVersion(version)}</span>}</Footer>
+    </div>
+  );
+}
+
+/** Only for who still has no account in Claude Code. */
+function SignIn() {
+  const { signedIn, error, isWaiting, signIn } = useClaudeAccount();
+  if (signedIn !== false) return null;
+  return (
+    <div className={styles.signIn}>
+      <Button onClick={signIn}>{text.signInToClaude}</Button>
+      <p className={error ? styles.failed : styles.muted}>
+        {error ? errorMessage(error) : isWaiting && text.finishInBrowser}
+      </p>
     </div>
   );
 }
