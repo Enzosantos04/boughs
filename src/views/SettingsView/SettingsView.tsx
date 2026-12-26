@@ -2,9 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { Program } from "../../api/programs";
 import type { Language, Settings, TimelineRange } from "../../api/settings";
 import type { Usage } from "../../api/usage";
-import claudeIcon from "../../assets/claude.svg";
-import codexIcon from "../../assets/codex.svg";
-import logo from "../../assets/logo.svg";
+import { ClaudeIcon, CodexIcon, Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
 import { InstallClaude } from "../../components/InstallClaude/InstallClaude";
@@ -183,7 +181,7 @@ function MainPage({
       <Footer>
         {version && (
           <span className={styles.version}>
-            <img className={styles.logo} src={logo} alt="" />
+            <Logo className={styles.logo} />
             {text.appVersion(version)}
           </span>
         )}
@@ -199,7 +197,7 @@ function UsageSection() {
     <section className={styles.usage}>
       <h2 className={styles.heading}>{text.usage}</h2>
       <div className={styles.columns}>
-        <AgentUsage name="Claude Code" icon={claudeIcon} limits={claude} now={now}>
+        <AgentUsage name="Claude Code" Icon={ClaudeIcon} limits={claude} now={now}>
           {claude.length === 0 && !isClaudePending && (
             <p className={styles.hint}>
               {text.usageLater}. {text.usagePlans}
@@ -209,7 +207,7 @@ function UsageSection() {
         {codex.length > 0 && (
           <AgentUsage
             name="Codex"
-            icon={codexIcon}
+            Icon={CodexIcon}
             note={text.codexSessionsSoon}
             limits={codex}
             now={now}
@@ -222,14 +220,14 @@ function UsageSection() {
 
 function AgentUsage({
   name,
-  icon,
+  Icon,
   note,
   limits,
   now,
   children,
 }: {
   name: string;
-  icon: string;
+  Icon: typeof ClaudeIcon;
   note?: string;
   limits: Usage[];
   now: number;
@@ -238,7 +236,7 @@ function AgentUsage({
   return (
     <div>
       <h3 className={styles.agent}>
-        <img className={styles.icon} src={icon} alt="" />
+        <Icon className={styles.icon} />
         {name}
         {note && <span className={styles.note}>{note}</span>}
       </h3>
