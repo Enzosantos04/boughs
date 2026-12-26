@@ -171,6 +171,31 @@ async fn runs_two_real_claudes_side_by_side() {
     exit_code(&mut second_events).await;
 }
 
+/// Like the one above, in a folder that is not a repository.
+#[tokio::test]
+#[ignore = "needs Claude Code installed"]
+async fn runs_a_real_claude_in_a_folder_without_git() {
+    let (dir, plain) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let service = service(&dir).await;
+    let path = plain.path().to_string_lossy().into_owned();
+    let (session, mut events) = service
+        .create(AgentKind::Claude, None, path.clone(), SIZE)
+        .await
+        .unwrap();
+    assert_eq!(session.worktree, None);
+    assert_eq!(session.working_dir(), path);
+    read_until(&mut events, "rust").await;
+    assert!(matches!(
+        service.diff(session.id).await,
+        Err(AppError::NoWorktree)
+    ));
+
+    service.stop(session.id).unwrap();
+    exit_code(&mut events).await;
+    assert!(!dir.path().join("worktrees").exists());
+    assert_eq!(std::fs::read_dir(plain.path()).unwrap().count(), 0);
+}
+
 /// Sends two short prompts to the real Claude Code. The repository must be one
 /// it already trusts, and it is left with one more branch and one more merge:
 /// `BOUGHS_TEST_REPO=/path cargo test -- --ignored`
