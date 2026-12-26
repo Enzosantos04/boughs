@@ -1,7 +1,7 @@
 import type { Session } from "../../api/sessions";
 import { useActiveSession } from "../../context/ActiveSessionContext";
 import { errorMessage, failureSentence, folderName, sessionTitle } from "../../format";
-import { useDiff } from "../../hooks/useDiff";
+import { useFolderDiff } from "../../hooks/useDiff";
 import { useResumeSession } from "../../hooks/useResumeSession";
 import { useSessions } from "../../hooks/useSessions";
 import { useStopSession } from "../../hooks/useStopSession";
@@ -27,7 +27,7 @@ export function SessionPanel({ session, removing, onRemove }: SessionPanelProps)
   const resumeSession = useResumeSession();
   const terminal = getTerminal(id);
   const { openDiff } = useActiveSession();
-  const files = useDiff(session).data?.files ?? [];
+  const files = useFolderDiff(session).data?.files ?? [];
   const error = resumeSession.error ?? stopSession.error;
   const busy = resumeSession.isPending || removing;
 
@@ -88,6 +88,13 @@ export function SessionPanel({ session, removing, onRemove }: SessionPanelProps)
       <dl className={styles.facts}>
         <Fact label={text.agent} value={session.agent.name} extra />
         {parent && <Fact label={text.startedBy} value={sessionTitle(parent)} />}
+        {!worktree && (
+          <Fact
+            label={text.folder}
+            value={folderName(session.repoPath)}
+            title={session.repoPath}
+          />
+        )}
         {worktree && (
           <>
             <Fact label={text.branch} value={worktree.branch} />
