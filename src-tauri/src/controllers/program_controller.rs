@@ -23,6 +23,12 @@ pub async fn check_programs(
     })
 }
 
+/// Installs Claude Code, or updates it. Takes minutes.
+#[tauri::command]
+pub async fn install_claude(claude: State<'_, Arc<ClaudeService>>) -> Result<(), AppError> {
+    claude.install().await
+}
+
 /// Whether Claude Code has an account to use.
 #[tauri::command]
 pub async fn is_signed_in(claude: State<'_, Arc<ClaudeService>>) -> Result<bool, AppError> {
