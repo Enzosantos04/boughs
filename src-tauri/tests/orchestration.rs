@@ -1,5 +1,8 @@
 #![cfg(unix)]
 
+#[allow(dead_code)]
+mod common;
+
 use std::{
     path::Path,
     sync::Arc,
@@ -63,7 +66,16 @@ fn drain(mut events: Receiver<SessionEvent>) {
 /// what it asks about the tools of Boughs is allowed. Returns the sessions, the
 /// newest first, and the files that ended up in its branch.
 async fn orchestrate(prompt: &str) -> Option<(Vec<SessionOverview>, Vec<String>)> {
-    let Ok(repo) = std::env::var("BOUGHS_TEST_REPO") else {
+    let repo = std::env::var("BOUGHS_TEST_REPO").ok();
+    orchestrate_in(repo, true, prompt).await
+}
+
+async fn orchestrate_in(
+    repo: Option<String>,
+    separate_copy: bool,
+    prompt: &str,
+) -> Option<(Vec<SessionOverview>, Vec<String>)> {
+    let Some(repo) = repo else {
         eprintln!("skipped: BOUGHS_TEST_REPO is not set");
         return None;
     };
@@ -74,7 +86,7 @@ async fn orchestrate(prompt: &str) -> Option<(Vec<SessionOverview>, Vec<String>)
          is merged, reply with just: all merged"
     );
     let (parent, events) = service
-        .create(AgentKind::Claude, Some(prompt), repo, SIZE)
+        .create(AgentKind::Claude, Some(prompt), repo, separate_copy, SIZE)
         .await
         .unwrap();
     drain(events);
@@ -151,6 +163,41 @@ async fn a_real_claude_follows_a_plan() {
 
 #[tokio::test]
 #[ignore = "needs Claude Code installed and a trusted repository"]
+async fn a_real_claude_joins_the_work_in_the_folder_of_the_user() {
+    let repo = std::env::var("BOUGHS_TEST_REPO").ok();
+    // Stands for the folder of the user, so that the real one is not changed.
+    let data = TempDir::new().unwrap();
+    let folder = data.path().join("folder");
+    let folder = folder.to_str().unwrap();
+    let branch = format!("test-{}", std::process::id());
+    if let Some(repo) = &repo {
+        let args = ["worktree", "add", "--quiet", "-b", &branch, folder];
+        common::git(Path::new(repo), &args);
+    }
+    let prompt = "Start one session with create_session and the prompt \"Add one.txt with the \
+        text 1 and commit it\". When it reports, merge it.";
+    let folder = repo.as_ref().map(|_| folder.to_string());
+    let Some((sessions, files)) = orchestrate_in(folder.clone(), false, prompt).await else {
+        return;
+    };
+    let (repo, folder) = (repo.unwrap(), folder.unwrap());
+    let log = common::git(Path::new(&folder), &["log", "--format=%s", "-1"]);
+    common::git(
+        Path::new(&repo),
+        &["worktree", "remove", "--force", &folder],
+    );
+    common::git(Path::new(&repo), &["branch", "--quiet", "-D", &branch]);
+
+    assert_eq!(sessions.len(), 2);
+    assert_eq!(sessions[1].session.worktree, None);
+    let copy = sessions[0].session.worktree.as_ref().unwrap();
+    assert_eq!(copy.base_branch, branch);
+    assert!(sessions[0].session.merged_at.is_some());
+    assert!(files.contains(&"one.txt".into()), "{log}");
+}
+
+#[tokio::test]
+#[ignore = "needs Claude Code installed and a trusted repository"]
 async fn a_real_claude_answers_another_and_opens_it_again() {
     let prompt = "Ask for a word with one session.\n\
         1. create_session with the prompt \"Ask the orchestrator for a word with \
@@ -215,7 +262,7 @@ async fn a_message_waits_for_what_the_user_is_typing() {
     let prompt = "Start a helper with create_session and the prompt \"Report with report_done \
         that there is nothing to do\". Then end your turn. When it reports, reply with just: got it";
     let (parent, events) = service
-        .create(AgentKind::Claude, Some(prompt.into()), repo, SIZE)
+        .create(AgentKind::Claude, Some(prompt.into()), repo, true, SIZE)
         .await
         .unwrap();
     drain(events);
