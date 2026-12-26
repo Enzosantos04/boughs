@@ -57,6 +57,9 @@ export const en = {
   days: (count: number) => `${count} d`,
   waitingOnYou: "Waiting on you",
   waitingOnYouFor: (duration: string) => `Waiting on you for ${duration}`,
+  waiting: "Waiting",
+  waitingOnSessions: (count: number) =>
+    `Waiting on ${count} ${count === 1 ? "session" : "sessions"}`,
   finishedNow: "Finished just now",
   finishedAgo: (duration: string) => `Finished ${duration} ago`,
   failedNow: "Failed just now",
@@ -85,7 +88,7 @@ export const en = {
   mergedAtLabel: (time: string) => `merged at ${time}`,
   mergedCount: (count: number) => `${count} merged ${count === 1 ? "session" : "sessions"}`,
   readyToMerge: (branch: string) => `Ready to merge into ${branch}.`,
-  returnsWhenMerged: (branch: string) => `Returns to ${branch} when you merge`,
+  orchestratorMerges: "The session that started this one merges its work.",
   from: (branch: string) => `from ${branch}`,
   untitled: "Untitled session",
   noSessions: "No sessions yet",
@@ -108,6 +111,7 @@ export const en = {
   mayBeWaitingHint:
     "In a new project, it asks whether you trust it. Answer in the terminal to start the session.",
   branch: "Branch",
+  startedBy: "Started by",
   basedOn: "Based on",
   folder: "Folder",
   endSession: "End session",
@@ -178,6 +182,13 @@ export const en = {
   choose: "Choose",
   language: "Language",
   appLanguage: "App language",
+  sessions: "Sessions",
+  orchestration: "Let sessions start others",
+  orchestrationHint:
+    "Ask one to split the work. It starts from its own branch and merges the results there, asking you first. Applies to sessions opened from now on.",
+  orchestrationLevels: "Levels",
+  orchestrationLevelsHint:
+    "With 1, only the sessions you start can start others. With more, the ones they start can too.",
   notifications: "Notifications",
   notifyNeedsYou: "When a session needs you",
   notifyFinished: "When a session finishes",
