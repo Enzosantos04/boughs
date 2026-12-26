@@ -37,6 +37,9 @@ chrono = { version = "0.4.46", default-features = false, features = ["clock", "s
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 serde_json = "1.0.157"
 tauri-plugin-updater = "2"
+fontdb = { version = "0.24.0", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+yaml_serde = "0.10.7"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

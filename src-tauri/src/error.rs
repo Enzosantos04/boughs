@@ -72,6 +72,10 @@ pub enum AppError {
     Database(String),
     #[error("Could not update Boughs: {0}")]
     Update(String),
+    #[error("Could not use the theme: {0}")]
+    ThemeFile(String),
+    #[error("Could not read the settings of the other terminal: {0}")]
+    TerminalSettings(String),
     #[error("Internal error: {0}")]
     Internal(String),
 }
