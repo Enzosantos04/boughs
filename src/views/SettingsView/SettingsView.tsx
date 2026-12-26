@@ -31,6 +31,7 @@ const LANGUAGES: { value: Language; label: string }[] = [
   { value: "portuguese", label: "Português" },
 ];
 const RANGES: TimelineRange[] = ["twoHours", "eightHours", "oneDay"];
+const LEVELS = ["1", "2", "3", "4"];
 
 export function SettingsView({ onClose }: { onClose: () => void }) {
   const settings = useSettings();
@@ -103,6 +104,25 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
             </Section>
           </div>
           <div className={styles.column}>
+            <Section title={text.sessions}>
+              <Row label={text.orchestration} hint={text.orchestrationHint}>
+                <Switch
+                  label={text.orchestration}
+                  checked={settings.orchestration}
+                  onChange={(orchestration) => change({ orchestration })}
+                />
+              </Row>
+              {settings.orchestration && (
+                <Row label={text.orchestrationLevels} hint={text.orchestrationLevelsHint}>
+                  <Segmented
+                    label={text.orchestrationLevels}
+                    options={LEVELS.map((value) => ({ value, label: value }))}
+                    value={String(settings.orchestrationLevels)}
+                    onChange={(value) => change({ orchestrationLevels: Number(value) })}
+                  />
+                </Row>
+              )}
+            </Section>
             <Section title={text.notifications}>
               {toggle("notifyNeedsYou")}
               {toggle("notifyFinished")}
