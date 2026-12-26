@@ -287,6 +287,12 @@ impl Git {
     }
 }
 
+/// Whether it is a folder outside git. Does not run git, which may not be
+/// installed or may refuse a repository for another reason.
+pub fn is_plain_folder(folder: &Path) -> bool {
+    folder.is_dir() && !folder.ancestors().any(|dir| dir.join(".git").exists())
+}
+
 /// Root of the repository that contains `folder`. `None` if there is none, or
 /// if it is a worktree or a submodule of another. Does not run git nor read
 /// files, since macOS asks the user before an app reads some folders.
