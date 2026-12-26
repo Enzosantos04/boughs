@@ -38,3 +38,29 @@ export function contrast(first: string, second: string) {
 
 /** What WCAG asks for in small text. */
 export const READABLE = 4.5;
+
+/** Hue from 0 to 360, and the others from 0 to 1. */
+export interface Hsv {
+  hue: number;
+  saturation: number;
+  value: number;
+}
+
+export function toHsv(hex: string): Hsv {
+  const [red, green, blue] = parse(hex).map((part) => part / 255);
+  const value = Math.max(red, green, blue);
+  const range = value - Math.min(red, green, blue);
+  if (range === 0) return { hue: 0, saturation: 0, value };
+  let sector = (red - green) / range + 4;
+  if (value === red) sector = ((green - blue) / range + 6) % 6;
+  else if (value === green) sector = (blue - red) / range + 2;
+  return { hue: sector * 60, saturation: range / value, value };
+}
+
+export function fromHsv({ hue, saturation, value }: Hsv) {
+  const part = (offset: number) => {
+    const sector = (offset + hue / 60) % 6;
+    return 255 * value * (1 - saturation * Math.max(0, Math.min(sector, 4 - sector, 1)));
+  };
+  return toHex([part(5), part(3), part(1)]);
+}
