@@ -13,6 +13,9 @@ pub struct Settings {
     pub timeline_range: TimelineRange,
     /// Whether the footer shows the usage.
     pub show_usage: bool,
+    /// Whether a new session gets its own copy of the project, instead of working
+    /// in the folder of the user. It is the last choice they made.
+    pub separate_copy: bool,
     /// Whether a session gets the tools to start others.
     pub orchestration: bool,
     /// How far the sessions that others started go: with 1, they start no more.
@@ -43,6 +46,7 @@ impl Default for Settings {
             notify_usage: true,
             timeline_range: TimelineRange::TwoHours,
             show_usage: true,
+            separate_copy: false,
             orchestration: true,
             orchestration_levels: 4,
         }
