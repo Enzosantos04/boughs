@@ -109,6 +109,14 @@ export function isBusy({ status }: Session) {
   return status === "Starting" || status === "Working" || status === "NeedsYou";
 }
 
+/** How many sessions that it started are at work. One that waits for its own is too. */
+export function helpersAtWork(id: string, sessions: Session[]): number {
+  return sessions.filter(
+    (session) =>
+      session.parentId === id && (isBusy(session) || helpersAtWork(session.id, sessions) > 0),
+  ).length;
+}
+
 /** The first line of the prompt names the session. */
 export function sessionTitle({
   prompt,
@@ -161,9 +169,10 @@ export function requestSentence({ tool, detail }: Activity) {
   }
 }
 
-/** The way Claude Code writes it in the terminal. */
+/** The way Claude Code writes it in the terminal. The tools of Boughs go by their short name. */
 export function toolCall({ tool, detail }: Activity) {
-  return detail ? `${tool}(${detail})` : tool;
+  const name = tool.replace(/^mcp__boughs__/, "");
+  return detail ? `${name}(${detail})` : name;
 }
 
 export function failureSentence(code: string | null) {
