@@ -33,6 +33,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
 - **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
+- **Make it yours.** Seven themes, light and dark, and an editor to create your own. Each session can have its own color.
 - **Several projects.** Switch between repositories while sessions keep running in the others.
 - **Local by design.** Sessions are stored in a SQLite file on your computer. Claude Code handles sign-in, and Boughs never reads your token.
 
@@ -143,6 +144,12 @@ You can turn this off or choose fewer levels in the settings.
 ### Settings
 
 Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, whether sessions can start others, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
+
+In **Appearance**, you choose a theme for when the system is light and another for when it is dark, or always the same one. You can also:
+
+- Create a theme from any other, with a live preview and a warning when a color is hard to read. Export it to a file to share it, or import one.
+- Give each session its own line color, and choose the thickness of the lines, the color of the main buttons, the font, the text size and the density.
+- Adjust the terminal: its colors, font, cursor and margin. Boughs can copy them from Ghostty or Warp, and only reads their files. The themes that come with Warp cannot be copied, only the ones you added to it.
 
 ### Updates
 
