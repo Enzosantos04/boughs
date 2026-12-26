@@ -127,7 +127,7 @@ async fn rejects_unsupported_agent() {
     let dir = TempDir::new().unwrap();
     let service = service(&dir).await;
     let result = service
-        .create(AgentKind::Codex, None, "/tmp".into(), SIZE)
+        .create(AgentKind::Codex, None, "/tmp".into(), true, SIZE)
         .await;
     assert!(matches!(result, Err(AppError::AgentUnavailable("Codex"))));
     assert!(service.list().await.unwrap().is_empty());
@@ -146,10 +146,13 @@ async fn runs_two_real_claudes_side_by_side() {
     // Never sent: Claude waits for an answer about the repository first.
     let prompt = Some("--not-an-option".to_string());
     let (first, mut first_events) = service
-        .create(claude, None, path.clone(), SIZE)
+        .create(claude, None, path.clone(), true, SIZE)
         .await
         .unwrap();
-    let (second, mut second_events) = service.create(claude, prompt, path, SIZE).await.unwrap();
+    let (second, mut second_events) = service
+        .create(claude, prompt, path, true, SIZE)
+        .await
+        .unwrap();
     // In a worktree, Claude asks about the original repository and not the folder.
     let question = "Trust this repository?";
     read_until(&mut first_events, question).await;
@@ -179,7 +182,7 @@ async fn runs_a_real_claude_in_a_folder_without_git() {
     let service = service(&dir).await;
     let path = plain.path().to_string_lossy().into_owned();
     let (session, mut events) = service
-        .create(AgentKind::Claude, None, path.clone(), SIZE)
+        .create(AgentKind::Claude, None, path.clone(), true, SIZE)
         .await
         .unwrap();
     assert_eq!(session.worktree, None);
@@ -212,7 +215,7 @@ async fn follows_the_status_of_a_real_claude() {
     let prompt =
         "Use the AskUserQuestion tool to ask me one question, \"Red or blue?\", then reply ok.";
     let (session, mut events) = service
-        .create(AgentKind::Claude, Some(prompt.into()), repo, SIZE)
+        .create(AgentKind::Claude, Some(prompt.into()), repo, true, SIZE)
         .await
         .unwrap();
     // Nothing else reads the output here, and a full queue would stop Claude.
