@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use tauri::{
     State,
     ipc::{Channel, InvokeResponseBody},
@@ -17,7 +19,7 @@ use crate::{
 
 #[tauri::command]
 pub async fn create_session(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     agent: AgentKind,
     prompt: String,
     repo_path: String,
@@ -35,13 +37,27 @@ pub async fn create_session(
 /// Opens a session that has ended, with its conversation.
 #[tauri::command]
 pub async fn resume_session(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
     size: TerminalSizeDto,
     output: Channel<InvokeResponseBody>,
     exit: Channel<SessionExitDto>,
 ) -> Result<(), AppError> {
     let events = service.resume(id, size.into()).await?;
+    forward(events, output, exit);
+    Ok(())
+}
+
+/// Shows a session that another one started.
+#[tauri::command]
+pub async fn attach_session(
+    service: State<'_, Arc<SessionService>>,
+    id: SessionId,
+    size: TerminalSizeDto,
+    output: Channel<InvokeResponseBody>,
+    exit: Channel<SessionExitDto>,
+) -> Result<(), AppError> {
+    let events = service.attach(id, size.into())?;
     forward(events, output, exit);
     Ok(())
 }
@@ -66,7 +82,7 @@ fn forward(
 
 #[tauri::command]
 pub async fn list_sessions(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
 ) -> Result<Vec<SessionDto>, AppError> {
     let sessions = service.list().await?;
     Ok(sessions.into_iter().map(Into::into).collect())
@@ -74,7 +90,7 @@ pub async fn list_sessions(
 
 #[tauri::command]
 pub fn write_session(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
     data: String,
 ) -> Result<(), AppError> {
@@ -83,7 +99,7 @@ pub fn write_session(
 
 #[tauri::command]
 pub fn resize_session(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
     size: TerminalSizeDto,
 ) -> Result<(), AppError> {
@@ -91,13 +107,16 @@ pub fn resize_session(
 }
 
 #[tauri::command]
-pub fn stop_session(service: State<'_, SessionService>, id: SessionId) -> Result<(), AppError> {
+pub fn stop_session(
+    service: State<'_, Arc<SessionService>>,
+    id: SessionId,
+) -> Result<(), AppError> {
     service.stop(id)
 }
 
 #[tauri::command]
 pub async fn remove_session(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
 ) -> Result<(), AppError> {
     service.remove(id).await
@@ -106,7 +125,7 @@ pub async fn remove_session(
 /// Undoes `remove_session`.
 #[tauri::command]
 pub async fn restore_session(
-    service: State<'_, SessionService>,
+    service: State<'_, Arc<SessionService>>,
     id: SessionId,
 ) -> Result<(), AppError> {
     service.restore(id).await
