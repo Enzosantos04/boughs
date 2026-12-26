@@ -1,11 +1,10 @@
 import { Fragment } from "react";
 import type { Usage } from "../../api/usage";
-import claudeIcon from "../../assets/claude.svg";
-import codexIcon from "../../assets/codex.svg";
 import { formatLimit, formatMoment, formatRemaining } from "../../format";
 import { useNow } from "../../hooks/useNow";
 import { useUsage } from "../../hooks/useUsage";
 import { text } from "../../i18n";
+import { ClaudeIcon, CodexIcon } from "../BrandIcon/BrandIcon";
 import { UsageBar } from "./UsageBar";
 import styles from "./UsageMeter.module.css";
 
@@ -18,31 +17,31 @@ export function UsageMeter() {
     <div className={styles.meter}>
       {claude.length === 0 && !isClaudePending && (
         <span className={styles.agent} title={text.usagePlans}>
-          <img className={styles.icon} src={claudeIcon} alt="Claude Code" />
+          <ClaudeIcon className={styles.icon} label="Claude Code" />
           {text.usageLater}
         </span>
       )}
       {(claude.length > 0 || codex.length > 0) && <span>{text.used}</span>}
-      {claude.length > 0 && <Agent name="Claude Code" icon={claudeIcon} limits={claude} now={now} />}
-      {codex.length > 0 && <Agent name="Codex" icon={codexIcon} limits={codex} now={now} />}
+      {claude.length > 0 && <Agent name="Claude Code" Icon={ClaudeIcon} limits={claude} now={now} />}
+      {codex.length > 0 && <Agent name="Codex" Icon={CodexIcon} limits={codex} now={now} />}
     </div>
   );
 }
 
 function Agent({
   name,
-  icon,
+  Icon,
   limits,
   now,
 }: {
   name: string;
-  icon: string;
+  Icon: typeof ClaudeIcon;
   limits: Usage[];
   now: number;
 }) {
   return (
     <span className={styles.agent}>
-      <img className={styles.icon} src={icon} alt={name} />
+      <Icon className={styles.icon} label={name} />
       <UsageBar width={32} thickness={5} percent={limits[0].usedPercent} />
       {limits.map(({ minutes, usedPercent, resetsAt, updatedAt }, index) => {
         const percent = Math.round(usedPercent);

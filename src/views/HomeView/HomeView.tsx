@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { RecentProject } from "../../api/projects";
-import logo from "../../assets/logo.svg";
+import { Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
 import { Legend } from "../../components/Legend/Legend";
@@ -59,7 +59,7 @@ export function HomeView({ projects }: { projects: RecentProject[] }) {
       <TitleBar />
       <main className={styles.main}>
         <header className={styles.header}>
-          <img className={styles.logo} src={logo} alt="" />
+          <Logo className={styles.logo} />
           <h1 className={styles.title}>Boughs</h1>
           {/* Tells it apart from the installed app. */}
           {import.meta.env.DEV && <span className={styles.muted}>dev</span>}

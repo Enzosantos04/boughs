@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useSettings } from "../../hooks/useSettings";
 import { origins, type TimelineLayout } from "./layout";
 
 const DURATION_MS = 450;
@@ -21,6 +22,7 @@ interface Glide {
  * jumping. Returns the layout to draw now.
  */
 export function useGlide(target: TimelineLayout | null) {
+  const { reduceMotion } = useSettings().appearance;
   const [glide, setGlide] = useState<Glide | null>(null);
   const shown = target && glide ? between(glide, target) : target;
 
@@ -31,7 +33,8 @@ export function useGlide(target: TimelineLayout | null) {
     const order = shown.lanes.map(({ session }) => session.id).join();
     const before = last.current;
     last.current = { places: placesOf(shown), order };
-    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isStill =
+      reduceMotion || matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!before || before.order === order || isStill) return;
 
     cancelAnimationFrame(frame.current);

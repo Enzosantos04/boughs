@@ -3,7 +3,7 @@
   max-width: none;
   /* Above the point on the trunk where the session starts. */
   margin: auto 56px 112px auto;
-  padding: 16px;
+  padding: calc(16px - 2 * var(--squeeze));
   border: 0;
   border-radius: var(--radius-large);
   background: var(--color-surface);
@@ -17,7 +17,7 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: calc(var(--space-3) - var(--squeeze));
 }
 
 .header {
@@ -32,7 +32,7 @@
 }
 
 .title {
-  font-size: 13px;
+  font-size: var(--text-title);
   font-weight: 600;
 }
 
@@ -43,7 +43,7 @@
   border-radius: 8px;
   background: var(--color-bg);
   color: var(--color-text);
-  font: 13px/1.5 var(--font-ui);
+  font: var(--text-title)/1.5 var(--font-ui);
   resize: none;
 }
 
@@ -90,7 +90,7 @@
 .path {
   overflow: hidden;
   color: var(--color-text-muted);
-  font: 11px/1.4 var(--font-mono);
+  font: var(--text-small)/1.4 var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

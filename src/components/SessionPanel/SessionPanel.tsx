@@ -32,7 +32,7 @@ export function SessionPanel({ session, removing, onRemove }: SessionPanelProps)
   const busy = resumeSession.isPending || removing;
 
   return (
-    <>
+    <div className={styles.panel} data-terminal={terminal ? true : undefined}>
       <PanelHeader session={session}>
         {files.length > 0 && (
           <Button className={styles.viewDiff} onClick={() => openDiff(id)}>
@@ -108,7 +108,7 @@ export function SessionPanel({ session, removing, onRemove }: SessionPanelProps)
           </>
         )}
       </dl>
-    </>
+    </div>
   );
 }
 

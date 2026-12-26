@@ -7,7 +7,7 @@
 .main {
   min-height: 0;
   flex: 1;
-  padding: 28px 11% 32px;
+  padding: calc(28px - 4 * var(--squeeze)) 11% 32px;
   overflow: hidden auto;
 }
 
@@ -27,12 +27,12 @@
 .options {
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: calc(26px - 4 * var(--squeeze));
 }
 
 /* All the same height, with a switch or with a button. */
 .options section > div {
-  min-height: 38px;
+  min-height: calc(38px - 2 * var(--squeeze));
 }
 
 /* The example stays in sight while the user goes through the options. */

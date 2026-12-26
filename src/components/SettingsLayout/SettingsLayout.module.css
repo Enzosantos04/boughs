@@ -57,16 +57,16 @@
 
 .row {
   display: flex;
-  min-height: 31px;
+  min-height: calc(31px - 2 * var(--squeeze));
   align-items: center;
   justify-content: space-between;
-  padding: 5px 0;
+  padding: calc(5px - var(--squeeze)) 0;
   gap: 16px;
 }
 
 .row[data-hint] {
-  min-height: 52px;
-  padding: 7px 0;
+  min-height: calc(52px - 2 * var(--squeeze));
+  padding: calc(7px - var(--squeeze)) 0;
 }
 
 .section > :not(.heading) + .row {

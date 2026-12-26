@@ -39,14 +39,14 @@
 
 .axis {
   position: relative;
-  height: 30px;
+  height: calc(30px - 2 * var(--squeeze));
   flex-shrink: 0;
   color: var(--color-text-muted);
 }
 
 .axis span {
   position: absolute;
-  top: 9px;
+  top: calc(9px - var(--squeeze));
   white-space: nowrap;
 }
 
@@ -92,6 +92,7 @@
 }
 
 .returning {
+  stroke: var(--color-working);
   stroke-dasharray: 0.01 7;
   stroke-width: 2.5;
 }
@@ -121,11 +122,11 @@
 }
 
 .lane:hover {
-  background: rgb(255 255 255 / 4%);
+  background: var(--color-hover);
 }
 
 .lane[data-open] {
-  background: rgb(255 255 255 / 6%);
+  background: var(--color-active);
 }
 
 .lane:focus-visible {
@@ -146,18 +147,18 @@
 
 .above {
   bottom: calc(50% + 11px);
-  font-size: 13px;
+  font-size: var(--text-title);
 }
 
 .below {
   top: calc(50% + 11px);
   color: var(--color-text-muted);
-  font: 11px/1.4 var(--font-mono);
+  font: var(--text-small)/1.4 var(--font-mono);
 }
 
 .below .fileCount {
   margin-right: 8px;
-  font: 11px/1.4 var(--font-ui);
+  font: var(--text-small)/1.4 var(--font-ui);
 }
 
 /* Above the line that shows the way back. */
@@ -186,7 +187,7 @@
 }
 
 .loop:hover:enabled {
-  background: rgb(255 255 255 / 4%);
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
@@ -198,7 +199,7 @@
 
 .mergedAt {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--text-small);
 }
 
 .details,
@@ -232,7 +233,7 @@
 }
 
 .details .title {
-  font-size: 13px;
+  font-size: var(--text-title);
 }
 
 .compactDetails .status,
@@ -278,7 +279,7 @@
 
 .activity,
 .request {
-  font: 11px/1.4 var(--font-mono);
+  font: var(--text-small)/1.4 var(--font-mono);
 }
 
 .activity {
@@ -307,15 +308,15 @@
   flex-shrink: 0;
   align-self: flex-end;
   margin-left: auto;
-  padding: 5px 10px;
+  padding: calc(5px - var(--squeeze)) 10px;
   border-radius: var(--radius);
-  background: var(--color-text);
-  color: var(--color-on-accent);
+  background: var(--color-button);
+  color: var(--color-on-button);
   font-weight: 500;
 }
 
 .lane:hover .action {
-  background: var(--color-accent);
+  background: var(--color-button-hover);
 }
 
 .lane[data-status="Done"] .details .status {
@@ -325,12 +326,12 @@
 /* Sessions that wait for the user stand out as cards. */
 .lane[data-status="NeedsYou"] .details,
 .lane[data-status="Failed"] .details {
-  padding-block: 9px;
+  padding-block: calc(9px - 1.5 * var(--squeeze));
   background: var(--color-surface);
 }
 
 .lane[data-status="NeedsYou"]:not([data-open]) .compactDetails {
-  padding-block: 8px;
+  padding-block: calc(8px - var(--squeeze));
   background: var(--color-surface);
 }
 
@@ -354,7 +355,7 @@
 
 .lane[data-open] .above,
 .lane[data-open] .title {
-  font-size: 13px;
+  font-size: var(--text-title);
   font-weight: 600;
 }
 

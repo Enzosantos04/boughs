@@ -1,5 +1,5 @@
 .button {
-  height: 28px;
+  height: calc(28px - 2 * var(--squeeze));
   flex-shrink: 0;
   padding: 0 10px;
   border: 0;

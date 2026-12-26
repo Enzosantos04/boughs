@@ -21,10 +21,10 @@
 
 .path {
   flex-shrink: 0;
-  padding: 10px 16px;
+  padding: calc(10px - var(--squeeze)) 16px;
   overflow: hidden;
   color: var(--color-text-muted);
-  font: 11px/1.4 var(--font-mono);
+  font: var(--text-small)/1.4 var(--font-mono);
   text-overflow: ellipsis;
   user-select: text;
   white-space: nowrap;

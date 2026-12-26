@@ -12,7 +12,7 @@
   display: grid;
   width: 100%;
   align-items: baseline;
-  padding: 5px 8px;
+  padding: calc(5px - var(--squeeze)) 8px;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -24,7 +24,7 @@
 }
 
 .file:hover {
-  background: rgb(255 255 255 / 4%);
+  background: var(--color-hover);
 }
 
 .file:focus-visible {
@@ -45,5 +45,5 @@
 .folder {
   grid-column: 1 / -1;
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: var(--text-small);
 }

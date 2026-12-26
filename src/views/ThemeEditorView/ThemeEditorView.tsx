@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { exportTheme } from "../../api/themes";
+import { Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
 import { SettingsHeader } from "../../components/SettingsLayout/SettingsLayout";
@@ -195,7 +196,7 @@ export function ThemeEditorView({ theme, isNew, onClose }: ThemeEditorViewProps)
       <Footer>
         {version && (
           <span className={styles.version}>
-            <span className={styles.logo} />
+            <Logo className={styles.logo} />
             {text.appVersion(version)}
           </span>
         )}

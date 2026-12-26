@@ -28,7 +28,7 @@
 .name input {
   overflow: hidden;
   min-width: 0;
-  height: 28px;
+  height: calc(28px - 2 * var(--squeeze));
   padding: 0 6px;
   border: 0;
   border-radius: var(--radius);
@@ -36,7 +36,7 @@
   color: inherit;
   font: inherit;
   grid-area: 1 / 1;
-  line-height: 28px;
+  line-height: calc(28px - 2 * var(--squeeze));
   text-overflow: ellipsis;
   white-space: pre;
 }
@@ -129,12 +129,10 @@
   gap: 8px;
 }
 
-/* The file has a single color, for dark windows. */
 .logo {
   width: 16px;
   height: 16px;
-  background: var(--color-text-muted);
-  mask: url("../../assets/logo.svg") center / contain no-repeat;
+  opacity: 0.6;
 }
 
 @media (max-height: 700px) {

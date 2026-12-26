@@ -10,6 +10,7 @@ import type {
   Settings,
   TextSize,
 } from "../../api/settings";
+import { Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
 import { FontPicker } from "../../components/FontPicker/FontPicker";
 import { Footer } from "../../components/Footer/Footer";
@@ -163,7 +164,7 @@ export function AppearanceView({
       <Footer>
         {version && (
           <span className={styles.version}>
-            <span className={styles.logo} />
+            <Logo className={styles.logo} />
             {text.appVersion(version)}
           </span>
         )}

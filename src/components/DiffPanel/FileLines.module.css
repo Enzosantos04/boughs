@@ -13,20 +13,22 @@
   width: max-content;
   min-width: 100%;
   padding-bottom: var(--space-3);
-  font: 12px/21px var(--font-mono);
+  --line-height: calc(var(--text-body) + 9px - var(--squeeze));
+
+  font: var(--text-body) / var(--line-height) var(--font-mono);
 }
 
 .heading {
-  height: 26px;
+  height: calc(var(--line-height) + 5px);
   padding: 0 16px;
   background: var(--color-surface);
   color: var(--color-text-muted);
-  line-height: 26px;
+  line-height: calc(var(--line-height) + 5px);
 }
 
 .line {
   display: flex;
-  height: 21px;
+  height: var(--line-height);
 }
 
 .line[data-kind="added"] {
@@ -38,7 +40,8 @@
 }
 
 .number {
-  width: 34px;
+  /* Four digits, in any text size. */
+  width: calc(var(--text-body) * 34 / 12);
   flex-shrink: 0;
   color: var(--color-now);
   text-align: right;

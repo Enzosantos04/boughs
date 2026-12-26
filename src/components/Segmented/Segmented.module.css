@@ -12,8 +12,8 @@
   padding: 0 9px;
   border-radius: 4px;
   color: var(--color-text-muted);
-  font-size: 11px;
-  line-height: 22px;
+  font-size: var(--text-small);
+  line-height: calc(22px - 1 * var(--squeeze));
 }
 
 .option:hover {
@@ -27,6 +27,13 @@
 
 .option:has(:focus-visible) {
   outline: 2px solid var(--color-accent);
+}
+
+/* On macOS, a radio loses `:focus-visible` when the arrows reach it, and a click does not focus it. */
+@supports (font: -apple-system-body) {
+  .option:has(:focus) {
+    outline: 2px solid var(--color-accent);
+  }
 }
 
 /* Invisible, but still there for the keyboard and screen readers. */

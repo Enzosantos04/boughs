@@ -100,6 +100,10 @@ export function changeColor(theme: Theme, name: keyof ThemeColors, value: string
   return { ...theme, kind, colors };
 }
 
+const CLAUDE_ORANGE = "#d97757";
+/** Under this, an icon gets lost in the background. */
+const VISIBLE = 2.5;
+
 /**
  * The CSS variables of a theme, for the `style` of an element. What is inside it
  * takes the look of the theme, so a preview needs nothing else.
@@ -140,8 +144,13 @@ export function themeVariables(
     "--color-button": button,
     "--color-button-hover": buttonColor === "theme" ? accent : mix(button, accent, 0.15),
     "--color-on-button": onButton,
+    "--color-on-button-muted": mix(button, onButton, 0.57),
     "--color-hover": withAlpha(foreground, 0.04),
     "--color-active": withAlpha(foreground, 0.06),
+    // Black weighs more on a light window.
+    "--color-backdrop": withAlpha("#000000", kind === "dark" ? 0.5 : 0.3),
+    "--color-shadow": withAlpha("#000000", kind === "dark" ? 0.5 : 0.2),
+    "--color-claude": contrast(CLAUDE_ORANGE, background) >= VISIBLE ? CLAUDE_ORANGE : foreground,
   };
 }
 

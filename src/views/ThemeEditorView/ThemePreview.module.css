@@ -1,5 +1,8 @@
 /* The colors come from the theme, set in its `style`. */
 .preview {
+  /* A miniature, which has no room for the larger texts of the app. */
+  --text-small: 11px;
+
   display: flex;
   overflow: hidden;
   min-height: 0;
@@ -41,12 +44,9 @@
     8px;
 }
 
-/* The file has a single color, for dark windows. */
 .logo {
   width: 15px;
   height: 15px;
-  background: var(--color-text);
-  mask: url("../../assets/logo.svg") center / contain no-repeat;
 }
 
 .project {
