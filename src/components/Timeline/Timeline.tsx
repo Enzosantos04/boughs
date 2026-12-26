@@ -35,6 +35,8 @@ interface TimelineProps {
   sessions: Session[];
   /** Branch new sessions start from. `null` if it could not be read. */
   branch: string | null;
+  /** The folder has no git, and sessions work right in it. */
+  isPlain: boolean;
   openId: string | null;
   /** Whether the open session shows its diff, to be merged. */
   reviewing: boolean;
@@ -52,6 +54,7 @@ interface TimelineProps {
 export function Timeline({
   sessions,
   branch,
+  isPlain,
   openId,
   reviewing,
   composing,
@@ -169,12 +172,12 @@ export function Timeline({
                   onOpen={onToggle}
                 />
               )}
-              {branch && (
+              {(branch ?? isPlain) && (
                 <span className={styles.trunkName} style={{ top: layout.trunkY - 30 }}>
-                  {branch}
+                  {branch ?? text.withoutGit}
                 </span>
               )}
-              {composing && <StartingPoint layout={layout} branch={branch} />}
+              {composing && <StartingPoint layout={layout} branch={branch} isPlain={isPlain} />}
             </div>
           )}
         </div>
@@ -406,17 +409,19 @@ function Explanation({
 function StartingPoint({
   layout: { nowX, trunkY },
   branch,
+  isPlain,
 }: {
   layout: TimelineLayout;
   branch: string | null;
+  isPlain: boolean;
 }) {
   return (
     <>
       <span className={styles.startStem} style={{ left: nowX - 1, top: trunkY - 72 }} />
       <span className={styles.startDot} style={{ left: nowX, top: trunkY }} />
-      {branch && (
+      {(branch ?? isPlain) && (
         <span className={styles.startLabel} style={{ left: nowX + 24, top: trunkY }}>
-          {text.startsHere(branch)}
+          {branch ? text.startsHere(branch) : text.startsInFolder}
         </span>
       )}
     </>
