@@ -37,14 +37,19 @@ pub fn find_codex() -> Result<CodexExecutable, AppError> {
 }
 
 pub fn find_claude() -> Result<ClaudeExecutable, AppError> {
-    let (program, search_path) = locate("claude")?;
-    let program = behind_script(program)?;
+    let (program, search_path) = locate_claude()?;
     let version = check_version(&program, &search_path)?;
     Ok(ClaudeExecutable {
         program,
         version,
         search_path,
     })
+}
+
+/// Even if it is too old. Also returns the PATH it was found in.
+pub fn locate_claude() -> Result<(PathBuf, OsString), AppError> {
+    let (program, search_path) = locate("claude")?;
+    Ok((behind_script(program)?, search_path))
 }
 
 /// Returns the program and the PATH it was found in.
@@ -106,7 +111,7 @@ fn format_version(version: [u32; 3]) -> String {
 }
 
 /// Merges the user's shell PATH, the process PATH and common install folders.
-fn search_path() -> OsString {
+pub fn search_path() -> OsString {
     let mut dirs: Vec<PathBuf> = Vec::new();
     let sources = [shell_path(), std::env::var_os("PATH")];
     let found = sources
