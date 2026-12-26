@@ -14,11 +14,12 @@ use error::AppError;
 use infra::database;
 use repositories::{
     project_repository::ProjectRepository, session_repository::SessionRepository,
-    settings_repository::SettingsRepository, usage_repository::UsageRepository,
+    settings_repository::SettingsRepository, task_repository::TaskRepository,
+    usage_repository::UsageRepository,
 };
 use services::{
     claude_service::ClaudeService, notification_service::NotificationService,
-    project_service::ProjectService, session_service::SessionService,
+    orchestration_service, project_service::ProjectService, session_service::SessionService,
     settings_service::SettingsService, usage_service::UsageService,
     worktree_service::WorktreeService,
 };
@@ -60,7 +61,7 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             // Reloading the page loses the terminals; without this, the processes would be orphaned.
             if payload.event() == PageLoadEvent::Started {
-                webview.state::<SessionService>().stop_all();
+                webview.state::<Arc<SessionService>>().stop_all();
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -74,6 +75,7 @@ pub fn run() {
             project_controller::list_suggested_projects,
             session_controller::create_session,
             session_controller::resume_session,
+            session_controller::attach_session,
             session_controller::list_sessions,
             session_controller::write_session,
             session_controller::resize_session,
@@ -106,7 +108,7 @@ pub fn run() {
 /// For when the app is about to close.
 async fn end_sessions(app: &AppHandle) {
     // If it fails, the next startup marks them, with a later time.
-    let _ = app.state::<SessionService>().shutdown().await;
+    let _ = app.state::<Arc<SessionService>>().shutdown().await;
     app.state::<Arc<ClaudeService>>().cancel_sign_in();
 }
 
@@ -114,7 +116,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     let worktrees = Arc::new(WorktreeService::new(data_dir.join("worktrees")));
     let claude = Arc::new(ClaudeService::default());
-    let (projects, settings, notifications, usage, sessions) =
+    let (projects, settings, notifications, usage, sessions, tasks, inbox) =
         tauri::async_runtime::block_on(async {
             let pool = database::open(&data_dir.join("boughs.db")).await?;
             let projects =
@@ -125,15 +127,25 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
             let notifier = Arc::new(notifier);
             let usage = UsageService::new(UsageRepository::new(pool.clone()), notifier.clone());
             let usage = Arc::new(usage);
-            let sessions = SessionService::start(
+            let tasks = TaskRepository::new(pool.clone());
+            let (sessions, inbox) = SessionService::start(
                 SessionRepository::new(pool),
                 worktrees,
                 claude.clone(),
+                settings.clone(),
                 usage.clone(),
                 notifier,
             )
             .await?;
-            Ok((projects, settings, notifications, usage, sessions))
+            Ok((
+                projects,
+                settings,
+                notifications,
+                usage,
+                sessions,
+                tasks,
+                inbox,
+            ))
         })
         .map_err(|error: AppError| error.to_string())?;
     app.manage(claude);
@@ -143,6 +155,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     forward(app, sessions.changes(), SESSIONS_CHANGED);
     forward(app, usage.changes(), USAGE_CHANGED);
     app.manage(usage);
+    let sessions = Arc::new(sessions);
+    tauri::async_runtime::spawn(orchestration_service::serve(sessions.clone(), tasks, inbox));
     app.manage(sessions);
     show(app, notifications);
 
