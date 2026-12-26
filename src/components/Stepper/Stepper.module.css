@@ -1,6 +1,6 @@
 .stepper {
   display: flex;
-  height: 28px;
+  height: calc(28px - 2 * var(--squeeze));
   flex-shrink: 0;
   align-items: center;
   border-radius: var(--radius);
@@ -10,7 +10,7 @@
 .button {
   display: grid;
   width: 28px;
-  height: 28px;
+  height: calc(28px - 2 * var(--squeeze));
   padding: 0;
   border: 0;
   border-radius: var(--radius);
