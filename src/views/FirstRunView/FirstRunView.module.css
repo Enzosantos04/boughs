@@ -95,6 +95,23 @@
   stroke: var(--color-danger);
 }
 
+/* Under the programs, like the button to install. */
+.programs + div {
+  margin-top: 12px;
+}
+
+.signIn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.failed {
+  color: var(--color-danger);
+  user-select: text;
+}
+
 .choose {
   display: flex;
   flex-direction: column;
