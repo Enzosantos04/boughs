@@ -7,6 +7,7 @@ interface NewSession {
   agent: AgentKind;
   prompt: string;
   repoPath: string;
+  separateCopy: boolean;
 }
 
 export function useCreateSession() {
