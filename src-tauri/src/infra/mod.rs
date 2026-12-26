@@ -5,6 +5,7 @@ pub mod disk;
 pub mod executables;
 pub mod git;
 pub mod hook_server;
+pub mod mcp;
 pub mod pty;
 pub mod session_actor;
 pub mod status_line;
