@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Session, SessionStatus } from "../../api/sessions";
+import { Logo } from "../../components/BrandIcon/BrandIcon";
 import { Legend } from "../../components/Legend/Legend";
 import { LaneDrawing } from "../../components/Timeline/LaneDrawing";
 import { placeLine, type Scale } from "../../components/Timeline/layout";
@@ -112,7 +113,7 @@ export function ThemePreview({ theme }: { theme: Theme }) {
     >
       <header className={styles.bar}>
         <span className={styles.windowButtons} />
-        <span className={styles.logo} />
+        <Logo className={styles.logo} />
         <strong>Boughs</strong>
         <span className={styles.project}>storefront</span>
         <span className={styles.button}>
