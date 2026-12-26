@@ -17,6 +17,13 @@ export function MergeForm({ session, uncommitted }: MergeFormProps) {
   const [message, setMessage] = useState(session.prompt?.split("\n", 1)[0] ?? "");
   const busy = isBusy(session);
   if (!session.worktree) return null;
+  if (session.parentId) {
+    return (
+      <div className={styles.form}>
+        <p className={styles.hint}>{text.orchestratorMerges}</p>
+      </div>
+    );
+  }
 
   const hint = busy
     ? text.mergeWhenDone
