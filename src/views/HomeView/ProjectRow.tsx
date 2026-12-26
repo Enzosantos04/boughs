@@ -113,7 +113,7 @@ export function ProjectRow({
           <line className={styles.nowLine} x1={nowX} x2={nowX} y1={0} y2={height} />
         </svg>
         <span className={styles.trunk} style={{ top: trunkY, width: nowX - 16 }}>
-          <span className={styles.branch}>{project.branch}</span>
+          <span className={styles.branch}>{project.isPlain ? text.withoutGit : project.branch}</span>
         </span>
         <svg className={styles.drawing} width={width} height={height} aria-hidden>
           {lanes.map((lane, index) => (
@@ -175,7 +175,7 @@ function Summary({
   waiting: Session[];
   now: number;
 }) {
-  if (project.branch === null) {
+  if (project.branch === null && !project.isPlain) {
     return <span className={styles.muted}>{text.projectUnavailable}</span>;
   }
   const counts = COUNTS.flatMap(([status, label]) => {
