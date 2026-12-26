@@ -1,26 +1,28 @@
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { Session } from "../../api/sessions";
 import {
   failureSentence,
   formatMoment,
   formatTime,
+  helpersAtWork,
   requestSentence,
   sessionTitle,
   statusSentence,
   toolCall,
 } from "../../format";
 import { useDiff } from "../../hooks/useDiff";
+import { useIsNew } from "../../hooks/useIsNew";
 import { useNow } from "../../hooks/useNow";
 import { useSettings } from "../../hooks/useSettings";
 import { useSize } from "../../hooks/useSize";
 import { text } from "../../i18n";
-import { shortcutLabels } from "../../platform";
 import { Button } from "../Button/Button";
 import { LineCounts } from "../ChangedFiles/LineCounts";
 import { LaneDrawing } from "./LaneDrawing";
 import { computeLayout, type Lane, type Loop, type TimelineLayout } from "./layout";
 import { LoopDrawing } from "./LoopDrawing";
 import { MergedMenu } from "./MergedMenu";
+import { useGlide } from "./useGlide";
 import styles from "./Timeline.module.css";
 
 /** From the right edge to where a merge would bring the open session back to the trunk. */
@@ -43,7 +45,7 @@ interface TimelineProps {
   onResume: (id: string) => void;
   /** Session being resumed. */
   resumingId: string | null;
-  /** Terminal or diff of the open session. */
+  /** Terminal or diff of the open session. It stays while the view moves back. */
   children: ReactNode;
 }
 
@@ -62,97 +64,128 @@ export function Timeline({
   const now = useNow();
   const [scrollRef, size] = useSize<HTMLDivElement>();
   const { timelineRange: range } = useSettings();
-  const layout = size && computeLayout({ sessions, openId, range, now, ...size });
+  const helpers = (id: string) => helpersAtWork(id, sessions);
+  const layout = useGlide(size && computeLayout({ sessions, openId, range, now, ...size }));
+  const isOpen = openId !== null;
+  // The panel covers what goes past it.
+  const right = isOpen && size && layout ? size.width - layout.open.namesEnd : 0;
   const merged = sessions.filter(({ mergedAt }) => mergedAt);
-  const returning = reviewing && openId !== null;
+  // One that another session started goes back to it, not to the trunk.
+  const returning =
+    reviewing && sessions.some(({ id, parentId }) => id === openId && !parentId);
 
   return (
     <div
       className={styles.timeline}
       data-composing={composing || undefined}
       data-returning={returning || undefined}
+      data-open={isOpen || undefined}
     >
-      <div className={styles.axis}>
-        {layout?.ticks.map(({ x, time }) => (
-          <span key={time} style={{ left: x + 6 }}>
-            {formatTime(time)}
-          </span>
-        ))}
-        {layout && (
-          <span className={styles.now} style={{ left: layout.nowX + 8 }}>
-            {text.now(formatTime(now))}
-          </span>
-        )}
-      </div>
-      <div ref={scrollRef} className={styles.scroll}>
-        {layout && size && (
-          <div className={styles.canvas} style={{ height: layout.height }}>
-            <Drawing layout={layout} width={size.width} openId={openId} returning={returning} />
-            {layout.lanes.map((lane) => (
-              <LaneRow
-                key={lane.session.id}
-                lane={lane}
+      <div
+        className={styles.view}
+        style={isOpen && layout ? { transform: `translateX(${-layout.open.shift}px)` } : undefined}
+      >
+        <div className={styles.axis}>
+          {layout?.ticks.map(({ x, time }) => (
+            <span key={time} style={{ left: x + 6 }}>
+              {formatTime(time)}
+            </span>
+          ))}
+          {layout && (
+            <span className={styles.now} style={{ left: layout.nowX + 8 }}>
+              {text.now(formatTime(now))}
+            </span>
+          )}
+        </div>
+        <div ref={scrollRef} className={styles.scroll}>
+          {layout && size && (
+            <div
+              className={styles.canvas}
+              style={{ height: layout.height, "--right": `${right}px` } as CSSProperties}
+            >
+              <Drawing
                 layout={layout}
-                now={now}
-                branch={branch}
-                open={lane.session.id === openId}
+                width={size.width - right}
+                openId={openId}
                 returning={returning}
-                onToggle={onToggle}
+                helpers={helpers}
               />
-            ))}
-            {!layout.compact &&
-              layout.lanes.map(({ session, y }) => {
-                const { id, status } = session;
-                if (status === "Done") {
+              {layout.lanes.map((lane) => (
+                <LaneRow
+                  key={lane.session.id}
+                  lane={lane}
+                  layout={layout}
+                  now={now}
+                  branch={branch}
+                  helpers={helpers(lane.session.id)}
+                  open={lane.session.id === openId}
+                  returning={returning}
+                  onToggle={onToggle}
+                />
+              ))}
+              {!layout.compact &&
+                !isOpen &&
+                layout.lanes.map(({ session, y }) => {
+                  const { id, status } = session;
+                  if (status === "Done" && helpers(id) === 0) {
+                    return (
+                      <ViewDiff
+                        key={id}
+                        session={session}
+                        top={y}
+                        disabled={composing}
+                        onViewDiff={onViewDiff}
+                      />
+                    );
+                  }
                   return (
-                    <ViewDiff
-                      key={id}
-                      session={session}
-                      top={y}
-                      disabled={composing}
-                      onViewDiff={onViewDiff}
-                    />
+                    status === "Stopped" && (
+                      <Button
+                        key={id}
+                        className={styles.laneAction}
+                        style={{ top: y }}
+                        disabled={resumingId !== null || composing}
+                        onClick={() => onResume(id)}
+                      >
+                        {id === resumingId ? text.resuming : text.resume}
+                      </Button>
+                    )
                   );
-                }
-                return (
-                  status === "Stopped" && (
-                    <Button
-                      key={id}
-                      className={styles.laneAction}
-                      style={{ top: y }}
-                      disabled={resumingId !== null || composing}
-                      onClick={() => onResume(id)}
-                    >
-                      {id === resumingId ? text.resuming : text.resume}
-                    </Button>
-                  )
-                );
-              })}
-            {layout.loops.map((loop) => (
-              <LoopRow
-                key={loop.session.id}
-                loop={loop}
-                layout={layout}
-                disabled={composing}
-                onOpen={onToggle}
-              />
-            ))}
-            {merged.length > 0 && !layout.panel && !composing && (
-              <MergedMenu
-                sessions={merged}
-                left={layout.nowX + 14}
-                top={layout.trunkY}
-                onOpen={onToggle}
-              />
-            )}
-            {layout.panel && <Panel {...layout.panel}>{children}</Panel>}
-            {branch && (
-              <span className={styles.trunkName} style={{ top: layout.trunkY - 30 }}>
-                {branch}
-              </span>
-            )}
-            {composing && <StartingPoint layout={layout} branch={branch} />}
-          </div>
+                })}
+              {layout.loops.map((loop) => (
+                <LoopRow
+                  key={loop.session.id}
+                  loop={loop}
+                  layout={layout}
+                  disabled={composing}
+                  onOpen={onToggle}
+                />
+              ))}
+              {merged.length > 0 && !composing && !returning && (
+                <MergedMenu
+                  sessions={merged}
+                  left={layout.nowX + 14}
+                  top={layout.trunkY}
+                  onOpen={onToggle}
+                />
+              )}
+              {branch && (
+                <span className={styles.trunkName} style={{ top: layout.trunkY - 30 }}>
+                  {branch}
+                </span>
+              )}
+              {composing && <StartingPoint layout={layout} branch={branch} />}
+            </div>
+          )}
+        </div>
+        {layout && children && (
+          <section
+            className={styles.panel}
+            style={{ left: layout.open.namesEnd, width: layout.open.panelWidth }}
+            inert={!isOpen}
+          >
+            {children}
+          </section>
         )}
       </div>
     </div>
@@ -164,6 +197,7 @@ function LaneRow({
   layout: { nowX, compact },
   now,
   branch,
+  helpers,
   open,
   returning,
   onToggle,
@@ -172,22 +206,35 @@ function LaneRow({
   layout: TimelineLayout;
   now: number;
   branch: string | null;
+  /** How many sessions that it started are at work. */
+  helpers: number;
   open: boolean;
   returning: boolean;
   onToggle: (id: string) => void;
 }) {
   const { session, y, height, startX, titleWidth } = lane;
   const { worktree, status, mergedAt } = session;
+  // Its turn is over, but it goes on when they finish.
+  const waiting = status === "Done" && helpers > 0;
+  const isNew = useIsNew(session.createdAt);
   const title = sessionTitle(session);
   const files = useDiff(session).data?.files ?? [];
+  const ref = useRef<HTMLButtonElement>(null);
+  // A new session opens by itself, and may be outside the visible area.
+  useEffect(() => {
+    // In newer browsers it returns a promise, which an effect must not return.
+    if (open) void ref.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   const otherBase = worktree && worktree.baseBranch !== branch ? worktree.baseBranch : null;
 
   return (
     <button
+      ref={ref}
       type="button"
       className={styles.lane}
       data-status={status}
       data-open={open || undefined}
+      data-new={isNew || undefined}
       aria-expanded={open}
       style={{ top: y - height / 2, height }}
       onClick={() => onToggle(session.id)}
@@ -217,26 +264,24 @@ function LaneRow({
       )}
       {open && returning && worktree ? (
         <span className={styles.returns} style={{ left: nowX + 24 }}>
-          {titleWidth === null ? title : text.returnsWhenMerged(worktree.baseBranch)}
+          {title}
         </span>
       ) : compact ? (
         <span className={styles.compactDetails} style={{ left: nowX + 14 }}>
           <span className={styles.title}>
-            {titleWidth === null ? title : statusSentence(session, now)}
+            {title}
           </span>
           <span className={styles.status}>
-            {open && titleWidth !== null
-              ? `${text.collapse} ${shortcutLabels.up}`
-              : mergedAt
-                ? text.merged
-                : text.status[status]}
+            {mergedAt ? text.merged : waiting ? text.waiting : text.status[status]}
           </span>
         </span>
       ) : (
         <span className={styles.details} style={{ left: nowX + 14 }}>
           {titleWidth === null && <span className={styles.title}>{title}</span>}
-          <span className={styles.status}>{statusSentence(session, now)}</span>
-          <Explanation session={session} changed={files.length > 0} />
+          <span className={styles.status}>
+            {waiting ? text.waitingOnSessions(helpers) : statusSentence(session, now)}
+          </span>
+          {!waiting && <Explanation session={session} changed={files.length > 0} />}
         </span>
       )}
     </button>
@@ -329,7 +374,14 @@ function Explanation({
     case "Starting":
       return <span className={styles.muted}>{text.mayBeWaiting}</span>;
     case "Working":
-      return activity && <span className={styles.activity}>{toolCall(activity)}</span>;
+      return (
+        activity && (
+          // Another element for each one, so that it comes in with an animation.
+          <span key={toolCall(activity)} className={styles.activity}>
+            {toolCall(activity)}
+          </span>
+        )
+      );
     case "NeedsYou":
       return (
         <span className={styles.ask}>
@@ -349,17 +401,6 @@ function Explanation({
     default:
       return null;
   }
-}
-
-function Panel({ top, height, children }: { top: number; height: number; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // With many sessions, the panel may open outside the visible area.
-  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
-  return (
-    <div ref={ref} className={styles.panel} style={{ top, height }}>
-      {children}
-    </div>
-  );
 }
 
 function StartingPoint({
@@ -383,15 +424,18 @@ function StartingPoint({
 }
 
 function Drawing({
-  layout: { height, nowX, trunkY, compact, lanes, loops, ticks, panel },
+  layout: { height, nowX, trunkY, compact, lanes, loops, ticks },
   width,
   openId,
   returning,
+  helpers,
 }: {
   layout: TimelineLayout;
   width: number;
   openId: string | null;
   returning: boolean;
+  /** How many sessions that one started are at work. */
+  helpers: (id: string) => number;
 }) {
   const size = compact ? "compact" : "roomy";
   const returnX = width - RETURN_MARGIN;
@@ -414,10 +458,13 @@ function Drawing({
                 d={`M${endX + 15} ${y}H${returnX - 16}Q${returnX} ${y} ${returnX} ${y + 16}V${trunkY - 14}`}
               />
             )}
-            {open && panel && !session.endedAt && (
-              <line className={styles.openLine} x1={nowX} x2={nowX} y1={y} y2={panel.top} />
-            )}
-            <LaneDrawing lane={lane} trunkY={trunkY} size={size} highlighted={open} />
+            <LaneDrawing
+              lane={lane}
+              originY={lane.originY}
+              size={size}
+              highlighted={open}
+              waiting={session.status === "Done" && helpers(session.id) > 0}
+            />
           </Fragment>
         );
       })}
