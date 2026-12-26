@@ -149,6 +149,11 @@
   padding: 7px 0;
 }
 
+.install {
+  padding: 2px 0 12px;
+}
+
+.install + .row,
 .row + .row {
   border-top: 1px solid var(--color-surface-hover);
 }
