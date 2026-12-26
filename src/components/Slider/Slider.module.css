@@ -11,7 +11,7 @@
 
   width: 148px;
   min-width: 0;
-  height: 28px;
+  height: calc(28px - 2 * var(--squeeze));
   margin: 0;
   appearance: none;
   background: linear-gradient(
@@ -31,7 +31,8 @@
 }
 
 .value {
-  width: 36px;
+  /* Room for `100%`. */
+  width: calc(var(--text-body) * 3);
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   text-align: right;
