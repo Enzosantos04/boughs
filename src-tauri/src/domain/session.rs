@@ -142,7 +142,7 @@ impl Session {
         agent: AgentKind,
         prompt: Option<String>,
         repo_path: String,
-        worktree: Worktree,
+        worktree: impl Into<Option<Worktree>>,
     ) -> Self {
         let now = Utc::now();
         Self {
@@ -151,7 +151,7 @@ impl Session {
             claude_session_id: Uuid::new_v4(),
             prompt,
             repo_path,
-            worktree: Some(worktree),
+            worktree: worktree.into(),
             status: SessionStatus::Starting,
             created_at: now,
             updated_at: now,
