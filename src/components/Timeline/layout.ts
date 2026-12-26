@@ -1,5 +1,5 @@
 import type { Session } from "../../api/sessions";
-import type { TimelineRange } from "../../api/settings";
+import type { Appearance, Density, TimelineRange } from "../../api/settings";
 import { LANE_SIZES, START_DOTS, type LineSize } from "./sizes";
 
 const MINUTE = 60_000;
@@ -26,15 +26,22 @@ export interface Rows {
 }
 
 /** Room under the trunk for the sessions that went back to it. */
-const LOOPS: Rows = { first: 62, pitch: 52, bottom: 62 };
+const LOOPS: Record<Density, Rows> = {
+  standard: { first: 62, pitch: 52, bottom: 62 },
+  compact: { first: 54, pitch: 46, bottom: 54 },
+};
 const COMPACT_LOOPS: Rows = { first: 36, pitch: 24, bottom: 28 };
 /** Space between two loops in the same row. */
 const LOOP_GAP = 12;
 const TRUNK_GAP = 60;
-const ROOMY = { first: 60, pitch: 100 };
-const COMPACT = { first: 32, pitch: 42 };
-/** Below this distance there is no room for the card of a session that needs the user. */
-const ROOMY_MIN_PITCH = 96;
+/** Below `min` there is no room for the card of a session that needs the user. */
+const ROOMY = {
+  standard: { first: 60, pitch: 100, min: 96 },
+  compact: { first: 50, pitch: 84, min: 80 },
+};
+const COMPACT = { standard: { first: 32, pitch: 42 }, compact: { first: 28, pitch: 36 } };
+/** What the card grows with larger text. */
+const LARGER_TEXT = 10;
 /**
  * With a session open, the view moves along the lines until only their ends are
  * left, and the panel takes the rest.
@@ -105,6 +112,7 @@ interface LayoutInput {
   width: number;
   height: number;
   now: number;
+  appearance?: Pick<Appearance, "density" | "textSize">;
 }
 
 export function computeLayout({
@@ -114,6 +122,7 @@ export function computeLayout({
   width,
   height,
   now,
+  appearance: { density, textSize } = { density: "standard", textSize: "standard" },
 }: LayoutInput): TimelineLayout {
   const nowX = Math.round(width - Math.min(376, Math.max(260, width * 0.294)));
   const { share, min, max } = OPEN.names;
@@ -128,7 +137,13 @@ export function computeLayout({
     scale,
   );
   const loopRows = Math.max(0, ...loops.map(({ row }) => row + 1));
-  const rows = placeRows(ownLines.length, height, loopRows);
+  const rows = placeRows({
+    count: ownLines.length,
+    available: height,
+    loopRows,
+    density,
+    extra: textSize === "larger" ? LARGER_TEXT : 0,
+  });
 
   const originY = origins(ownLines, rows.ys, rows.trunkY);
   const lines = placeLines(ownLines, scale, rows.compact ? "compact" : "roomy");
@@ -144,7 +159,7 @@ export function computeLayout({
     };
   });
 
-  const { first, pitch } = rows.compact ? COMPACT_LOOPS : LOOPS;
+  const { first, pitch } = rows.compact ? COMPACT_LOOPS : LOOPS[density];
   return {
     ...rows,
     nowX,
@@ -276,15 +291,30 @@ function loopRoom(rows: number, { first, pitch, bottom }: Rows) {
   return rows > 0 ? first + (rows - 1) * pitch + bottom : TRUNK_BOTTOM;
 }
 
-function placeRows(count: number, available: number, loopRows: number) {
+function placeRows({
+  count,
+  available,
+  loopRows,
+  density,
+  extra,
+}: {
+  count: number;
+  available: number;
+  loopRows: number;
+  density: Density;
+  /** Height that the texts of each row need over the usual. */
+  extra: number;
+}) {
+  const roomy = ROOMY[density];
+  const tight = COMPACT[density];
   const gaps = Math.max(count - 1, 1);
-  const room = available - loopRoom(loopRows, LOOPS) - TRUNK_GAP - ROOMY.first;
-  const fitting = Math.min(ROOMY.pitch, room / gaps);
-  const compact = count > 1 && fitting < ROOMY_MIN_PITCH;
-  const first = compact ? COMPACT.first : ROOMY.first;
-  const pitch = compact ? COMPACT.pitch : fitting;
+  const room = available - loopRoom(loopRows, LOOPS[density]) - TRUNK_GAP - roomy.first;
+  const fitting = Math.min(roomy.pitch + extra, room / gaps);
+  const compact = count > 1 && fitting < roomy.min + extra;
+  const first = compact ? tight.first : roomy.first;
+  const pitch = compact ? tight.pitch : fitting;
   const ys = Array.from({ length: count }, (_, index) => first + index * pitch);
-  const bottom = loopRoom(loopRows, compact ? COMPACT_LOOPS : LOOPS);
+  const bottom = loopRoom(loopRows, compact ? COMPACT_LOOPS : LOOPS[density]);
   const height = Math.max(available, (ys.at(-1) ?? 0) + TRUNK_GAP + bottom);
   return { ys, pitch, compact, height, trunkY: height - bottom };
 }
