@@ -43,6 +43,8 @@ export function ImportTerminal({ onImport }: { onImport: (look: ImportedLook) =>
       </Row>
       <p role="status" className={styles.done}>
         {data && text.terminalImported(name)}
+        {/* Such as with the themes that come with Warp, which nobody else can read. */}
+        {data && !data.colors && ` ${text.terminalColorsNotImported}`}
       </p>
       {error && terminal && (
         <div className={styles.failed}>
