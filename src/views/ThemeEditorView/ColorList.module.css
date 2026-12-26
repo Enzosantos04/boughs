@@ -1,5 +1,5 @@
 .group + .group {
-  margin-top: 18px;
+  margin-top: calc(18px - 2 * var(--squeeze));
 }
 
 .heading {
@@ -11,7 +11,8 @@
 .color {
   display: flex;
   width: calc(100% + 16px);
-  height: 32px;
+  /* A name may need two lines. */
+  min-height: calc(32px - 2 * var(--squeeze));
   align-items: center;
   padding: 0 8px;
   border: 0;
@@ -63,7 +64,7 @@
   }
 
   .color {
-    height: 24px;
+    min-height: 24px;
   }
 
   .swatch {
