@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ChangedFile } from "../../api/diff";
 import type { Session } from "../../api/sessions";
 import { useActiveSession } from "../../context/ActiveSessionContext";
-import { useDiff, useFileDiff } from "../../hooks/useDiff";
+import { useFileDiff, useFolderDiff } from "../../hooks/useDiff";
 import { errorMessage } from "../../format";
 import { text } from "../../i18n";
 import { Button } from "../Button/Button";
@@ -14,7 +14,7 @@ import { MergeForm } from "./MergeForm";
 
 export function DiffPanel({ session }: { session: Session }) {
   const { setActiveSessionId } = useActiveSession();
-  const { data: diff, error } = useDiff(session);
+  const { data: diff, error } = useFolderDiff(session);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const file = diff?.files.find(({ path }) => path === selectedPath) ?? diff?.files[0];
 
