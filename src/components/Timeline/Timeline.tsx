@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { Session } from "../../api/sessions";
 import {
   failureSentence,
@@ -13,6 +13,7 @@ import {
 import { useDiff } from "../../hooks/useDiff";
 import { useIsNew } from "../../hooks/useIsNew";
 import { useNow } from "../../hooks/useNow";
+import { useSessionColors } from "../../hooks/useSessionColors";
 import { useSettings } from "../../hooks/useSettings";
 import { useSize } from "../../hooks/useSize";
 import { text } from "../../i18n";
@@ -66,9 +67,12 @@ export function Timeline({
 }: TimelineProps) {
   const now = useNow();
   const [scrollRef, size] = useSize<HTMLDivElement>();
-  const { timelineRange: range } = useSettings();
+  const { timelineRange: range, appearance } = useSettings();
+  const colorOf = useSessionColors(sessions);
   const helpers = (id: string) => helpersAtWork(id, sessions);
-  const layout = useGlide(size && computeLayout({ sessions, openId, range, now, ...size }));
+  const layout = useGlide(
+    size && computeLayout({ sessions, openId, range, now, appearance, ...size }),
+  );
   const isOpen = openId !== null;
   // The panel covers what goes past it.
   const right = isOpen && size && layout ? size.width - layout.open.namesEnd : 0;
@@ -113,6 +117,7 @@ export function Timeline({
                 openId={openId}
                 returning={returning}
                 helpers={helpers}
+                colorOf={colorOf}
               />
               {layout.lanes.map((lane) => (
                 <LaneRow
@@ -435,6 +440,7 @@ function Drawing({
   openId,
   returning,
   helpers,
+  colorOf,
 }: {
   layout: TimelineLayout;
   width: number;
@@ -442,6 +448,7 @@ function Drawing({
   returning: boolean;
   /** How many sessions that one started are at work. */
   helpers: (id: string) => number;
+  colorOf: ReturnType<typeof useSessionColors>;
 }) {
   const size = compact ? "compact" : "roomy";
   const returnX = width - RETURN_MARGIN;
@@ -457,7 +464,7 @@ function Drawing({
         const { session, y, endX } = lane;
         const open = session.id === openId;
         return (
-          <Fragment key={session.id}>
+          <g key={session.id} style={colorOf(session)}>
             {open && returning && (
               <path
                 className={styles.returning}
@@ -471,7 +478,7 @@ function Drawing({
               highlighted={open}
               waiting={session.status === "Done" && helpers(session.id) > 0}
             />
-          </Fragment>
+          </g>
         );
       })}
       {returning && (
