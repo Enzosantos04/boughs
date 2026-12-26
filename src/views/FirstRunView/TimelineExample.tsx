@@ -85,8 +85,8 @@ function Drawing({ width, height }: { width: number; height: number }) {
         <line className={styles.nowLine} x1={nowX} x2={nowX} y1={TOP} y2={bottom} />
         <path className={styles.trunk} d={`M0 ${TRUNK_Y}H${nowX}`} />
         <LoopDrawing loop={discounts} trunkY={TRUNK_Y} size="roomy" />
-        <LaneDrawing lane={shipping} trunkY={TRUNK_Y} size="roomy" highlighted />
-        <LaneDrawing lane={search} trunkY={TRUNK_Y} size="roomy" highlighted={false} />
+        <LaneDrawing lane={shipping} originY={TRUNK_Y} size="roomy" highlighted />
+        <LaneDrawing lane={search} originY={TRUNK_Y} size="roomy" highlighted={false} />
       </svg>
 
       {ticks.map(({ x, time }) => (
@@ -169,5 +169,7 @@ function session(
     changes: changes.map(([minute, status]) => ({ status, at: at(minute) })),
     activity: null,
     failure: null,
+    parentId: null,
+    awaitingTerminal: false,
   };
 }
