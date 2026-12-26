@@ -59,6 +59,29 @@ impl StatusChange {
     }
 }
 
+/// How a session that another one started says that its work ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Outcome {
+    Succeeded,
+    Failed,
+}
+
+impl Outcome {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Succeeded => "Succeeded",
+            Self::Failed => "Failed",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        [Self::Succeeded, Self::Failed]
+            .into_iter()
+            .find(|outcome| outcome.as_str() == text)
+    }
+}
+
 impl SessionStatus {
     /// Whether the agent may still be changing files.
     pub fn is_busy(self) -> bool {
@@ -107,6 +130,11 @@ pub struct Session {
     pub updated_at: DateTime<Utc>,
     /// `None` if it was resumed after the merge.
     pub merged_at: Option<DateTime<Utc>>,
+    /// The session that started this one. `None` if it was the user.
+    pub parent_id: Option<SessionId>,
+    /// What it reported to that session. `None` while it works.
+    pub outcome: Option<Outcome>,
+    pub report: Option<String>,
 }
 
 impl Session {
@@ -128,6 +156,9 @@ impl Session {
             created_at: now,
             updated_at: now,
             merged_at: None,
+            parent_id: None,
+            outcome: None,
+            report: None,
         }
     }
 
@@ -164,6 +195,13 @@ pub struct SessionOverview {
     pub activity: Option<Activity>,
     /// Error code of the last turn, if it failed.
     pub failure: Option<String>,
+    /// What the agent said at the end of its last turn.
+    pub last_message: Option<String>,
+    /// What still runs since its last turn.
+    pub background: Vec<String>,
+    /// Whether its terminal has not been shown yet, because the user did not
+    /// start it.
+    pub awaiting_terminal: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
