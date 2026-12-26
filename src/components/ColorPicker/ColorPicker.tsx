@@ -52,8 +52,15 @@ export function ColorPicker({
       popover.style.top = `${Math.max(GAP, Math.min(top, window.innerHeight - height - GAP))}px`;
     };
     place();
+    // So that the keyboard goes on from here. Closing gives the focus back.
+    popover.querySelector<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    // Of any element, since the anchor may be in a list that scrolls.
+    window.addEventListener("scroll", place, { capture: true });
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, { capture: true });
+    };
   }, [anchor]);
 
   function pick(changes: Partial<Hsv>) {
