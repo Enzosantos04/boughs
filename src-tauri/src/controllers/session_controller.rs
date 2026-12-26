@@ -18,18 +18,22 @@ use crate::{
 };
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // They are what the interface sends.
 pub async fn create_session(
     service: State<'_, Arc<SessionService>>,
     agent: AgentKind,
     prompt: String,
     repo_path: String,
+    separate_copy: bool,
     size: TerminalSizeDto,
     output: Channel<InvokeResponseBody>,
     exit: Channel<SessionExitDto>,
 ) -> Result<SessionId, AppError> {
     let folder = valid_folder(repo_path)?;
     let prompt = Some(prompt.trim().to_string()).filter(|prompt| !prompt.is_empty());
-    let (session, events) = service.create(agent, prompt, folder, size.into()).await?;
+    let (session, events) = service
+        .create(agent, prompt, folder, separate_copy, size.into())
+        .await?;
     forward(events, output, exit);
     Ok(session.id)
 }
