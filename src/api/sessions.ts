@@ -39,7 +39,7 @@ export interface Session {
   /** First message to the agent. `null` if the session started without one. */
   prompt: string | null;
   repoPath: string;
-  /** `null` in sessions created before worktrees existed. */
+  /** `null` in folders without git, and in sessions created before worktrees existed. */
   worktree: Worktree | null;
   status: SessionStatus;
   /** ISO 8601, in UTC. */
