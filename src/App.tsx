@@ -8,6 +8,7 @@ import { useProjects } from "./hooks/useProjects";
 import { useSessions, useSessionUpdates } from "./hooks/useSessions";
 import { useSettings } from "./hooks/useSettings";
 import { useShortcut } from "./hooks/useShortcut";
+import { useTerminalLook } from "./hooks/useTerminalLook";
 import { FirstRunView } from "./views/FirstRunView/FirstRunView";
 import { useUsageUpdates } from "./hooks/useUsage";
 import { HomeView } from "./views/HomeView/HomeView";
@@ -31,6 +32,7 @@ function Screens() {
   useAttachTerminals();
   useUsageUpdates();
   useLook();
+  useTerminalLook();
   const { language } = useSettings();
   const { isOpen, openSettings, closeSettings } = useSettingsScreen();
   useShortcut(",", openSettings);
