@@ -1,0 +1,19 @@
+.example {
+  display: flex;
+  overflow: hidden;
+  /* In a low window, it leaves room for the colors under it. */
+  height: clamp(200px, 100vh - 255px, 456px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+}
+
+/* xterm only blinks with the focus. */
+.example[data-blink] :global(.xterm-cursor) {
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}

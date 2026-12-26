@@ -2,7 +2,11 @@
   min-width: 0;
   min-height: 0;
   flex: 1;
-  padding: 16px 8px 12px 20px;
+  /* Less in the right and in the bottom, where xterm leaves room of its own. */
+  padding: var(--terminal-padding) max(0px, var(--terminal-padding) - 8px)
+    max(0px, var(--terminal-padding) - 4px)
+    calc(var(--terminal-padding) + min(4px, var(--terminal-padding) / 4));
+  background: var(--terminal-background);
 }
 
 .container {

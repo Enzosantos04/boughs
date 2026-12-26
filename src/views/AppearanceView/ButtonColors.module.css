@@ -1,0 +1,34 @@
+.colors {
+  display: flex;
+  flex-shrink: 0;
+  /* Lines up the last circle with the other controls. */
+  margin-right: -6px;
+}
+
+/* A circle with room around it for the ring of the chosen one. */
+.color {
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  margin: 0 2px;
+  appearance: none;
+  background: currentColor content-box;
+}
+
+.color:hover {
+  border-color: var(--color-border);
+}
+
+.color:checked {
+  border-color: var(--color-text);
+}
+
+/* On macOS, a radio loses `:focus-visible` when the arrows reach it, and a click does not focus it. */
+@supports (font: -apple-system-body) {
+  .color:focus {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}

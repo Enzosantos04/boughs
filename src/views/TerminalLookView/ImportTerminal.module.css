@@ -1,0 +1,26 @@
+.buttons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+/* Always there, or a screen reader would not read what appears in it. */
+.done {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.failed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.error {
+  min-width: 0;
+  color: var(--color-danger);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+  user-select: text;
+}

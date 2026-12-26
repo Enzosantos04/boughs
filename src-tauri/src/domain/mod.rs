@@ -1,7 +1,10 @@
 pub mod agent;
+pub mod color;
 pub mod diff;
 pub mod event;
+pub mod font;
 pub mod hook;
+pub mod imported_look;
 pub mod mailbox;
 pub mod notification;
 pub mod orchestration;
@@ -9,5 +12,6 @@ pub mod project;
 pub mod session;
 pub mod settings;
 pub mod status_tracker;
+pub mod theme;
 pub mod usage;
 pub mod worktree;

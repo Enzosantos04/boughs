@@ -341,6 +341,20 @@ export const en = {
     line: "Line on the window",
   },
   themePreview: "Preview of the theme",
+  withText: (ratio: string) => `${ratio} with the text`,
+  keepEditing: "Keep editing",
+  discardChanges: "Discard the changes?",
+  discardChangesHint: "What you changed in this theme is lost.",
+  deleteThemeQuestion: (name: string) => `Delete ${name}?`,
+  deleteThemeHint: "You cannot undo this. If you use the theme, Boughs goes back to the default one.",
+  exampleSessions: {
+    coupon: "Discount codes at checkout",
+    login: "Sign in with Google",
+    shipping: "Shipping by ZIP code",
+    search: "Product search",
+    email: "Order shipped email",
+    cart: "Saved cart",
+  },
 
   terminalColors: "Colors",
   terminalColorSource: "Terminal colors",
@@ -385,6 +399,16 @@ export const en = {
     "Bright cyan",
     "Bright white",
   ],
+  chooseTerminalFile: "Choose the file",
+  /** A made-up conversation, with what Claude Code prints around it. */
+  terminalConversation: {
+    request: "Add shipping to the total",
+    reply: "The total only counts the products. I’ll add the shipping.",
+    changed: "Added 1 line, removed 1 line",
+    tests: ["adds shipping to the total", "warns when the ZIP code does not exist"],
+    done: "Done. The total now includes shipping, in",
+  },
+  terminalColorsNotImported: "The colors did not come, so yours stay the same.",
 };
 
 export type Text = typeof en;

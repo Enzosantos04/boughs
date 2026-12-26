@@ -1,0 +1,246 @@
+/* The colors come from the theme, set in its `style`. */
+.preview {
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  container-type: inline-size;
+  font-size: var(--text-small);
+}
+
+.muted,
+.time,
+.files,
+.loop {
+  color: var(--color-text-muted);
+}
+
+.bar {
+  display: flex;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 8px 0 10px;
+  gap: 8px;
+}
+
+.bar strong {
+  font-weight: 600;
+}
+
+.windowButtons {
+  width: 39px;
+  height: 8px;
+  margin-right: 3px;
+  background: radial-gradient(circle closest-side, var(--color-border) 92%, transparent) 0 0 / 13px
+    8px;
+}
+
+/* The file has a single color, for dark windows. */
+.logo {
+  width: 15px;
+  height: 15px;
+  background: var(--color-text);
+  mask: url("../../assets/logo.svg") center / contain no-repeat;
+}
+
+.project {
+  color: var(--color-text-muted);
+}
+
+.button {
+  display: flex;
+  height: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 5px;
+  background: var(--color-surface);
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.button[data-primary] {
+  background: var(--color-button);
+  color: var(--color-on-button);
+  font-weight: 500;
+}
+
+.bar .button {
+  margin-left: auto;
+}
+
+.canvas {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+}
+
+.grid {
+  stroke: var(--color-grid);
+}
+
+.nowLine {
+  stroke: var(--color-now);
+}
+
+.trunk {
+  stroke: var(--color-text);
+  stroke-width: 3;
+}
+
+.time,
+.loop,
+.lane,
+.details,
+.diff {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.time {
+  top: 6px;
+}
+
+.time[data-now] {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.lane {
+  height: 0;
+}
+
+.name,
+.files {
+  position: absolute;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.name {
+  bottom: 7px;
+  font-weight: 500;
+}
+
+.lane[data-status="Stopped"] .name {
+  color: var(--color-text-muted);
+}
+
+.files {
+  top: 7px;
+  display: flex;
+  gap: 7px;
+}
+
+.added {
+  color: var(--color-added);
+}
+
+.removed {
+  color: var(--color-danger);
+}
+
+.added,
+.removed,
+.details code,
+.diff code {
+  font: var(--text-small) / 1.4 var(--font-mono);
+}
+
+.details {
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px;
+  gap: 2px;
+  transform: translateY(-50%);
+}
+
+.details > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.details strong {
+  font-weight: 600;
+}
+
+.details[data-card] {
+  padding-block: 7px;
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.details[data-card] .button {
+  align-self: flex-end;
+  margin-top: 3px;
+}
+
+/* The button goes beside the texts. */
+.details[data-action] {
+  padding-right: 74px;
+}
+
+.details[data-action] .button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+}
+
+.diff {
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  padding: 5px 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-terminal);
+}
+
+.diff code {
+  overflow: hidden;
+  padding: 1px 8px;
+  text-overflow: ellipsis;
+}
+
+.diff code[data-kind="added"] {
+  background: var(--color-added-bg);
+  color: var(--color-added);
+}
+
+.diff code[data-kind="removed"] {
+  background: var(--color-removed-bg);
+  color: var(--color-danger);
+}
+
+.footer {
+  display: flex;
+  height: 26px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 12px;
+  border-top: 1px solid var(--color-grid);
+  color: var(--color-text-muted);
+  gap: 20px;
+}
+
+@container (max-width: 640px) {
+  .footer > :last-child:not(:nth-child(2)) {
+    display: none;
+  }
+}
