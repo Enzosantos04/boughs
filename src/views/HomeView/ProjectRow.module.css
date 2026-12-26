@@ -84,7 +84,7 @@
 .project,
 .summary {
   position: absolute;
-  top: 18px;
+  top: calc(18px - 2 * var(--squeeze));
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -106,13 +106,13 @@
 }
 
 .name {
-  font-size: 13px;
+  font-size: var(--text-title);
   font-weight: 600;
 }
 
 .path {
   color: var(--color-text-muted);
-  font: 11px/1.4 var(--font-mono);
+  font: var(--text-small)/1.4 var(--font-mono);
 }
 
 .muted {
@@ -134,14 +134,14 @@
 .open {
   position: absolute;
   right: 16px;
-  bottom: 18px;
+  bottom: calc(18px - 2 * var(--squeeze));
   display: flex;
-  height: 28px;
+  height: calc(28px - 2 * var(--squeeze));
   align-items: center;
   gap: 8px;
   padding: 0 10px;
   border-radius: var(--radius);
-  background: var(--color-text);
-  color: var(--color-on-accent);
+  background: var(--color-button);
+  color: var(--color-on-button);
   font-weight: 500;
 }
