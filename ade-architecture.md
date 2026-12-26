@@ -1,6 +1,6 @@
 # Arquitetura do Boughs
 
-O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code em paralelo, cada uma isolada no seu git worktree.
+O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code em paralelo, na pasta do projeto ou cada uma no seu git worktree.
 
 ## Idioma
 
@@ -15,7 +15,7 @@ O Boughs é uma ADE: um app desktop para rodar várias sessões do Claude Code e
 - Criar, listar, interromper, encerrar e retomar sessões do Claude Code
 - Escolher o agente antes de abrir a sessão (na v1, só o Claude Code)
 - Terminal de cada sessão na tela
-- Um worktree e uma branch por sessão
+- Trabalhar na pasta do projeto ou em um worktree e uma branch próprios
 - Status da sessão: trabalhando, precisa de você, terminou
 - Ver o diff e fazer merge
 - Servidor MCP, para uma sessão criar e comandar outras
@@ -155,7 +155,7 @@ src-tauri/src/
 - **Sessão com merge:** sai das linhas e vira um arco embaixo da branch principal, da criação ao merge. As que ficaram fora do período visível continuam no menu "merged sessions".
 - **Sessão criada por outra:** sai da linha de quem a criou, logo abaixo dela. Depois do merge, fica só no menu "merged sessions", porque não voltou para a branch principal. Enquanto as filhas trabalham, a orquestradora parada aparece como "Waiting on N sessions".
 - **Período visível:** 2, 8 ou 24 horas, escolhido nas configurações. Uma sessão mais antiga começa na borda esquerda.
-- **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
+- **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente e onde a sessão trabalha. A última escolha fica gravada para a próxima. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
 - **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo. Nada avisa que um arquivo mudou, então o diff é lido de novo quando o status muda, quando a janela ganha o foco e a cada 10 segundos enquanto o agente trabalha.
 - **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
@@ -165,11 +165,11 @@ src-tauri/src/
 
 ## Fluxo: criar uma sessão
 
-1. O React chama `create_session` com agente, repositório e prompt.
+1. O React chama `create_session` com agente, repositório, prompt e se a sessão terá cópia própria.
 2. `session_controller` valida e chama `session_service`.
-3. `worktree_service` cria a branch e o worktree. Se um passo seguinte falhar, os dois são desfeitos. Em uma pasta sem git, este passo não existe.
+3. `worktree_service` cria a branch e o worktree. Se um passo seguinte falhar, os dois são desfeitos. Sem cópia própria, este passo não existe.
 4. `session_service` gera o `claude_session_id`, e `session_repository` salva a sessão como `Starting`.
-5. `infra/claude` monta o comando com `--session-id` e os hooks, e o `session_actor` abre o PTY na pasta do worktree, ou na do usuário, se não houver git.
+5. `infra/claude` monta o comando com `--session-id` e os hooks, e o `session_actor` abre o PTY na pasta do worktree, ou na do projeto.
 6. O terminal e o status passam a chegar ao React por canais separados.
 
 ## Decisões
@@ -230,7 +230,18 @@ Os hooks são passados em `--settings` e se somam aos que o usuário já tem; ne
 
 Portas e bancos ainda podem colidir entre sessões. Na v1, isso fica por conta do usuário.
 
-### 7. Worktrees na pasta de dados do app
+### 7. Pasta do projeto ou worktree
+
+Por padrão, a sessão roda direto na pasta do projeto, com `worktree` vazio, como no Orca. O worktree é uma escolha do usuário em cada sessão (`separate_copy`). Já foi o único jeito, mas não era viável: cada cópia instala e compila tudo de novo, e um projeto em Rust chegava a 7 GB por sessão.
+
+Na pasta do projeto:
+
+- **Isolamento:** não há. Duas sessões podem mexer nos mesmos arquivos.
+- **Diff:** é tudo o que está sem commit na pasta, venha de onde vier (`in_place`). Por isso só aparece no painel, e não na linha de cada sessão.
+- **Merge:** não existe, porque o trabalho já está lá.
+- **Orquestração:** funciona. As filhas ganham worktrees, partem da branch em que a pasta está e voltam para ela.
+
+Os worktrees ficam na pasta de dados do app.
 
 Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão não apaga o worktree: ele só é removido quando o usuário mandar, nas configurações.
 
@@ -240,9 +251,9 @@ Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão n
 - Se o usuário escolher uma subpasta, vale a raiz do repositório.
 - Apagar um worktree não apaga a branch, e retomar a sessão cria a pasta de novo. O Boughs não apaga se a sessão estiver aberta, se houver mudanças sem commit ou se a pasta não estiver na branch da sessão. Só se perdem os arquivos que o git ignora.
 - O Boughs recusa repositórios sem commits e HEAD fora de uma branch.
-- **Pasta sem git:** é aceita, e a sessão roda direto nela, com `worktree` vazio. Não há branch, diff nem merge, e a sessão não cria outras, porque as filhas precisam de uma branch para partir e voltar. Duas sessões podem mexer nos mesmos arquivos, e a tela avisa antes de começar. O Boughs não roda `git init` pelo usuário.
+- **Pasta sem git:** é aceita, e a sessão roda direto nela, com `worktree` vazio. Não há escolha de cópia, diff nem merge, e a sessão não cria outras, porque as filhas precisam de uma branch para partir e voltar. A tela avisa antes de começar. O Boughs não roda `git init` pelo usuário.
 - Só conta como pasta sem git a que não tem `.git` nela nem acima. Se o `.git` existe e o git recusa o repositório, o erro aparece: a sessão nunca perde o isolamento em silêncio.
-- Se a pasta virar um repositório depois, as sessões novas ganham worktree e as antigas continuam direto nela.
+- Se a pasta virar um repositório depois, as sessões novas podem ter worktree e as antigas continuam direto nela.
 
 ### 8. Commit e merge
 
@@ -297,7 +308,7 @@ Uma sessão pode criar outras, acompanhar e juntar o trabalho delas. O modelo é
 | `ask_orchestrator` | pergunta à orquestradora; a resposta chega como mensagem | não |
 
 - **Quem recebe:** toda sessão que o usuário cria, se a opção estiver ligada nas configurações. As filhas também podem criar outras, até o número de níveis escolhido, de 1 a 4. Cada sessão só alcança as que criou.
-- **Branches:** a filha parte da branch da orquestradora e volta para ela, no worktree dela. O usuário revisa e faz um merge só, o da orquestradora. Nenhuma ferramenta mexe na pasta dele. A orquestradora não pode passar pelo merge enquanto uma filha trabalha.
+- **Branches:** a filha parte da branch da orquestradora e volta para ela, na pasta em que ela trabalha. Se é um worktree, o usuário revisa e faz um merge só, o da orquestradora. Se é a pasta do projeto, o `merge_session` muda a pasta dele, sempre com permissão. Mudanças sem commit dele barram o merge, e a orquestradora é instruída a perguntar em vez de fazer commit ou descartar. A orquestradora não pode passar pelo merge enquanto uma filha trabalha.
 - **Permissão:** o hook `PreToolUse` responde `ask`, para o Claude perguntar até no modo automático. Se o usuário escolher não ser mais perguntado, o Claude grava a regra em `.claude/settings.local.json` do repositório, e o Boughs a respeita. Uma regra `ask` em `--settings` não serve, porque venceria essa escolha.
 - **Fim do trabalho:** é o `report_done`, não o fim do turno. O `Stop` traz em `background_tasks` o que ainda roda, e sem o relatório o merge é recusado enquanto houver algo ali. O relatório chega à orquestradora quando o turno da filha acaba. Se ela esquecer, o hook `Stop` segura o fim do turno uma vez e a lembra.
 - **O que acorda a orquestradora:** um relatório, uma pergunta, um turno que acabou sem relatório, um erro da API, um processo que terminou, um pedido ao usuário sem resposta há 30 segundos e uma filha que não começou em 60 segundos.
@@ -308,7 +319,7 @@ Uma sessão pode criar outras, acompanhar e juntar o trabalho delas. O modelo é
 - **Terminal:** a filha abre sem ninguém olhando. O Boughs guarda a saída até a interface pedir por ela, com `attach_session`.
 - **Permissões da filha:** são do usuário, como em qualquer sessão. A orquestradora pode negar, mas não aprovar.
 
-O que o Orca tem e o Boughs não: outros agentes, filhas em outra máquina, várias no mesmo worktree, mensagens para um grupo, modelo por filha e a opção de deixar a orquestradora aprovar permissões.
+O que o Orca tem e o Boughs não: outros agentes, filhas em outra máquina, filhas na mesma pasta de quem as criou, mensagens para um grupo, modelo por filha e a opção de deixar a orquestradora aprovar permissões.
 
 ## Banco de dados
 
@@ -346,7 +357,7 @@ CREATE TABLE sessions (
 - `agent`: qual agente roda na sessão. Na v1, sempre `claude`.
 - `claude_session_id`: UUID gerado pelo Boughs e passado em `--session-id`. É usado no `--resume`. Se um hook trouxer outro ID, o Boughs atualiza o valor.
 - `created_at` e `updated_at`: ISO 8601, em UTC.
-- `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em pastas sem git e em sessões criadas antes da etapa 3.
+- `worktree_path`, `branch` e `base_branch`: acrescentados na migration 0002. A `base_branch` é usada no diff e no merge. Ficam vazios em sessões que trabalham na pasta do projeto.
 - `prompt`: primeira mensagem para o agente, acrescentada na migration 0003. Fica vazio se a sessão começou sem ela.
 - `merged_at`: horário do merge, acrescentado na migration 0005. Volta a ficar vazio se a sessão for retomada.
 - `removed_at`: horário em que a sessão saiu da lista, acrescentado na migration 0006. Fica vazio enquanto ela está na lista.
@@ -414,7 +425,7 @@ O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a
 
 1. Um `claude` rodando em um PTY dentro da janela (feito)
 2. Várias sessões, com SQLite (feito)
-3. Um worktree por sessão (feito)
+3. Um worktree por sessão (feito; hoje é opcional)
 4. Status por hooks (feito)
 5. Diff e merge (feito)
 6. Retomar sessões depois de reabrir o app (feito, antes da 5)
