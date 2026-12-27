@@ -25,7 +25,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 
 ## Features
 
-- **Your folder or a copy.** A session works right in your project folder, with no extra space, or in its own git worktree and branch, so that agents do not edit the same files. You choose for each one. Folders without git work too.
+- **Your folder or a copy.** A session works right in your project folder, with no extra space, or in its own git worktree and branch, so that agents do not edit the same files. You choose for each one. In a folder without git, Boughs starts it for you.
 - **Timeline.** Sessions branch off the trunk when they start and run until now, so you can see at a glance what is open and since when.
 - **Live status.** Claude Code tells Boughs when it is working, waiting on you or finished. A thick line means it is working, and a session that needs you stands out.
 - **Diff and merge.** Review what changed, file by file. The work of a session with its own copy is merged into your branch from the app. If there is a conflict, your folder goes back to how it was.
@@ -66,7 +66,7 @@ Choose a folder to begin.
 | Tool | Version |
 | --- | --- |
 | [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer. Boughs can install it and open the sign-in |
-| Git | Any recent version. Only folders without git work without it |
+| Git | Any recent version. Without it, sessions only work right in folders without git |
 
 ### Install
 
@@ -122,7 +122,7 @@ Some details worth knowing:
 - Each copy takes space, mostly from what is installed and compiled in it: a Rust project may take several gigabytes per copy.
 - Uncommitted changes in your folder are not copied to a separate copy.
 - Files ignored by git, such as `.env` and `node_modules`, are not copied either.
-- In a folder without git there is no separate copy, diff or merge, and sessions cannot start others.
+- Boughs starts git in a folder without it, with a first commit of your files that stays on your computer. It does not in your user folder, in others such as Documents, in a folder with other repositories or in one with more than 1 GB. There, there is no separate copy, diff or merge, and sessions cannot start others.
 - Ports and databases are shared by every session. A separate copy only isolates the files.
 - To merge, your folder must be on the branch the session started from, without uncommitted changes. If it is not, Boughs says so and changes nothing.
 - A merged session can be resumed and merged again.
