@@ -2,6 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { resizeSession, writeSession } from "../../api/sessions";
+import { addImages } from "./images/images";
 
 /**
  * Terminals live outside React: they keep receiving output and keep their
@@ -13,6 +14,8 @@ export interface TerminalInstance {
   /** Element xterm was opened in. It moves around the page together with xterm. */
   host: HTMLDivElement;
   input: TerminalInput;
+  /** Shows what the process printed, images included. */
+  write: (bytes: Uint8Array) => void;
   /** Call when the process has exited, to bring back the last screen of the conversation. */
   end: () => void;
 }
@@ -45,7 +48,9 @@ export function createTerminal(): TerminalInstance {
 
   const host = document.createElement("div");
   host.style.height = "100%";
-  return { xterm, fit, host, input, end: keepLastScreen(xterm) };
+  const images = addImages(xterm, input.send);
+  const end = keepLastScreen(xterm, images.keepAll);
+  return { xterm, fit, host, input, write: images.write, end };
 }
 
 export function registerTerminal(sessionId: string, terminal: TerminalInstance) {
@@ -85,7 +90,7 @@ const HIDE_CURSOR = "\x1b[?25l";
  * Claude Code draws on the alternate screen, which vanishes when it exits. This
  * keeps a copy and puts it back above what was printed after it.
  */
-function keepLastScreen(xterm: Xterm) {
+function keepLastScreen(xterm: Xterm, keepImages: () => void) {
   const serializer = new SerializeAddon();
   xterm.loadAddon(serializer);
   let lastScreen: string | null = null;
@@ -96,6 +101,7 @@ function keepLastScreen(xterm: Xterm) {
     const after = serializer.serialize({ excludeAltBuffer: true, excludeModes: true });
     const screen = lastScreen;
     lastScreen = null;
+    keepImages();
     xterm.reset();
     xterm.write(`${screen}\x1b[0m${LAST_ROW}\r\n${after}${HIDE_CURSOR}`);
   }
