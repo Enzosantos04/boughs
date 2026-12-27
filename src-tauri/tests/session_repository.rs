@@ -9,8 +9,9 @@ use boughs_lib::{
     error::AppError,
     infra::database,
     repositories::{
-        session_repository::SessionRepository, settings_repository::SettingsRepository,
-        task_repository::TaskRepository, usage_repository::UsageRepository,
+        project_repository::ProjectRepository, session_repository::SessionRepository,
+        settings_repository::SettingsRepository, task_repository::TaskRepository,
+        usage_repository::UsageRepository,
     },
     services::{
         notification_service::NotificationService, session_service::SessionService,
@@ -161,6 +162,29 @@ async fn records_the_history_until_the_session_stops() {
     );
     assert_eq!(history(&repository, second.id).await, [Starting, Stopped]);
     assert_eq!(repository.list().await.unwrap()[1].status, Stopped);
+}
+
+#[tokio::test]
+async fn moves_the_sessions_and_the_project_together() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let pool = database::open(&dir.path().join("data").join("boughs.db"))
+        .await
+        .unwrap();
+    let projects = ProjectRepository::new(pool);
+    for path in ["/a", "/b"] {
+        repository.insert(&session(path)).await.unwrap();
+        projects.mark_opened(path, Utc::now()).await.unwrap();
+    }
+    repository.move_project("/a", "/c").await.unwrap();
+    let sessions = repository.list().await.unwrap();
+    let mut paths: Vec<_> = sessions.iter().map(|session| &session.repo_path).collect();
+    paths.sort();
+    assert_eq!(paths, ["/b", "/c"]);
+    let projects = projects.list().await.unwrap();
+    let mut paths: Vec<_> = projects.iter().map(|(path, _)| path).collect();
+    paths.sort();
+    assert_eq!(paths, ["/b", "/c"]);
 }
 
 #[tokio::test]

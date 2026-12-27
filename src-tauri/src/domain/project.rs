@@ -4,8 +4,10 @@ use chrono::{DateTime, Utc};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Project {
     pub path: String,
-    /// `None` in a folder without git, where sessions work without a copy.
+    /// `None` in a folder without git.
     pub branch: Option<String>,
+    /// It has no git, and Boughs starts it with the next session.
+    pub can_start_git: bool,
 }
 
 /// A repository where the user has run Claude Code, outside Boughs.

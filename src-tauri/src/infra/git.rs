@@ -1,6 +1,7 @@
 //! Runs the installed `git`. Every function here blocks.
 
 use std::{
+    env,
     ffi::OsString,
     fs::{self, File},
     io,
@@ -28,6 +29,34 @@ const REPOSITORY_VARS: [&str; 6] = [
     "GIT_OBJECT_DIRECTORY",
     "GIT_PREFIX",
     "GIT_WORK_TREE",
+];
+
+/// What the first commit of a repository that Boughs starts leaves out, besides
+/// what the `.gitignore` of the project does: dependencies and secrets.
+const LEFT_OUT: &str = "\
+node_modules/
+.venv/
+venv/
+__pycache__/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+";
+/// Git keeps a copy of everything in the first commit.
+const MAX_FIRST_COMMIT: u64 = 1024 * 1024 * 1024;
+const PERSONAL_FOLDERS: [&str; 9] = [
+    "Desktop",
+    "Documents",
+    "Downloads",
+    "Library",
+    "Movies",
+    "Music",
+    "OneDrive",
+    "Pictures",
+    "Videos",
 ];
 
 #[derive(Debug, Clone)]
@@ -187,6 +216,61 @@ impl Git {
         self.run(dir, &["commit", "--quiet", "--message", message])
     }
 
+    /// Starts a repository in a folder without git, with a first commit of what
+    /// is in it. If it cannot, the folder stays as it was. Returns whether it did.
+    pub fn start_repository(&self, dir: &str) -> bool {
+        let folder = Path::new(dir);
+        if !can_start_repository(folder) {
+            return false;
+        }
+        let started = self.first_commit(dir);
+        if started.is_err() {
+            // It did not exist before.
+            let _ = fs::remove_dir_all(folder.join(".git"));
+        }
+        started.is_ok()
+    }
+
+    fn first_commit(&self, dir: &str) -> Result<(), AppError> {
+        let failed = |error: io::Error| AppError::Git(error.to_string());
+        self.run(dir, &["init", "--quiet"])?;
+        // Not in a `.gitignore`, which would be one more file in the project.
+        let info = Path::new(dir).join(".git").join("info");
+        fs::create_dir_all(&info).map_err(failed)?;
+        fs::write(info.join("exclude"), LEFT_OUT).map_err(failed)?;
+
+        let files = self.read(dir, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+        let size: u64 = files
+            .split_terminator('\0')
+            .filter_map(|file| fs::symlink_metadata(Path::new(dir).join(file)).ok())
+            .map(|file| file.len())
+            .sum();
+        if size > MAX_FIRST_COMMIT {
+            return Err(AppError::Git("the folder is too large".to_string()));
+        }
+
+        self.run(dir, &["add", "--all"])?;
+        let mut args = Vec::new();
+        let email = self.output(dir, &["config", "user.email"])?;
+        if email.stdout.trim_ascii().is_empty() {
+            // Git refuses a commit without an author. Only for this one.
+            args.extend([
+                "-c",
+                "user.name=Boughs",
+                "-c",
+                "user.email=boughs@localhost",
+            ]);
+        }
+        args.extend([
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "--message",
+            "First commit",
+        ]);
+        self.run(dir, &args)
+    }
+
     /// Whether `branch` has commits that `base` does not.
     pub fn is_ahead(&self, repo: &str, branch: &str, base: &str) -> Result<bool, AppError> {
         let range = format!("{}..{}", branch_ref(base), branch_ref(branch));
@@ -293,6 +377,32 @@ pub fn is_plain_folder(folder: &Path) -> bool {
     folder.is_dir() && !folder.ancestors().any(|dir| dir.join(".git").exists())
 }
 
+/// Whether it is a folder without git that looks like one project. The folder of
+/// the user, or one with other repositories, has much more than that.
+pub fn can_start_repository(folder: &Path) -> bool {
+    is_plain_folder(folder)
+        && !env::home_dir().is_some_and(|home| is_personal(folder, &home))
+        && !has_repositories(folder)
+}
+
+/// The folder of the user, one above it, or one that the system creates in it.
+fn is_personal(folder: &Path, home: &Path) -> bool {
+    home.starts_with(folder)
+        || folder.strip_prefix(home).is_ok_and(|inside| {
+            PERSONAL_FOLDERS
+                .iter()
+                .any(|name| inside.as_os_str().eq_ignore_ascii_case(name))
+        })
+}
+
+fn has_repositories(folder: &Path) -> bool {
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| entry.path().join(".git").exists())
+}
+
 /// Root of the repository that contains `folder`. `None` if there is none, or
 /// if it is a worktree or a submodule of another. Does not run git nor read
 /// files, since macOS asks the user before an app reads some folders.
@@ -357,4 +467,21 @@ fn message(output: &Output) -> String {
         &output.stderr
     };
     String::from_utf8_lossy(text).trim().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_a_project_from_a_personal_folder() {
+        let home = Path::new("/home/ana");
+        let personal = |folder: &str| is_personal(Path::new(folder), home);
+        for folder in ["/", "/home", "/home/ana", "/home/ana/downloads"] {
+            assert!(personal(folder), "{folder}");
+        }
+        for folder in ["/home/ana/site", "/home/ana/Documents/site", "/srv/site"] {
+            assert!(!personal(folder), "{folder}");
+        }
+    }
 }

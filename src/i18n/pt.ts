@@ -144,6 +144,8 @@ export const pt: Text = {
   startsInFolder: "A sessão nasce aqui, direto na pasta",
   plainFolderHint:
     "Esta pasta não tem git. A sessão muda os seus arquivos direto, sem cópia, diff nem merge.",
+  startsGitHint:
+    "Esta pasta ainda não tem git. O Boughs inicia agora, com um primeiro commit dos seus arquivos, que fica só neste computador.",
   startsHere: (branch) => `A sessão nasce aqui, a partir de ${branch}`,
   escToCancel: "esc para cancelar",
   promptLabel: "O que o agente deve fazer?",

@@ -61,6 +61,8 @@ impl WorktreeService {
             return Ok(Project {
                 path: without_trailing_slash(&folder),
                 branch: None,
+                can_start_git: blocking(move || Ok(git::can_start_repository(Path::new(&folder))))
+                    .await?,
             });
         }
         let git = self.git().await?;
@@ -69,7 +71,31 @@ impl WorktreeService {
             Ok(Project {
                 path,
                 branch: Some(branch),
+                can_start_git: false,
             })
+        })
+        .await
+    }
+
+    /// Starts git in a folder without it, so that sessions can have copies and
+    /// start others. Returns the path that the project had and the one it has
+    /// now, which git may write in another way. `None` if there is nothing to
+    /// start, or if it could not: the session works in the folder anyway.
+    pub async fn start_git(&self, folder: &str) -> Result<Option<(String, String)>, AppError> {
+        if !is_plain(folder).await? {
+            return Ok(None);
+        }
+        let Ok(git) = self.git().await else {
+            return Ok(None);
+        };
+        let folder = without_trailing_slash(folder);
+        let _creating = self.creating.lock().await;
+        blocking(move || {
+            if !git.start_repository(&folder) {
+                return Ok(None);
+            }
+            let path = git.root(&folder)?;
+            Ok(Some((folder, path)))
         })
         .await
     }

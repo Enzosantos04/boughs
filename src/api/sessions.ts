@@ -80,7 +80,7 @@ interface CreateSessionInput extends TerminalConnection {
   agent: AgentKind;
   prompt: string;
   repoPath: string;
-  /** Without it, or without git, the session works right in the folder. */
+  /** Without it, the session works right in the folder. */
   separateCopy: boolean;
 }
 

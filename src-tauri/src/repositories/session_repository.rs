@@ -49,6 +49,23 @@ impl SessionRepository {
         Self { pool }
     }
 
+    /// The project is the same, with its path written in another way.
+    pub async fn move_project(&self, from: &str, to: &str) -> Result<(), AppError> {
+        let mut transaction = self.pool.begin().await?;
+        for statement in [
+            "UPDATE sessions SET repo_path = ?2 WHERE repo_path = ?1",
+            "UPDATE OR REPLACE projects SET path = ?2 WHERE path = ?1",
+        ] {
+            sqlx::query(statement)
+                .bind(from)
+                .bind(to)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        transaction.commit().await?;
+        Ok(())
+    }
+
     pub async fn insert(&self, session: &Session) -> Result<(), AppError> {
         let worktree = session.worktree.as_ref();
         let mut transaction = self.pool.begin().await?;

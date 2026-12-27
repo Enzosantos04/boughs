@@ -195,8 +195,8 @@ impl SessionService {
         self.shared.changed.subscribe()
     }
 
-    /// With `separate_copy`, it gets its own worktree and branch. Without it, or
-    /// without git, it works right in the folder.
+    /// With `separate_copy`, it gets its own worktree and branch. Without it, it
+    /// works right in the folder. A folder without git gets it first, if it can.
     pub async fn create(
         &self,
         agent: AgentKind,
@@ -211,6 +211,11 @@ impl SessionService {
 
         // Before the worktree, so a missing Claude leaves nothing to undo.
         let claude = self.claude.executable().await?;
+        if let Some((from, to)) = self.worktrees.start_git(&folder).await?
+            && from != to
+        {
+            self.shared.repository.move_project(&from, &to).await?;
+        }
         let (repo_path, worktree) = if separate_copy && !worktree_service::is_plain(&folder).await?
         {
             let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;

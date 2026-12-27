@@ -42,6 +42,7 @@ impl From<AgentKind> for AgentDto {
 pub struct ProjectDto {
     path: String,
     branch: Option<String>,
+    can_start_git: bool,
 }
 
 impl From<Project> for ProjectDto {
@@ -49,6 +50,7 @@ impl From<Project> for ProjectDto {
         Self {
             path: project.path,
             branch: project.branch,
+            can_start_git: project.can_start_git,
         }
     }
 }
