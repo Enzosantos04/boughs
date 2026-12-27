@@ -117,6 +117,29 @@ export function helpersAtWork(id: string, sessions: Session[]): number {
   ).length;
 }
 
+/** How the sessions that one started are, such as "2 working, 1 finished". */
+export function groupSummary(started: Session[], sessions: Session[]) {
+  const count = (matches: (session: Session) => boolean) => started.filter(matches).length;
+  const hasHelpers = ({ id }: Session) => helpersAtWork(id, sessions) > 0;
+  const counts: [number, (count: number) => string][] = [
+    [
+      count(
+        (session) =>
+          session.status === "Starting" ||
+          session.status === "Working" ||
+          (session.status === "Done" && hasHelpers(session)),
+      ),
+      text.workingCount,
+    ],
+    [count(({ status }) => status === "NeedsYou"), text.needsYouCount],
+    [count(({ status }) => status === "Failed"), text.failedCount],
+    [count((session) => session.status === "Done" && !hasHelpers(session)), text.finishedCount],
+    [count(({ status, mergedAt }) => status === "Stopped" && !mergedAt), text.endedCount],
+    [count(({ mergedAt }) => mergedAt !== null), text.mergedInGroup],
+  ];
+  return counts.flatMap(([total, label]) => (total > 0 ? label(total) : [])).join(", ");
+}
+
 /** The first line of the prompt names the session. */
 export function sessionTitle({
   prompt,

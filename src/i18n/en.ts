@@ -58,9 +58,10 @@ export const en = {
   days: (count: number) => `${count} d`,
   waitingOnYou: "Waiting on you",
   waitingOnYouFor: (duration: string) => `Waiting on you for ${duration}`,
-  waiting: "Waiting",
-  waitingOnSessions: (count: number) =>
-    `Waiting on ${count} ${count === 1 ? "session" : "sessions"}`,
+  coordinating: "Coordinating",
+  coordinatingSessions: (count: number) =>
+    `Coordinating ${count} ${count === 1 ? "session" : "sessions"}`,
+  mergedInGroup: (count: number) => `${count} merged`,
   finishedNow: "Finished just now",
   finishedAgo: (duration: string) => `Finished ${duration} ago`,
   failedNow: "Failed just now",

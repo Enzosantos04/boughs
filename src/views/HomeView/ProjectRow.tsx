@@ -67,6 +67,7 @@ export function ProjectRow({
       ({ mergedAt, endedAt }) =>
         !mergedAt && (!endedAt || scale.toX(Date.parse(endedAt)) >= left),
     ),
+    scale,
   );
   const gaps = Math.max(visible.length - 1, 0);
   const pitch = Math.min(LANE_PITCH, MAX_LANES_HEIGHT / Math.max(gaps, 1));
