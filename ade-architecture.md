@@ -94,6 +94,7 @@ src-tauri/src/
     project_controller.rs     abrir e listar projetos
     program_controller.rs     conferir o Claude Code, o git e a conta do Claude, instalar o Claude Code
     diff_controller.rs        ver o diff, fazer merge
+    file_controller.rs        achar, ler, abrir e mostrar os arquivos citados no terminal
     settings_controller.rs    ler e salvar as configurações
     worktree_controller.rs    ver o espaço dos worktrees e apagar
     update_controller.rs      procurar e instalar a versão nova
@@ -103,6 +104,7 @@ src-tauri/src/
     session_service.rs        ciclo de vida das sessões
     project_service.rs        abrir, lembrar e listar projetos
     claude_service.rs         o Claude Code instalado e o login
+    file_service.rs           decide quais caminhos do terminal podem ser lidos e abertos
     settings_service.rs       configurações do usuário
     notification_service.rs   decide quais avisos do sistema enviar
     usage_service.rs          guarda o uso do Claude, pergunta o do Codex
@@ -123,6 +125,7 @@ src-tauri/src/
     worktree.rs               Worktree
     diff.rs                   Diff, FileDiff e a leitura da saída do `git diff`
     event.rs                  SessionEvent
+    file.rs                   Places, o que é programa, imagem ou texto
     project.rs                Project, RecentProject, SuggestedProject
     settings.rs               Settings e os valores padrão
     notification.rs           Notification e os textos dos avisos
@@ -134,6 +137,7 @@ src-tauri/src/
     session_actor.rs          uma task por sessão, dona do processo
     claude.rs                 monta o comando e os hooks, faz o login, lê onde o Claude foi usado
     disk.rs                   soma o espaço de uma pasta
+    files.rs                  lê arquivos, pastas e links
     git.rs                    executa o comando git
     codex.rs                  pergunta o uso ao `codex app-server`
     status_line.rs            entra na linha de status do Claude Code e mantém a do usuário
@@ -320,6 +324,18 @@ Uma sessão pode criar outras, acompanhar e juntar o trabalho delas. O modelo é
 - **Permissões da filha:** são do usuário, como em qualquer sessão. A orquestradora pode negar, mas não aprovar.
 
 O que o Orca tem e o Boughs não: outros agentes, filhas em outra máquina, filhas na mesma pasta de quem as criou, mensagens para um grupo, modelo por filha e a opção de deixar a orquestradora aprovar permissões.
+
+### 14. Caminhos do terminal
+
+Os caminhos que aparecem no terminal são clicáveis: abrem em um painel (texto, imagem ou pasta), no app padrão do sistema ou no gerenciador de arquivos. A interface acha o que parece um caminho, e o Rust diz o que existe (`find_paths`). Um caminho relativo parte da pasta da sessão. Valem também `~`, endereços `file://` e, no Windows, o `/c/Users` do Git Bash. O Boughs liga o `FORCE_HYPERLINK`, se o usuário não o definiu, para o Claude Code escrever os links do markdown como links de verdade.
+
+O texto de um terminal não é confiável: pode vir de um site, de um arquivo ou de uma dependência. Por isso, cada comando confere o caminho de novo e ignora o que a interface diz sobre ele.
+
+- **Rede e dispositivos:** são recusados antes de qualquer acesso ao disco. No Windows, só perguntar se `\\servidor\pasta` existe já envia as credenciais do usuário para aquele servidor. No macOS e no Linux, `/net/servidor` também conecta sozinho. Ficam de fora ainda `NUL`, `COM1` e parecidos, e os fluxos de um arquivo (`arquivo.txt:x`).
+- **Links:** o Boughs segue um por vez e confere cada destino, porque o sistema iria até a rede sem perguntar. A pasta da sessão e as que a contêm não passam por isso: foi o usuário quem escolheu. Se ela está na rede, só o que está dentro dela é aceito. Uma unidade de rede com letra, como `Z:`, conta como local, porque foi o usuário quem a conectou.
+- **Programas:** nunca abrem no app padrão, só aparecem na pasta. Quem decide é o `is_program`, pela extensão do link e do destino, pela permissão de execução no macOS e no Linux e, no Windows, também quando não há extensão, porque pedir para abrir `build` pode rodar o `build.exe` ao lado. Um script, como `.js` ou `.py`, abre normalmente no painel.
+- **Tipo do arquivo:** vem do conteúdo, não da extensão. O `read_image` só entrega imagens. Pipes, sockets e dispositivos não são lidos, porque a leitura poderia não terminar.
+- **Limites:** 200 candidatos por vez, de até 4096 bytes; os primeiros 512 KB de um texto; imagens de até 20 MB; 1.000 itens por pasta, escolhidos entre os primeiros 10.000. Sem eles, um arquivo enorme travaria a interface ou acabaria com a memória.
 
 ## Banco de dados
 
