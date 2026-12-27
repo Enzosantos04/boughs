@@ -156,6 +156,7 @@ src-tauri/src/
 - **Diff:** abre no mesmo painel, no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
 - **Sessão com merge:** sai das linhas e vira um arco embaixo da branch principal, da criação ao merge. As que ficaram fora do período visível continuam no menu "merged sessions".
 - **Sessão criada por outra:** sai da linha de quem a criou, logo abaixo dela, em uma linha mais baixa e mais fina. As que nasceram quase juntas dividem um galho; uma posterior ganha outro, à direita e acima, para nenhuma linha cruzar outra (`byOrigin` e `placeLines`). A linha da orquestradora fica mais clara e, enquanto as filhas trabalham e ela espera, mostra "Coordinating N sessions" e quantas há em cada status. Depois do merge, a filha fica apagada no grupo até o merge sair do período visível, e também no menu "merged sessions".
+- **Subagente do Claude Code:** também ganha uma linha, como se fosse uma sessão criada por aquela em que roda (`withSubagents`), mas clicar nele abre o terminal dela. Não tem branch nem merge. Fica só na memória, até outro grupo começar ou a sessão fechar.
 - **Altura das linhas:** `roomy`, `dense` (só com grupos) ou `compact`, a primeira em que tudo cabe. A última rola.
 - **Grupo com uma sessão aberta:** as linhas saem da tela, então o `GroupTree` redesenha quem criou quem entre as pontas e os nomes.
 - **Período visível:** 2, 8 ou 24 horas, escolhido nas configurações. Uma sessão mais antiga começa na borda esquerda.
@@ -207,6 +208,8 @@ Detalhes vistos no Claude Code 2.1.358:
 - Perguntas (`AskUserQuestion`) e planos (`ExitPlanMode`) também disparam `PermissionRequest`.
 - Nenhum hook avisa que a permissão foi aceita: o `PostToolUse` só vem quando a ferramenta termina, o que pode levar minutos. Por isso, Enter ou o número de uma opção no terminal já volta a sessão para `Working`. Perguntas têm várias etapas e esperam o `PostToolUse`.
 - Negar uma permissão dispara `Interrupt`.
+- `SubagentStart` traz o ID e o tipo do subagente, mas não o nome. O nome vem do `PreToolUse` da ferramenta `Agent`, e o `PostToolUse` dela confirma qual é qual. Um `SubagentStart` sem essa chamada é do próprio Claude Code e não aparece.
+- Um subagente interrompido não dispara `SubagentStop`. O próximo `Stop` diz quais ainda rodam, e os outros contam como encerrados (`domain/subagents.rs`).
 - Um subagente pode pedir permissão a qualquer momento. A sessão fica em `NeedsYou` enquanto houver algum pedido aberto.
 - `/clear` troca o ID da conversa, e o Boughs salva o novo.
 
@@ -255,7 +258,10 @@ Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão n
 - Se o usuário escolher uma subpasta, vale a raiz do repositório.
 - Apagar um worktree não apaga a branch, e retomar a sessão cria a pasta de novo. O Boughs não apaga se a sessão estiver aberta, se houver mudanças sem commit ou se a pasta não estiver na branch da sessão. Só se perdem os arquivos que o git ignora.
 - O Boughs recusa repositórios sem commits e HEAD fora de uma branch.
-- **Pasta sem git:** é aceita, e a sessão roda direto nela, com `worktree` vazio. Não há escolha de cópia, diff nem merge, e a sessão não cria outras, porque as filhas precisam de uma branch para partir e voltar. A tela avisa antes de começar. O Boughs não roda `git init` pelo usuário.
+- **Pasta sem git:** ao iniciar uma sessão nela, o Boughs roda `git init` e faz um primeiro commit com o que houver, porque cópias, diff, merge e sessões filhas precisam de uma branch para partir e voltar. A tela avisa antes de começar. Nada vai para um remoto.
+  - Ficam fora do commit o que o `.gitignore` do projeto ignora, dependências e segredos comuns, como `node_modules` e `.env`. Essa lista vai em `.git/info/exclude`, para não criar um arquivo no projeto.
+  - O git pode escrever o caminho de outro jeito (`C:/` no lugar de `C:\`), então as sessões e o projeto mudam de caminho juntos (`move_project`).
+  - O Boughs não faz isso na pasta do usuário, nas que o sistema cria nela (como Documentos), em uma pasta que tenha outros repositórios dentro, nem se o commit passar de 1 GB. Nesses casos, sem o git instalado ou se algo falhar, a pasta fica como estava e a sessão roda direto nela, sem cópia, diff, merge nem filhas.
 - Só conta como pasta sem git a que não tem `.git` nela nem acima. Se o `.git` existe e o git recusa o repositório, o erro aparece: a sessão nunca perde o isolamento em silêncio.
 - Se a pasta virar um repositório depois, as sessões novas podem ter worktree e as antigas continuam direto nela.
 
