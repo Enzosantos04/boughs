@@ -1,6 +1,7 @@
 pub mod agent;
 pub mod diff;
 pub mod event;
+pub mod file;
 pub mod hook;
 pub mod mailbox;
 pub mod notification;
