@@ -31,6 +31,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Diff and merge.** Review what changed, file by file. The work of a session with its own copy is merged into your branch from the app. If there is a conflict, your folder goes back to how it was.
 - **Resume any time.** Ending a session or closing the app does not lose the conversation. Resume it in the same folder and branch.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
+- **Clickable paths.** Open the files and folders that the terminal mentions in a panel, in their default app or in your file manager. Programs and scripts never run from a click.
 - **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
 - **Several projects.** Switch between repositories while sessions keep running in the others.
