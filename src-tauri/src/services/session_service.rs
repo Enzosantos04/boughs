@@ -18,14 +18,15 @@ use crate::{
         agent::AgentKind,
         diff::{Diff, FileDiff},
         event::SessionEvent,
-        hook::{HookEvent, HookNotice, SessionReport},
+        hook::{HookEvent, HookNotice, SessionReport, ToolUse},
         mailbox::{Draft, Mail, Mailbox},
         orchestration::{News, Reminder, ToolAccess, ToolRequest},
         session::{
             Activity, Outcome, Session, SessionId, SessionOverview, SessionStatus, StatusChange,
-            TerminalSize,
+            SubagentOverview, TerminalSize,
         },
         status_tracker::StatusTracker,
+        subagents::Subagents,
         worktree::{KeepReason, StoredWorktree, Worktree},
     },
     error::AppError,
@@ -65,6 +66,7 @@ const ESCAPE: &[u8] = b"\x1b";
 struct Running {
     handle: SessionHandle,
     tracker: StatusTracker,
+    subagents: Subagents,
     conversation_id: Uuid,
     parent_id: Option<SessionId>,
     draft: Draft,
@@ -99,6 +101,7 @@ impl Running {
             }
             _ => {}
         }
+        self.subagents.apply(&notice);
         self.tracker.apply(notice);
     }
 
@@ -430,6 +433,7 @@ impl SessionService {
             Running {
                 handle,
                 tracker: StatusTracker::starting_as(session.status),
+                subagents: Subagents::default(),
                 conversation_id: session.claude_session_id,
                 parent_id: session.parent_id,
                 draft,
@@ -471,15 +475,14 @@ impl SessionService {
         let running = self.shared.running();
         let unattached = self.shared.unattached();
         let overviews = sessions.into_iter().map(|mut session| {
-            let tracker = running.get(&session.id).map(|running| &running.tracker);
+            let open = running.get(&session.id);
+            let tracker = open.map(|running| &running.tracker);
             // No process means no open session, even if the database does not know yet.
             session.status = tracker.map_or(SessionStatus::Stopped, StatusTracker::status);
             let activity = tracker
                 .and_then(StatusTracker::activity)
-                .map(|tool| Activity {
-                    tool: tool.name.clone(),
-                    detail: tool.detail(session.working_dir()),
-                });
+                .map(|tool| activity_of(tool, &session));
+            let subagents = open.map(|running| subagents_of(running, &session));
             SessionOverview {
                 changes: changes.remove(&session.id).unwrap_or_default(),
                 activity,
@@ -490,6 +493,7 @@ impl SessionService {
                 background: tracker
                     .map(|tracker| tracker.background().to_vec())
                     .unwrap_or_default(),
+                subagents: subagents.unwrap_or_default(),
                 awaiting_terminal: unattached.contains_key(&session.id),
                 session,
             }
@@ -942,6 +946,10 @@ impl Shared {
         };
         let before = session.tracker.status();
         apply(session);
+        let Running {
+            tracker, subagents, ..
+        } = session;
+        subagents.set_waiting(|agent| tracker.request_of(agent).is_some());
         let status = session.tracker.status();
         if let Some(mailbox) = self.mail().get_mut(&id) {
             mailbox.taken(session.tracker.prompts());
@@ -1022,6 +1030,31 @@ impl Shared {
             let _ = self.updates.send(Update::Conversation(id, conversation_id));
         }
     }
+}
+
+fn activity_of(tool: &ToolUse, session: &Session) -> Activity {
+    Activity {
+        tool: tool.name.clone(),
+        detail: tool.detail(session.working_dir()),
+    }
+}
+
+fn subagents_of(running: &Running, session: &Session) -> Vec<SubagentOverview> {
+    let subagents = running.subagents.all().iter();
+    subagents
+        .map(|agent| {
+            let request = running.tracker.request_of(&agent.id);
+            let tool = request.or(agent.activity.as_ref());
+            SubagentOverview {
+                id: agent.id.clone(),
+                parent_id: agent.parent_id.clone(),
+                name: agent.name.clone(),
+                status: agent.status,
+                changes: agent.changes.clone(),
+                activity: tool.map(|tool| activity_of(tool, session)),
+            }
+        })
+        .collect()
 }
 
 /// Applies what Claude Code reports.

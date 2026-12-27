@@ -159,9 +159,13 @@ struct Payload {
     session_id: Uuid,
     agent_id: Option<String>,
     #[serde(default)]
+    agent_type: String,
+    #[serde(default)]
     tool_name: String,
     #[serde(default)]
     tool_input: Value,
+    #[serde(default)]
+    tool_response: Value,
     #[serde(default)]
     error: String,
     last_assistant_message: Option<String>,
@@ -314,10 +318,24 @@ fn notice(payload: Payload) -> Option<HookNotice> {
         "UserPromptSubmit" => HookEvent::PromptSubmitted,
         "PreToolUse" => HookEvent::ToolStarted(tool),
         "PermissionRequest" => HookEvent::PermissionRequested(tool),
-        "PostToolUse" | "PostToolUseFailure" => HookEvent::ToolFinished(tool),
+        "PostToolUse" | "PostToolUseFailure" => match payload.tool_response["agentId"].as_str() {
+            Some(id) if matches!(tool.name.as_str(), "Agent" | "Task") => {
+                HookEvent::SubagentLaunched {
+                    tool,
+                    id: id.to_string(),
+                    in_background: payload.tool_response["status"] == "async_launched",
+                }
+            }
+            _ => HookEvent::ToolFinished(tool),
+        },
+        "SubagentStart" => HookEvent::SubagentStarted {
+            kind: payload.agent_type,
+        },
+        "SubagentStop" => HookEvent::SubagentFinished,
         "Stop" => HookEvent::TurnFinished {
             message: payload.last_assistant_message,
             background: running(&payload.background_tasks),
+            subagents: running_subagents(&payload.background_tasks),
         },
         "StopFailure" => HookEvent::TurnFailed {
             reason: payload.error,
@@ -334,9 +352,7 @@ fn notice(payload: Payload) -> Option<HookNotice> {
 
 /// Shells and subagents that go on after the turn, in words.
 fn running(tasks: &Value) -> Vec<String> {
-    let tasks = tasks.as_array().into_iter().flatten();
-    tasks
-        .filter(|task| task["status"] == "running")
+    running_tasks(tasks)
         .map(|task| {
             let words = ["description", "command", "type"]
                 .iter()
@@ -344,6 +360,17 @@ fn running(tasks: &Value) -> Vec<String> {
             words.unwrap_or("a task").to_string()
         })
         .collect()
+}
+
+fn running_subagents(tasks: &Value) -> Vec<String> {
+    running_tasks(tasks)
+        .filter_map(|task| task["id"].as_str().map(str::to_string))
+        .collect()
+}
+
+fn running_tasks(tasks: &Value) -> impl Iterator<Item = &Value> {
+    let tasks = tasks.as_array().into_iter().flatten();
+    tasks.filter(|task| task["status"] == "running")
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

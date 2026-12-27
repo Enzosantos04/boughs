@@ -15,7 +15,7 @@ const INSTRUCTIONS: &str = "\
 Boughs runs Claude Code sessions side by side. With these tools you can start other sessions, \
 follow them and join their work. Use them when you are asked to split work into sessions or to \
 run agents or subagents in parallel, instead of subagents of your own, which the user cannot \
-see. Do not use them on your own initiative.
+open. Do not use them on your own initiative.
 
 - Each session you start has its own git worktree and branch, which start from the last commit of your \
 branch. Commit first whatever they need. They do not see this conversation, so each prompt must \

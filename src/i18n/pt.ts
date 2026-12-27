@@ -94,6 +94,7 @@ export const pt: Text = {
   waitingOnYou: "Precisa de você",
   waitingOnYouFor: (duration) => `Precisa de você há ${duration}`,
   coordinating: "Coordenando",
+  coordinatingSubagents: (count) => `Coordenando ${plural(count, "subagente", "subagentes")}`,
   coordinatingSessions: (count) => `Coordenando ${plural(count, "sessão", "sessões")}`,
   mergedInGroup: (count) => `${count} com merge`,
   finishedNow: "Terminou agora",

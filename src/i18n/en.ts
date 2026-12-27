@@ -59,6 +59,8 @@ export const en = {
   waitingOnYou: "Waiting on you",
   waitingOnYouFor: (duration: string) => `Waiting on you for ${duration}`,
   coordinating: "Coordinating",
+  coordinatingSubagents: (count: number) =>
+    `Coordinating ${count} ${count === 1 ? "subagent" : "subagents"}`,
   coordinatingSessions: (count: number) =>
     `Coordinating ${count} ${count === 1 ? "session" : "sessions"}`,
   mergedInGroup: (count: number) => `${count} merged`,

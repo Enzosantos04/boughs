@@ -1,6 +1,7 @@
 import type { Session } from "../../api/sessions";
 import type { TimelineRange } from "../../api/settings";
 import { LANE_SIZES, START_DOTS, helperSize, type LineSize } from "./sizes";
+import { isSubagent } from "./subagents";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -195,13 +196,16 @@ export function computeLayout({
 function withOwnLine(sessions: Session[], openId: string | null, scale: Scale) {
   const shown = new Set<string>();
   // Whoever started a session is older, and comes before it.
-  return sessions.filter(({ id, mergedAt, parentId }) => {
+  return sessions.filter((session) => {
+    const { id, mergedAt, parentId } = session;
     const inGroup =
       mergedAt !== null &&
       parentId !== null &&
       shown.has(parentId) &&
       scale.toX(Date.parse(mergedAt)) >= scale.left;
-    const isShown = !mergedAt || id === openId || inGroup;
+    // They only show next to their session.
+    const isLeftOver = isSubagent(session) && !(parentId !== null && shown.has(parentId));
+    const isShown = !isLeftOver && (!mergedAt || id === openId || inGroup);
     if (isShown) shown.add(id);
     return isShown;
   });

@@ -105,8 +105,47 @@ async fn forwards_the_notices_of_each_session() {
     let expected = HookEvent::TurnFinished {
         message: Some("ok".into()),
         background: vec!["npm test".into()],
+        subagents: Vec::new(),
     };
     assert_eq!(notice.event, expected);
+}
+
+#[tokio::test]
+async fn tells_when_a_subagent_starts_and_ends() {
+    let (server, mut notices, _calls) = HookServer::start().await.unwrap();
+    let to = server.open(SessionId::generate(), None);
+    let agent = json!({ "agent_id": "a1", "agent_type": "Explore" });
+    let input = json!({ "description": "Read the docs", "subagent_type": "Explore" });
+    let response = json!({ "status": "async_launched", "agentId": "a1" });
+    let call = json!({ "tool_name": "Agent", "tool_input": input, "tool_response": response });
+    let task = json!({ "id": "a1", "type": "subagent", "status": "running" });
+    for (event, fields) in [
+        ("SubagentStart", agent.clone()),
+        ("PostToolUse", call),
+        ("Stop", json!({ "background_tasks": [task] })),
+        ("SubagentStop", agent),
+    ] {
+        assert_eq!(post(&to.url, &to.token, &body(event, fields)).await, 200);
+    }
+    let started = next(&mut notices).await.1;
+    assert_eq!(started.agent_id.as_deref(), Some("a1"));
+    let kind = "Explore".into();
+    assert_eq!(started.event, HookEvent::SubagentStarted { kind });
+    let HookEvent::SubagentLaunched {
+        id, in_background, ..
+    } = next(&mut notices).await.1.event
+    else {
+        panic!("not launched");
+    };
+    assert_eq!((id.as_str(), in_background), ("a1", true));
+    let HookEvent::TurnFinished { subagents, .. } = next(&mut notices).await.1.event else {
+        panic!("not finished");
+    };
+    assert_eq!(subagents, ["a1"]);
+    assert_eq!(
+        next(&mut notices).await.1.event,
+        HookEvent::SubagentFinished
+    );
 }
 
 #[tokio::test]

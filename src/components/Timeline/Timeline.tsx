@@ -30,6 +30,7 @@ import {
 } from "./layout";
 import { LoopDrawing } from "./LoopDrawing";
 import { MergedMenu } from "./MergedMenu";
+import { isSubagent, sessionIdOf, withSubagents } from "./subagents";
 import { useGlide } from "./useGlide";
 import styles from "./Timeline.module.css";
 
@@ -75,8 +76,13 @@ export function Timeline({
   const now = useNow();
   const [scrollRef, size] = useSize<HTMLDivElement>();
   const { timelineRange: range } = useSettings();
-  const helpers = (id: string) => helpersAtWork(id, sessions);
-  const layout = useGlide(size && computeLayout({ sessions, openId, range, now, ...size }));
+  const rows = withSubagents(sessions);
+  const helpers = (id: string) => helpersAtWork(id, rows);
+  // A subagent shows in the terminal of its session.
+  const toggleRow = (id: string) => {
+    if (sessionIdOf(id) === id || sessionIdOf(id) !== openId) onToggle(sessionIdOf(id));
+  };
+  const layout = useGlide(size && computeLayout({ sessions: rows, openId, range, now, ...size }));
   const isOpen = openId !== null;
   // The panel covers what goes past it.
   const right = isOpen && size && layout ? size.width - layout.open.namesEnd : 0;
@@ -129,20 +135,20 @@ export function Timeline({
                   layout={layout}
                   now={now}
                   branch={branch}
-                  sessions={sessions}
+                  sessions={rows}
                   helpers={helpers(lane.session.id)}
                   started={startedBy(lane, layout.lanes)}
                   open={lane.session.id === openId}
                   isOpen={isOpen}
                   returning={returning}
-                  onToggle={onToggle}
+                  onToggle={toggleRow}
                 />
               ))}
               {layout.density !== "compact" &&
                 !isOpen &&
                 layout.lanes.map(({ session, y }) => {
                   const { id, status, mergedAt } = session;
-                  if (mergedAt) return null;
+                  if (mergedAt || isSubagent(session)) return null;
                   if (status === "Done" && helpers(id) === 0) {
                     return (
                       <ViewDiff
@@ -326,7 +332,7 @@ function LaneRow({
         <span className={styles.details} style={{ left: detailsX }}>
           {titleWidth === null && <span className={styles.title}>{title}</span>}
           <span className={styles.status}>
-            {waiting ? text.coordinatingSessions(started.length) : statusSentence(session, now)}
+            {waiting ? coordinatingSentence(started) : statusSentence(session, now)}
           </span>
           {waiting ? (
             // Its sessions are right under it, and the names get narrow.
@@ -339,6 +345,12 @@ function LaneRow({
       )}
     </button>
   );
+}
+
+function coordinatingSentence(started: Session[]) {
+  return started.every(isSubagent)
+    ? text.coordinatingSubagents(started.length)
+    : text.coordinatingSessions(started.length);
 }
 
 /** Hidden while there is nothing to see. */
@@ -410,13 +422,14 @@ function LoopRow({
 
 /** What the session does or waits for, under its status. */
 function Explanation({
-  session: { status, activity, failure, worktree },
+  session,
   changed,
 }: {
   session: Session;
   /** Whether it has something to merge. */
   changed: boolean;
 }) {
+  const { status, activity, failure, worktree } = session;
   switch (status) {
     case "Done":
       return (
@@ -451,7 +464,7 @@ function Explanation({
         </span>
       );
     case "Stopped":
-      return <span className={styles.muted}>{text.canResume}</span>;
+      return isSubagent(session) ? null : <span className={styles.muted}>{text.canResume}</span>;
     default:
       return null;
   }

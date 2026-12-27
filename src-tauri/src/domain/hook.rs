@@ -46,11 +46,25 @@ pub enum HookEvent {
     PermissionRequested(ToolUse),
     /// Whether it worked or not.
     ToolFinished(ToolUse),
+    /// The end of the call that started a subagent.
+    SubagentLaunched {
+        tool: ToolUse,
+        id: String,
+        /// The subagent goes on after the call.
+        in_background: bool,
+    },
+    /// It is the one that the notice comes from.
+    SubagentStarted {
+        kind: String,
+    },
+    SubagentFinished,
     TurnFinished {
         /// What the agent said at the end.
         message: Option<String>,
         /// What still runs in the background, in words.
         background: Vec<String>,
+        /// IDs of the subagents among them.
+        subagents: Vec<String>,
     },
     TurnFailed {
         reason: String,
