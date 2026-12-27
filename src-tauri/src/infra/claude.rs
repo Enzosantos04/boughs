@@ -221,11 +221,21 @@ pub fn command(
     command.env("PATH", status_line::search_path(&claude.search_path));
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
+    // Otherwise Claude Code does not know that this terminal has links, and writes
+    // only their text.
+    set_default(&mut command, "FORCE_HYPERLINK", "1");
     command.env(TOKEN_VAR, &hooks.token);
     for name in PARENT_SESSION_VARS {
         command.env_remove(name);
     }
     command
+}
+
+/// Keeps what the user chose.
+fn set_default(command: &mut CommandBuilder, name: &str, value: &str) {
+    if command.get_env(name).is_none() {
+        command.env(name, value);
+    }
 }
 
 /// Claude Code adds these hooks to the ones the user already has. The status
@@ -330,6 +340,17 @@ mod tests {
         fs::write(project.join(format!("{saved}.jsonl")), "").unwrap();
         assert!(is_saved_in(config.path(), saved));
         assert!(!is_saved_in(config.path(), unknown));
+    }
+
+    #[test]
+    fn a_default_does_not_replace_what_the_user_chose() {
+        let mut command = CommandBuilder::new("claude");
+        let name = "BOUGHS_TEST_DEFAULT";
+        set_default(&mut command, name, "1");
+        assert_eq!(command.get_env(name), Some("1".as_ref()));
+        command.env(name, "0");
+        set_default(&mut command, name, "1");
+        assert_eq!(command.get_env(name), Some("0".as_ref()));
     }
 
     #[test]
