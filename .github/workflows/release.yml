@@ -138,6 +138,10 @@ jobs:
           if ($app.HasExited) { throw "Boughs closed by itself, with $($app.ExitCode)." }
           if (-not (Test-Path "$env:APPDATA/dev.boughs.desktop/boughs.db")) { throw "Boughs did not start." }
           Stop-Process $app
+          # Without them, Boughs still opens, but the terminals show no images.
+          foreach ($file in "conpty.dll", "OpenConsole.exe") {
+            if (-not (Test-Path "$env:LOCALAPPDATA/Boughs/$file")) { throw "$file was not installed." }
+          }
       - name: Use it as a status line (Windows)
         if: matrix.name == 'windows'
         run: |

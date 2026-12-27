@@ -31,6 +31,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
 - **Diff e merge.** Revise o que mudou, arquivo por arquivo. O trabalho de uma sessão com cópia própria vai para a sua branch com um merge pelo app. Se houver conflito, a sua pasta volta a ficar como estava.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
+- **Imagens no terminal.** Cole uma imagem, ou deixe o Claude Code ler uma, e ela aparece na própria conversa.
 - **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
@@ -165,6 +166,7 @@ O Boughs nunca lê as suas credenciais.
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
 | Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
 | Abrir as configurações | `Cmd+,` | `Ctrl+Shift+,` |
+| Colar texto ou uma imagem no terminal | `Cmd+V` | `Ctrl+V` no Windows, `Ctrl+Shift+V` no Linux |
 | Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
 
 ### Onde ficam os seus dados
@@ -227,7 +229,7 @@ A CI roda as mesmas verificações, com o clippy e os testes de Rust no Linux, n
 
 ## Licença
 
-Ainda não há uma licença definida. Por enquanto, todos os direitos são reservados.
+Ainda não há uma licença definida. Por enquanto, todos os direitos são reservados. A versão para Windows vem com [dois arquivos do Windows Terminal](src-tauri/conpty/README.md), da Microsoft, sob a licença MIT.
 
 ---
 
