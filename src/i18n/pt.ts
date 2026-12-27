@@ -39,6 +39,12 @@ export const pt: Text = {
       `O merge não foi feito, por causa de conflitos com \`${base}\` em ${files.join(", ")}. Peça para o agente fazer o merge de \`${base}\` na branch dele e resolver os conflitos. Depois, tente de novo.`,
     WorktreeHasChanges: () => "Este worktree tem mudanças sem commit.",
     WorktreeOnOtherBranch: () => "Este worktree não está na branch da sessão dele.",
+    PathMissing: (path) => `Isto não existe mais: ${path}`,
+    PathRefused: (path) => `O Boughs não abre caminhos de rede nem de dispositivos: ${path}`,
+    PathUnreadable: (reason) => `Não foi possível ler: ${reason}`,
+    ProgramRefused: (path) =>
+      `O Boughs não abre programas nem scripts, só mostra na pasta: ${path}`,
+    NotAnImage: (path) => `Esta não é uma imagem que o Boughs consegue mostrar: ${path}`,
     Git: (reason) => `O git falhou: ${reason}`,
     Pty: (reason) => `O terminal falhou: ${reason}`,
     Database: (reason) => `O banco de dados falhou: ${reason}`,
