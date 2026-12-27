@@ -166,6 +166,8 @@ O Boughs nunca lê as suas credenciais.
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
 | Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
 | Abrir as configurações | `Cmd+,` | `Ctrl+Shift+,` |
+| Abrir um caminho do terminal no painel | `Cmd+Clique` | `Ctrl+Clique` |
+| Abrir um caminho do terminal no aplicativo padrão | `Shift+Cmd+Clique` | `Ctrl+Shift+Clique` |
 | Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
 
 ### Onde ficam os seus dados
