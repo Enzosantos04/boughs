@@ -3,6 +3,7 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { resizeSession, writeSession } from "../../api/sessions";
 import { addImages } from "./images/images";
+import { isPasteKey, pasteImages } from "./images/paste";
 
 /**
  * Terminals live outside React: they keep receiving output and keep their
@@ -48,6 +49,7 @@ export function createTerminal(): TerminalInstance {
 
   const host = document.createElement("div");
   host.style.height = "100%";
+  pasteImages(host, input.send);
   const images = addImages(xterm, input.send);
   const end = keepLastScreen(xterm, images.keepAll);
   return { xterm, fit, host, input, write: images.write, end };
@@ -61,6 +63,7 @@ export function registerTerminal(sessionId: string, terminal: TerminalInstance) 
   });
   // xterm sends the same code for Enter and Shift+Enter; Claude reads Esc+Enter as a new line.
   xterm.attachCustomKeyEventHandler((event) => {
+    if (isPasteKey(event)) return false;
     if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return true;
     event.preventDefault();
     if (event.type === "keydown") input.send("\x1b\r");
