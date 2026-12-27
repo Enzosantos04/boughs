@@ -1,4 +1,7 @@
-use std::io::{Read, Write};
+use std::{
+    env,
+    io::{Read, Write},
+};
 
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
@@ -36,6 +39,19 @@ impl From<TerminalSize> for PtySize {
             pixel_height: 0,
         }
     }
+}
+
+/// Whether images arrive at the interface. The console of Windows drops them, but
+/// the one that comes next to the app does not, and `portable-pty` prefers it.
+pub fn passes_images() -> bool {
+    if cfg!(not(windows)) {
+        return true;
+    }
+    let files = ["conpty.dll", "OpenConsole.exe"];
+    // They are only for this architecture.
+    cfg!(target_arch = "x86_64")
+        && env::current_exe()
+            .is_ok_and(|app| files.iter().all(|file| app.with_file_name(file).is_file()))
 }
 
 fn pty_error(error: impl std::fmt::Display) -> AppError {

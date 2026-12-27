@@ -67,11 +67,13 @@ SQLite         PTY, git, claude, servidor de hooks
 src/
   views/                      telas: início, linha do tempo, primeiro uso, configurações
   components/                 linha do tempo, painel da sessão, nova sessão, terminal
+    Terminal/images/          imagens no terminal, com o protocolo gráfico do Kitty
   hooks/                      useSessions, useCreateSession, useProject, useTerminal
   context/                    só estado de UI: sessão ativa, projeto aberto, configurações abertas
   i18n/                       textos da interface
   api/                        único lugar que chama invoke, com os tipos dos DTOs
   styles/                     variáveis e CSS global
+src-tauri/conpty/             o console da Microsoft que vai junto no Windows
 src-tauri/migrations/
   0001_create_sessions.sql
   0002_add_worktree_to_sessions.sql
@@ -164,7 +166,7 @@ src-tauri/src/
 - **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente e onde a sessão trabalha. A última escolha fica gravada para a próxima. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
 - **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo. Nada avisa que um arquivo mudou, então o diff é lido de novo quando o status muda, quando a janela ganha o foco e a cada 10 segundos enquanto o agente trabalha.
-- **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React.
+- **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React. No caminho, só saem os comandos de imagem (decisão 14).
 - **Uso dos planos:** fica no rodapé de todas as telas, se o usuário não desligar, e nas configurações. O do Claude chega pela linha de status, só depois de uma resposta, e o Rust emite `usage-changed`. No Windows, ela roda no Git Bash ou, sem ele, no PowerShell, então o comando só usa o que vale nos dois: o app é achado pelo PATH da sessão, e a linha de status do usuário recebe os dados por um pipe. Se ela juntar vários comandos, o Boughs não mexe nela. O do Codex é perguntado ao abrir, ao focar a janela e a cada 5 minutos.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
@@ -224,7 +226,7 @@ Na v1, o Boughs só avisa que a sessão precisa de você. A aprovação é feita
 
 Cada sessão tem um `session_actor`, que é o único dono do processo e recebe comandos por `mpsc`. Isso evita `Mutex` espalhado, e uma sessão travada não trava as outras. A leitura do PTY é bloqueante e roda em uma thread própria.
 
-No Windows, o PTY pergunta a posição do cursor ao abrir e não mostra nada até receber a resposta. Quem responde é o xterm.js, e a interface guarda o que ele envia até a sessão ter um ID.
+No Windows, o PTY pergunta a posição do cursor ao abrir e não mostra nada até receber a resposta. O console que vai com o app também pergunta qual é o terminal, e espera uns 3 segundos. Quem responde é o xterm.js, e a interface guarda o que ele envia até a sessão ter um ID.
 
 ### 5. Servidor de hooks só local
 
@@ -327,7 +329,20 @@ Uma sessão pode criar outras, acompanhar e juntar o trabalho delas. O modelo é
 
 O que o Orca tem e o Boughs não: outros agentes, filhas em outra máquina, filhas na mesma pasta de quem as criou, mensagens para um grupo, modelo por filha e a opção de deixar a orquestradora aprovar permissões.
 
-### 14. Caminhos do terminal
+### 14. Imagens no terminal
+
+Quem desenha é o Claude Code, com o protocolo gráfico do Kitty, se `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1`. O Boughs define essa variável, a não ser que o usuário já tenha escolhido um valor. O xterm.js não conhece esse protocolo, e o addon de imagens dele não aceita a forma que o Claude usa, então o Boughs tem o próprio código, em `components/Terminal/images/`:
+
+1. `kitty.ts` tira os comandos de imagem da saída, byte a byte, porque um pedaço pode acabar em qualquer ponto. O resto vai para o xterm.js como veio.
+2. `store.ts` guarda as imagens de cada terminal, até cerca de 128 MB, e descarta as mais antigas. `decode.ts` confere o tamanho antes de decodificar.
+3. `overlay.ts` desenha em um canvas por cima do texto. O Claude escreve um caractere especial (U+10EEEE) em cada célula da imagem, e o xterm.js cuida de rolar, cortar e apagar essas células como qualquer texto.
+
+- **Só imagens enviadas pelo terminal:** o protocolo também aceita o nome de um arquivo, mas o Boughs recusa. O que aparece em um terminal não é confiável e não pode fazer o app ler arquivos.
+- **Colar:** quando só há uma imagem na área de transferência, o Boughs manda o atalho do próprio Claude Code, Alt+V no Windows e Ctrl+V nos outros, e ele lê a imagem. No Windows, Ctrl+V cola texto ou imagem, como em outros terminais, e não chega ao Claude. Para a fila de mensagens, a imagem conta como algo digitado.
+- **Windows:** o console do sistema descarta as imagens. O instalador põe ao lado do app o console do Windows Terminal, da Microsoft (`src-tauri/conpty/`), e o `portable-pty` o prefere. Sem esses arquivos, o app funciona, mas não pede imagens ao Claude.
+- **Depois do fim da sessão:** o Claude apaga as imagens ao sair. O Boughs as guarda para mostrar de volta com a última tela.
+
+### 15. Caminhos do terminal
 
 Os caminhos que aparecem no terminal são clicáveis: abrem em um painel (texto, imagem ou pasta), no app padrão do sistema ou no gerenciador de arquivos. A interface acha o que parece um caminho, e o Rust diz o que existe (`find_paths`). Um caminho relativo parte da pasta da sessão. Valem também `~`, endereços `file://` e, no Windows, o `/c/Users` do Git Bash. O Boughs liga o `FORCE_HYPERLINK`, se o usuário não o definiu, para o Claude Code escrever os links do markdown como links de verdade.
 
@@ -430,7 +445,7 @@ A `main` não aceita push direto: só pull request com a verificação `CI` apro
 Com o trabalho já na `main`, rode `npm run release`. Para subir outra parte da versão, `npm run release -- -f bump=patch`. A esteira `.github/workflows/release.yml`:
 
 1. calcula a versão a partir do último release e espera a `CI` passar naquele commit;
-2. monta o app e o instalador para macOS com Apple silicon, `Boughs.dmg`, e para Windows, `Boughs-setup.exe`, que ela também instala e abre para conferir;
+2. monta o app e o instalador para macOS com Apple silicon, `Boughs.dmg`, e para Windows, `Boughs-setup.exe`, que ela também instala e abre para conferir, junto com os arquivos do console;
 3. assina os pacotes e publica no GitHub, com o `latest.json` que o app consulta.
 
 O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura de um instalador baixado pelo navegador. As atualizações por dentro do app não passam por isso. O instalador do Windows também não tem a assinatura da Microsoft, e o SmartScreen pode bloquear. Ele instala só para o usuário, sem pedir administrador.

@@ -1,4 +1,5 @@
 const isMac = navigator.userAgent.includes("Mac");
+export const isWindows = navigator.userAgent.includes("Windows");
 
 /** On macOS the window buttons sit on top of our own top bar. */
 export const hasOverlayTitleBar = isMac;

@@ -31,6 +31,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Diff and merge.** Review what changed, file by file. The work of a session with its own copy is merged into your branch from the app. If there is a conflict, your folder goes back to how it was.
 - **Resume any time.** Ending a session or closing the app does not lose the conversation. Resume it in the same folder and branch.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
+- **Images in the terminal.** Paste an image, or let Claude Code read one, and it shows right in the conversation.
 - **Clickable paths.** Open the files and folders that the terminal mentions in a panel, in their default app or in your file manager. Programs and scripts never run from a click.
 - **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
@@ -166,6 +167,7 @@ Boughs never reads your credentials.
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
 | Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
 | Open the settings | `Cmd+,` | `Ctrl+Shift+,` |
+| Paste text or an image in the terminal | `Cmd+V` | `Ctrl+V` on Windows, `Ctrl+Shift+V` on Linux |
 | Open a path of the terminal in the panel | `Cmd+Click` | `Ctrl+Click` |
 | Open a path of the terminal in its default app | `Shift+Cmd+Click` | `Ctrl+Shift+Click` |
 | Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |
@@ -230,7 +232,7 @@ CI runs the same checks, with clippy and the Rust tests on Linux, macOS and Wind
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now.
+No license has been chosen yet, so all rights are reserved for now. The Windows version comes with [two files from Windows Terminal](src-tauri/conpty/README.md), by Microsoft, under the MIT license.
 
 ---
 

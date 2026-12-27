@@ -106,6 +106,8 @@ impl Draft {
             // Ctrl+C and Ctrl+U clear it.
             b"\x03" | b"\x15" => self.letters = 0,
             _ if FROM_HISTORY.contains(&data) => self.letters = UNKNOWN,
+            // Claude Code puts an image from the clipboard in the input.
+            b"\x16" | b"\x1bv" => self.letters = self.letters.saturating_add(1).min(UNKNOWN),
             // Other keys, and what the terminal answers by itself.
             [b'\x1b', ..] if !data.starts_with(PASTE) => {}
             _ => {
@@ -188,6 +190,11 @@ mod tests {
         assert!(!after(&["\x1b[200~two\nlines\x1b[201~"]));
         assert!(after(&["\x15"]));
         assert!(!after(&["\x1b[A", "\x7f"]));
+        assert!(after(&["\x15", "\x1b_Gi=1;OK\x1b\\"]));
+        for paste_image in ["\x16", "\x1bv"] {
+            assert!(!after(&[paste_image]));
+            assert!(after(&["\x7f"]));
+        }
 
         // It may have been a command, which opens a menu.
         draft.press(b"\r");
