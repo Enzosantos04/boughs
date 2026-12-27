@@ -25,7 +25,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 ## Recursos
 
-- **Na sua pasta ou em uma cópia.** Uma sessão trabalha direto na pasta do projeto, sem ocupar mais espaço, ou no próprio worktree e branch do git, para os agentes não editarem os mesmos arquivos. Você escolhe em cada uma. Pastas sem git também servem.
+- **Na sua pasta ou em uma cópia.** Uma sessão trabalha direto na pasta do projeto, sem ocupar mais espaço, ou no próprio worktree e branch do git, para os agentes não editarem os mesmos arquivos. Você escolhe em cada uma. Em uma pasta sem git, o Boughs inicia o git para você.
 - **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
 - **Status ao vivo.** O Claude Code avisa o Boughs quando está trabalhando, esperando você ou quando terminou. O traço grosso mostra que ele está trabalhando, e uma sessão que precisa de você ganha destaque.
 - **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
@@ -122,7 +122,7 @@ Alguns detalhes importantes:
 - Cada cópia ocupa espaço, quase todo do que é instalado e compilado nela: um projeto em Rust pode passar de vários gigabytes por cópia.
 - Mudanças sem commit na sua pasta não vão para uma cópia separada.
 - Arquivos ignorados pelo git, como `.env` e `node_modules`, também não são copiados.
-- Em uma pasta sem git não há cópia separada, diff nem merge, e uma sessão não cria outras.
+- O Boughs inicia o git em uma pasta sem ele, com um primeiro commit dos seus arquivos, que fica só no seu computador. Não faz isso na sua pasta de usuário, em outras como Documentos, em uma pasta com outros repositórios nem em uma com mais de 1 GB. Nelas não há cópia separada, diff nem merge, e uma sessão não cria outras.
 - Portas e bancos de dados são os mesmos para todas as sessões. Uma cópia separada só isola os arquivos.
 - Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
 - Uma sessão que já passou pelo merge pode ser retomada e passar por outro.
