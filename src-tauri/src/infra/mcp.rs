@@ -14,13 +14,14 @@ const METHOD_NOT_FOUND: i32 = -32601;
 const INSTRUCTIONS: &str = "\
 Boughs runs Claude Code sessions side by side. With these tools you can start other sessions, \
 follow them and join their work. Use them when you are asked to split work into sessions or to \
-run agents in parallel, not on your own initiative.
+run agents or subagents in parallel, instead of subagents of your own, which the user cannot \
+see. Do not use them on your own initiative.
 
 - Each session you start has its own git worktree and branch, which start from the last commit of your \
 branch. Commit first whatever they need. They do not see this conversation, so each prompt must \
 have everything: the goal, the relevant files, the limits and how to check the result.
 - Split the work so that two sessions do not change the same files. Start the independent ones \
-together, up to about 4 at once, and the rest as those finish.
+together, up to about 4 at once unless the user gives a number, and the rest as those finish.
 - Then end your turn. Never wait in a loop, sleep or check again and again: Boughs wakes you \
 with a message when a session finishes, asks you something, fails, stops or waits for the user.
 - When one reports that it succeeded, review its branch and call merge_session, which merges it \
