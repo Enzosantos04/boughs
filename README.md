@@ -166,6 +166,8 @@ Boughs never reads your credentials.
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
 | Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
 | Open the settings | `Cmd+,` | `Ctrl+Shift+,` |
+| Open a path of the terminal in the panel | `Cmd+Click` | `Ctrl+Click` |
+| Open a path of the terminal in its default app | `Shift+Cmd+Click` | `Ctrl+Shift+Click` |
 | Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |
 
 ### Where your data is
