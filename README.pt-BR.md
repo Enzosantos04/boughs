@@ -31,6 +31,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
 - **Diff e merge.** Revise o que mudou, arquivo por arquivo. O trabalho de uma sessão com cópia própria vai para a sua branch com um merge pelo app. Se houver conflito, a sua pasta volta a ficar como estava.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
+- **Caminhos clicáveis.** Abra os arquivos e as pastas que o terminal cita em um painel, no app padrão ou no gerenciador de arquivos. Um clique nunca roda programas nem scripts.
 - **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
