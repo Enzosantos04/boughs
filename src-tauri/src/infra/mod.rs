@@ -3,6 +3,7 @@ pub mod codex;
 pub mod database;
 pub mod disk;
 pub mod executables;
+pub mod files;
 pub mod git;
 pub mod hook_server;
 pub mod installer;

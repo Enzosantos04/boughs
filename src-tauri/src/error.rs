@@ -64,6 +64,16 @@ pub enum AppError {
     WorktreeHasChanges,
     #[error("This worktree is not on the branch of its session.")]
     WorktreeOnOtherBranch,
+    #[error("This no longer exists: {0}")]
+    PathMissing(String),
+    #[error("Boughs does not open network or device paths: {0}")]
+    PathRefused(String),
+    #[error("Could not read it: {0}")]
+    PathUnreadable(String),
+    #[error("Boughs does not open programs or scripts, only shows them in their folder: {0}")]
+    ProgramRefused(String),
+    #[error("This is not an image that Boughs can show: {0}")]
+    NotAnImage(String),
     #[error("Git failed: {0}")]
     Git(String),
     #[error("Terminal failed: {0}")]
