@@ -25,7 +25,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 ## Recursos
 
-- **Na sua pasta ou em uma cópia.** Uma sessão trabalha direto na pasta do projeto, sem ocupar mais espaço, ou no próprio worktree e branch do git, para os agentes não editarem os mesmos arquivos. Você escolhe em cada uma. Pastas sem git também servem.
+- **Na sua pasta ou em uma cópia.** Uma sessão trabalha direto na pasta do projeto, sem ocupar mais espaço, ou no próprio worktree e branch do git, para os agentes não editarem os mesmos arquivos. Você escolhe em cada uma. Em uma pasta sem git, o Boughs inicia o git para você.
 - **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
 - **Status ao vivo.** O Claude Code avisa o Boughs quando está trabalhando, esperando você ou quando terminou. O traço grosso mostra que ele está trabalhando, e uma sessão que precisa de você ganha destaque.
 - **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
@@ -33,7 +33,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
 - **Imagens no terminal.** Cole uma imagem, ou deixe o Claude Code ler uma, e ela aparece na própria conversa.
 - **Caminhos clicáveis.** Abra os arquivos e as pastas que o terminal cita em um painel, no app padrão ou no gerenciador de arquivos. Um clique nunca roda programas nem scripts.
-- **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela.
+- **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela. Elas continuam abertas para você ver, até você pedir a ela que as feche.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros. Arraste para deixar na ordem que quiser. Remover um da lista não apaga nada do seu computador, e o histórico volta se você abrir a pasta de novo.
 - **Tudo no seu computador.** As sessões ficam em um arquivo SQLite local. O login é feito pelo Claude Code, e o Boughs nunca lê o seu token.
@@ -123,7 +123,8 @@ Alguns detalhes importantes:
 - Cada cópia ocupa espaço, quase todo do que é instalado e compilado nela: um projeto em Rust pode passar de vários gigabytes por cópia.
 - Mudanças sem commit na sua pasta não vão para uma cópia separada.
 - Arquivos ignorados pelo git, como `.env` e `node_modules`, também não são copiados.
-- Em uma pasta sem git não há cópia separada, diff nem merge, e uma sessão não cria outras.
+- Quando uma sessão pode criar outras, os subagentes gerais do Claude Code também viram sessões, com terminal e cópia próprios. Os que só pesquisam, como o Explore, continuam rodando dentro da sessão. Dá para desligar isso nas configurações.
+- O Boughs inicia o git em uma pasta sem ele, com um primeiro commit dos seus arquivos, que fica só no seu computador. Não faz isso na sua pasta de usuário, em outras como Documentos, em uma pasta com outros repositórios nem em uma com mais de 1 GB. Nelas não há cópia separada, diff nem merge, e uma sessão não cria outras.
 - Portas e bancos de dados são os mesmos para todas as sessões. Uma cópia separada só isola os arquivos.
 - Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
 - Uma sessão que já passou pelo merge pode ser retomada e passar por outro.

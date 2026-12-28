@@ -4,6 +4,7 @@ import type { Session, SessionStatus } from "../../api/sessions";
 import { LaneDrawing } from "../../components/Timeline/LaneDrawing";
 import { byOrigin, origins, placeLines, placeLoops, type Scale } from "../../components/Timeline/layout";
 import { LoopDrawing } from "../../components/Timeline/LoopDrawing";
+import { withSubagents } from "../../components/Timeline/subagents";
 import {
   folderName,
   formatMoment,
@@ -74,13 +75,15 @@ export function ProjectRow({
   const { nowX, left } = scale;
   const name = folderName(project.path);
   const waiting = waitingFirst(sessions);
+  const rows = withSubagents(sessions.filter(({ mergedAt }) => !mergedAt));
 
   // Sessions that ended before the visible range are only counted.
   const visible = byOrigin(
-    sessions.filter(
+    rows.filter(
       ({ mergedAt, endedAt }) =>
         !mergedAt && (!endedAt || scale.toX(Date.parse(endedAt)) >= left),
     ),
+    scale,
   );
   const gaps = Math.max(visible.length - 1, 0);
   const pitch = Math.min(LANE_PITCH, MAX_LANES_HEIGHT / Math.max(gaps, 1));
@@ -147,7 +150,7 @@ export function ProjectRow({
               size="mini"
               highlighted={lane.session === waiting[0]}
               waiting={
-                lane.session.status === "Done" && helpersAtWork(lane.session.id, sessions) > 0
+                lane.session.status === "Done" && helpersAtWork(lane.session.id, rows) > 0
               }
             />
           ))}

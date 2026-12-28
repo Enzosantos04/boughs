@@ -85,7 +85,7 @@ export function NewSessionDialog({ projectPath, onCreated, onClose }: NewSession
           onKeyDown={submitWithShortcut}
         />
         <AgentPicker agents={agents} value={agent} onChange={setChosenAgent} />
-        {project?.branch === null ? (
+        {project?.branch === null && !project.canStartGit ? (
           <p className={styles.hint}>{text.plainFolderHint}</p>
         ) : (
           <div className={styles.place}>
@@ -104,6 +104,7 @@ export function NewSessionDialog({ projectPath, onCreated, onClose }: NewSession
             <p className={styles.hint}>{separateCopy ? text.inCopyHint : text.inFolderHint}</p>
           </div>
         )}
+        {project?.canStartGit && <p className={styles.hint}>{text.startsGitHint}</p>}
         {error && (
           <p role="alert" className={styles.error}>
             {errorMessage(error)}

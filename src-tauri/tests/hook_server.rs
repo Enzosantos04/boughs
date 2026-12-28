@@ -105,8 +105,47 @@ async fn forwards_the_notices_of_each_session() {
     let expected = HookEvent::TurnFinished {
         message: Some("ok".into()),
         background: vec!["npm test".into()],
+        subagents: Vec::new(),
     };
     assert_eq!(notice.event, expected);
+}
+
+#[tokio::test]
+async fn tells_when_a_subagent_starts_and_ends() {
+    let (server, mut notices, _calls) = HookServer::start().await.unwrap();
+    let to = server.open(SessionId::generate(), None);
+    let agent = json!({ "agent_id": "a1", "agent_type": "Explore" });
+    let input = json!({ "description": "Read the docs", "subagent_type": "Explore" });
+    let response = json!({ "status": "async_launched", "agentId": "a1" });
+    let call = json!({ "tool_name": "Agent", "tool_input": input, "tool_response": response });
+    let task = json!({ "id": "a1", "type": "subagent", "status": "running" });
+    for (event, fields) in [
+        ("SubagentStart", agent.clone()),
+        ("PostToolUse", call),
+        ("Stop", json!({ "background_tasks": [task] })),
+        ("SubagentStop", agent),
+    ] {
+        assert_eq!(post(&to.url, &to.token, &body(event, fields)).await, 200);
+    }
+    let started = next(&mut notices).await.1;
+    assert_eq!(started.agent_id.as_deref(), Some("a1"));
+    let kind = "Explore".into();
+    assert_eq!(started.event, HookEvent::SubagentStarted { kind });
+    let HookEvent::SubagentLaunched {
+        id, in_background, ..
+    } = next(&mut notices).await.1.event
+    else {
+        panic!("not launched");
+    };
+    assert_eq!((id.as_str(), in_background), ("a1", true));
+    let HookEvent::TurnFinished { subagents, .. } = next(&mut notices).await.1.event else {
+        panic!("not finished");
+    };
+    assert_eq!(subagents, ["a1"]);
+    assert_eq!(
+        next(&mut notices).await.1.event,
+        HookEvent::SubagentFinished
+    );
 }
 
 #[tokio::test]
@@ -341,6 +380,38 @@ async fn asks_the_user_before_a_tool_that_changes_something() {
         );
         next(&mut reports).await;
     }
+}
+
+#[tokio::test]
+async fn sends_the_work_of_a_subagent_to_a_session() {
+    let (server, mut reports, _calls) = HookServer::start().await.unwrap();
+    let access = |starts_others| ToolAccess {
+        starts_others,
+        ..ToolAccess::default()
+    };
+    let to = server.open(SessionId::generate(), Some(access(true)));
+    let start = |kind: &str| {
+        let input = json!({ "subagent_type": kind, "prompt": "Fix it" });
+        body(
+            "PreToolUse",
+            json!({ "tool_name": "Agent", "tool_input": input }),
+        )
+    };
+    let denied = "\"permissionDecision\":\"deny\"";
+    let (_, answer) = send(&to.url, &to.token, &start("general-purpose")).await;
+    assert!(answer.contains(denied) && answer.contains("create_session"));
+    // It never ran, so the first notice is the one of the next.
+    let (_, answer) = send(&to.url, &to.token, &start("Explore")).await;
+    assert!(!answer.contains(denied), "{answer}");
+    let HookEvent::ToolStarted(tool) = next(&mut reports).await.1.event else {
+        panic!();
+    };
+    assert_eq!(tool.input["subagent_type"], "Explore");
+
+    // Without the tools, there is nothing else to use.
+    let other = server.open(SessionId::generate(), Some(access(false)));
+    let (_, answer) = send(&other.url, &other.token, &start("general-purpose")).await;
+    assert!(!answer.contains(denied), "{answer}");
 }
 
 #[tokio::test]
