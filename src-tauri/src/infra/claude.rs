@@ -33,12 +33,14 @@ const HOOK_TIMEOUT_SECONDS: u32 = 5;
 /// While the user does not answer a session that another one started, that one
 /// can deny the request. Claude Code asks the user at the same time.
 const REQUEST_TIMEOUT_SECONDS: u32 = 24 * 60 * 60;
-const HOOK_EVENTS: [&str; 8] = [
+const HOOK_EVENTS: [&str; 10] = [
     "UserPromptSubmit",
     "PreToolUse",
     "PermissionRequest",
     "PostToolUse",
     "PostToolUseFailure",
+    "SubagentStart",
+    "SubagentStop",
     "Stop",
     "StopFailure",
     "Interrupt",

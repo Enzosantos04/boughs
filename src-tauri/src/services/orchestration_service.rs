@@ -114,11 +114,13 @@ impl Orchestrator {
             } => {
                 let message = commit_message.filter(|message| !message.trim().is_empty());
                 sessions.merge_child(caller, session_id, message).await?;
-                Ok(json!("Merged into your branch. The session has ended."))
+                Ok(json!(
+                    "Merged into your branch. The session stays open for the user."
+                ))
             }
             ToolCall::CloseSession { session_id } => {
-                sessions.end_child(caller, session_id).await?;
-                Ok(json!("The session has ended."))
+                sessions.close_child(caller, session_id).await?;
+                Ok(json!("The session has ended and left the timeline."))
             }
             ToolCall::CreateTask { prompt, depends_on } => {
                 self.plan(caller, prompt.trim(), &depends_on).await
@@ -235,11 +237,10 @@ impl Orchestrator {
         if tasks.is_empty() {
             return Ok(Vec::new());
         }
-        let children = self.sessions.children(owner).await?;
+        let children = self.sessions.every_child(owner).await?;
         let statuses = task_statuses(&tasks, |id| {
-            // The user may have taken it off the list.
-            let child = children.iter().find(|child| child.session.id == id);
-            child.map_or(TaskStatus::Stopped, |child| of_session(&child.session))
+            let child = children.iter().find(|child| child.id == id);
+            child.map_or(TaskStatus::Stopped, of_session)
         });
         Ok(tasks.into_iter().zip(statuses).collect())
     }
@@ -264,10 +265,10 @@ fn in_words(session: &Session, news: &News) -> String {
             let outcome = session.outcome.map_or("Unknown", Outcome::as_str);
             let report = cut(session.report.as_deref().unwrap_or_default());
             let next = if session.outcome == Some(Outcome::Succeeded) {
-                "Review its branch and call merge_session, or close_session if it changed nothing. \
-                 If something is missing, call send_message."
+                "Review its branch and call merge_session, if it changed something. If something is \
+                 missing, call send_message. Leave it open until the user asks to close it."
             } else {
-                "Help it with send_message, end it with close_session or tell the user."
+                "Help it with send_message or tell the user."
             };
             format!(
                 "{name} reported the end of its work. Outcome: {outcome}.\n\n{report}\n\n{next}"

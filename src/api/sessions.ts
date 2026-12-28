@@ -33,6 +33,18 @@ export interface Worktree {
   baseBranch: string;
 }
 
+/** An agent that Claude Code runs inside a session. */
+export interface Subagent {
+  id: string;
+  /** The subagent that started it. `null` if it was the session. */
+  parentId: string | null;
+  name: string;
+  status: SessionStatus;
+  /** Oldest first. The first one is when it started. */
+  changes: StatusChange[];
+  activity: Activity | null;
+}
+
 export interface Session {
   id: string;
   agent: Agent;
@@ -56,6 +68,8 @@ export interface Session {
   failure: string | null;
   /** The session that started this one. `null` if it was the user. */
   parentId: string | null;
+  /** Oldest first. Empty when the session is not open. */
+  subagents: Subagent[];
   /** Another session started it, and `attachSession` was not called yet. */
   awaitingTerminal: boolean;
 }
@@ -80,7 +94,7 @@ interface CreateSessionInput extends TerminalConnection {
   agent: AgentKind;
   prompt: string;
   repoPath: string;
-  /** Without it, or without git, the session works right in the folder. */
+  /** Without it, the session works right in the folder. */
   separateCopy: boolean;
 }
 

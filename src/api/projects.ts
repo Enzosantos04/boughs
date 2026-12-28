@@ -3,8 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 export interface Project {
   /** Root of the repository, or the folder itself if it is outside git. */
   path: string;
-  /** `null` in a folder without git, where sessions work without a copy. */
+  /** `null` in a folder without git. */
   branch: string | null;
+  /** It has no git, and Boughs starts it with the next session. */
+  canStartGit: boolean;
 }
 
 /** A project the user has opened before. */

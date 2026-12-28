@@ -161,7 +161,10 @@ src-tauri/src/
 - **Painel de arquivo:** mostra o arquivo ou a pasta ao lado do terminal, que se ajusta uma vez só. Em uma janela estreita, cobre o terminal, que mantém o tamanho e não recebe o que for digitado. O que está aberto pertence à sessão: abrir outra fecha o painel, e ver o diff não. A imagem é desenhada em um canvas, porque a CSP não aceita `blob:` nem `data:`.
 - **Diff:** abre no mesmo painel, no lugar do terminal, com os arquivos, as linhas e o botão de merge. Um pontilhado mostra a volta para a branch principal.
 - **Sessão com merge:** sai das linhas e vira um arco embaixo da branch principal, da criação ao merge. As que ficaram fora do período visível continuam no menu "merged sessions".
-- **Sessão criada por outra:** sai da linha de quem a criou, logo abaixo dela. Depois do merge, fica só no menu "merged sessions", porque não voltou para a branch principal. Enquanto as filhas trabalham, a orquestradora parada aparece como "Waiting on N sessions".
+- **Sessão criada por outra:** sai da linha de quem a criou, logo abaixo dela, em uma linha mais baixa e mais fina. As que nasceram quase juntas dividem um galho; uma posterior ganha outro, à direita e acima, para nenhuma linha cruzar outra (`byOrigin` e `placeLines`). A linha da orquestradora fica mais clara e, enquanto as filhas trabalham e ela espera, mostra "Coordinating N sessions" e quantas há em cada status. Depois do merge, a filha fica apagada no grupo enquanto estiver aberta ou o merge estiver no período visível, e também no menu "merged sessions".
+- **Subagente do Claude Code:** também ganha uma linha, como se fosse uma sessão criada por aquela em que roda (`withSubagents`), mas clicar nele abre o terminal dela. Não tem branch nem merge. Fica só na memória e some quando o turno acaba sem nenhum trabalhando.
+- **Altura das linhas:** `roomy`, `dense` (só com grupos) ou `compact`, a primeira em que tudo cabe. A última rola.
+- **Grupo com uma sessão aberta:** as linhas saem da tela, então o `GroupTree` redesenha quem criou quem entre as pontas e os nomes.
 - **Período visível:** 2, 8 ou 24 horas, escolhido nas configurações. Uma sessão mais antiga começa na borda esquerda.
 - **Nova sessão:** o usuário escreve o pedido, que é opcional, e escolhe o agente e onde a sessão trabalha. A última escolha fica gravada para a próxima. A primeira linha do pedido dá nome à sessão. Nada abre antes de ele clicar em "Start session". A lista de agentes vem do Rust.
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
@@ -211,6 +214,8 @@ Detalhes vistos no Claude Code 2.1.358:
 - Perguntas (`AskUserQuestion`) e planos (`ExitPlanMode`) também disparam `PermissionRequest`.
 - Nenhum hook avisa que a permissão foi aceita: o `PostToolUse` só vem quando a ferramenta termina, o que pode levar minutos. Por isso, Enter ou o número de uma opção no terminal já volta a sessão para `Working`. Perguntas têm várias etapas e esperam o `PostToolUse`.
 - Negar uma permissão dispara `Interrupt`.
+- `SubagentStart` traz o ID e o tipo do subagente, mas não o nome. O nome vem do `PreToolUse` da ferramenta `Agent`, e o `PostToolUse` dela confirma qual é qual. Um `SubagentStart` sem essa chamada é do próprio Claude Code e não aparece.
+- Um subagente interrompido não dispara `SubagentStop`. O próximo `Stop` diz quais ainda rodam, e os outros contam como encerrados (`domain/subagents.rs`).
 - Um subagente pode pedir permissão a qualquer momento. A sessão fica em `NeedsYou` enquanto houver algum pedido aberto.
 - `/clear` troca o ID da conversa, e o Boughs salva o novo.
 
@@ -259,7 +264,10 @@ Ficam fora do repositório do usuário, para não sujá-lo. Encerrar a sessão n
 - Se o usuário escolher uma subpasta, vale a raiz do repositório.
 - Apagar um worktree não apaga a branch, e retomar a sessão cria a pasta de novo. O Boughs não apaga se a sessão estiver aberta, se houver mudanças sem commit ou se a pasta não estiver na branch da sessão. Só se perdem os arquivos que o git ignora.
 - O Boughs recusa repositórios sem commits e HEAD fora de uma branch.
-- **Pasta sem git:** é aceita, e a sessão roda direto nela, com `worktree` vazio. Não há escolha de cópia, diff nem merge, e a sessão não cria outras, porque as filhas precisam de uma branch para partir e voltar. A tela avisa antes de começar. O Boughs não roda `git init` pelo usuário.
+- **Pasta sem git:** ao iniciar ou retomar uma sessão nela, o Boughs roda `git init` e faz um primeiro commit com o que houver, porque cópias, diff, merge e sessões filhas precisam de uma branch para partir e voltar. A tela de nova sessão avisa antes de começar. Nada vai para um remoto.
+  - Ficam fora do commit o que o `.gitignore` do projeto ignora, dependências e segredos comuns, como `node_modules` e `.env`. Essa lista vai em `.git/info/exclude`, para não criar um arquivo no projeto.
+  - O git pode escrever o caminho de outro jeito (`C:/` no lugar de `C:\`), então as sessões e o projeto mudam de caminho juntos (`move_project`).
+  - O Boughs não faz isso na pasta do usuário, nas que o sistema cria nela (como Documentos), em uma pasta que tenha outros repositórios dentro, nem se o commit passar de 1 GB. Nesses casos, sem o git instalado ou se algo falhar, a pasta fica como estava e a sessão roda direto nela, sem cópia, diff, merge nem filhas.
 - Só conta como pasta sem git a que não tem `.git` nela nem acima. Se o `.git` existe e o git recusa o repositório, o erro aparece: a sessão nunca perde o isolamento em silêncio.
 - Se a pasta virar um repositório depois, as sessões novas podem ter worktree e as antigas continuam direto nela.
 
@@ -306,8 +314,8 @@ Uma sessão pode criar outras, acompanhar e juntar o trabalho delas. O modelo é
 | `read_session` | status, relatório, última mensagem e arquivos mudados | não |
 | `send_message` | responde, corrige ou dá mais trabalho; com `interrupt`, para o que a filha está fazendo; reabre uma encerrada | sim |
 | `deny_permission` | nega o que a filha pediu ao usuário, com um motivo | sim |
-| `merge_session` | faz o merge na branch da orquestradora e encerra a sessão | sim |
-| `close_session` | encerra sem merge, junto com as que ela criou | sim |
+| `merge_session` | faz o merge na branch da orquestradora; a sessão continua aberta | sim |
+| `close_session` | encerra e tira da linha do tempo, junto com as que ela criou; branch e worktree ficam | sim |
 | `create_task`, `list_tasks`, `remove_task` | plano de tarefas, em que uma pode depender de outras | não |
 
 | Ferramenta da filha | O que faz | Pede permissão |
@@ -316,6 +324,8 @@ Uma sessão pode criar outras, acompanhar e juntar o trabalho delas. O modelo é
 | `ask_orchestrator` | pergunta à orquestradora; a resposta chega como mensagem | não |
 
 - **Quem recebe:** toda sessão que o usuário cria, se a opção estiver ligada nas configurações. As filhas também podem criar outras, até o número de níveis escolhido, de 1 a 4. Cada sessão só alcança as que criou.
+- **No lugar dos subagentes:** quando uma sessão que pode criar outras chama a ferramenta `Agent` para um trabalho geral, o hook `PreToolUse` nega e manda usar `create_session`. Um subagente do Claude Code não tem terminal nem worktree, e o usuário não poderia abri-lo. Os que só pesquisam, como o `Explore`, e os que o usuário criou continuam funcionando.
+- **Até quando ficam:** a filha continua aberta depois do relatório e do merge, para o usuário olhar e conversar. A orquestradora só chama `close_session` quando ele pede, e um trabalho novo ganha uma sessão nova. Se a filha voltar a trabalhar depois do merge, pode ter outro.
 - **Branches:** a filha parte da branch da orquestradora e volta para ela, na pasta em que ela trabalha. Se é um worktree, o usuário revisa e faz um merge só, o da orquestradora. Se é a pasta do projeto, o `merge_session` muda a pasta dele, sempre com permissão. Mudanças sem commit dele barram o merge, e a orquestradora é instruída a perguntar em vez de fazer commit ou descartar. A orquestradora não pode passar pelo merge enquanto uma filha trabalha.
 - **Permissão:** o hook `PreToolUse` responde `ask`, para o Claude perguntar até no modo automático. Se o usuário escolher não ser mais perguntado, o Claude grava a regra em `.claude/settings.local.json` do repositório, e o Boughs a respeita. Uma regra `ask` em `--settings` não serve, porque venceria essa escolha.
 - **Fim do trabalho:** é o `report_done`, não o fim do turno. O `Stop` traz em `background_tasks` o que ainda roda, e sem o relatório o merge é recusado enquanto houver algo ali. O relatório chega à orquestradora quando o turno da filha acaba. Se ela esquecer, o hook `Stop` segura o fim do turno uma vez e a lembra.
