@@ -56,3 +56,5 @@ libc = "0.2.192"
 
 [target."cfg(windows)".dependencies]
 tauri-plugin-single-instance = "2"
+tauri-winrt-notification = "0.8.1"
+windows-registry = "0.101.0"

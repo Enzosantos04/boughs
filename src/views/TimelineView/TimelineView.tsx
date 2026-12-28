@@ -18,6 +18,7 @@ import { useProject } from "../../hooks/useProject";
 import { useRemoveSession } from "../../hooks/useRemoveSession";
 import { useRestoreSession } from "../../hooks/useRestoreSession";
 import { useResumeSession } from "../../hooks/useResumeSession";
+import { useSessionOnScreen } from "../../hooks/useSessionOnScreen";
 import { useSessions } from "../../hooks/useSessions";
 import { useShortcut } from "../../hooks/useShortcut";
 import { errorMessage } from "../../format";
@@ -56,6 +57,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
   const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
   const unmerged = sessions.filter(({ mergedAt }) => !mergedAt);
   const active = sessions.find(({ id }) => id === openSession?.id);
+  useSessionOnScreen(active?.id ?? null);
   const inPanel = sessions.find(({ id }) => id === shown?.id);
   const error =
     sessionsError ??

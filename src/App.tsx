@@ -3,6 +3,7 @@ import { ActiveSessionProvider } from "./context/ActiveSessionContext";
 import { ProjectProvider, useProjectSelection } from "./context/ProjectContext";
 import { SettingsProvider, useSettingsScreen } from "./context/SettingsContext";
 import { useAttachTerminals } from "./hooks/useAttachTerminals";
+import { useOpenFromNotification } from "./hooks/useOpenFromNotification";
 import { useProjects } from "./hooks/useProjects";
 import { useSessions, useSessionUpdates } from "./hooks/useSessions";
 import { useSettings } from "./hooks/useSettings";
@@ -29,6 +30,7 @@ function Screens() {
   useSessionUpdates();
   useAttachTerminals();
   useUsageUpdates();
+  useOpenFromNotification();
   const { language } = useSettings();
   const { isOpen, openSettings, closeSettings } = useSettingsScreen();
   useShortcut(",", openSettings);
