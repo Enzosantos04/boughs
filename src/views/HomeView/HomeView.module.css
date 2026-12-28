@@ -82,7 +82,18 @@
   font-weight: 600;
 }
 
+/* Where the dragged project lands. */
+.slot {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border: 1px dashed var(--color-line);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
 .list {
+  position: relative;
   padding: 0;
   list-style: none;
 }

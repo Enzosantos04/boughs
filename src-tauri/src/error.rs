@@ -8,6 +8,12 @@ pub enum AppError {
     InvalidDirectory(String),
     #[error("{0} is not available yet")]
     AgentUnavailable(&'static str),
+    #[error("Project not found")]
+    ProjectNotFound,
+    #[error("The project has open sessions: {0}")]
+    ProjectInUse(usize),
+    #[error("The sessions are taking too long to end. The project was not removed. Try again.")]
+    SessionsNotEnded,
     #[error("Session not found")]
     SessionNotFound,
     #[error("The session has already ended")]
