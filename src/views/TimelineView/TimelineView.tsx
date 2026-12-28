@@ -20,7 +20,7 @@ import { useRestoreSession } from "../../hooks/useRestoreSession";
 import { useResumeSession } from "../../hooks/useResumeSession";
 import { useSessions } from "../../hooks/useSessions";
 import { useShortcut } from "../../hooks/useShortcut";
-import { errorMessage } from "../../format";
+import { errorMessage, sessionTitle } from "../../format";
 import { text } from "../../i18n";
 import { shortcutLabels } from "../../platform";
 import styles from "./TimelineView.module.css";
@@ -147,7 +147,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
       {removeSession.isSuccess && (
         <RemovedNotice
           key={removeSession.variables.id}
-          session={removeSession.variables}
+          message={text.removed(sessionTitle(removeSession.variables))}
           onUndo={() => {
             restoreSession.mutate(removeSession.variables.id);
             removeSession.reset();
