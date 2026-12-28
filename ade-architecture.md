@@ -101,6 +101,7 @@ src-tauri/src/
     settings_controller.rs    ler e salvar as configurações
     worktree_controller.rs    ver o espaço dos worktrees e apagar
     update_controller.rs      procurar e instalar a versão nova
+    notification_controller.rs  mostrar os avisos, abrir a sessão com o clique
     usage_controller.rs       uso dos planos do Claude e do Codex
     dto.rs
   services/
@@ -132,6 +133,7 @@ src-tauri/src/
     project.rs                Project, RecentProject, SuggestedProject e a ordem da lista
     settings.rs               Settings e os valores padrão
     notification.rs           Notification e os textos dos avisos
+    round.rs                  diz quando o trabalho de uma sessão acabou, uma vez por rodada
     orchestration.rs          ToolCall, News, Task e o que precisa de permissão
     mailbox.rs                mensagens que esperam a vez e o que o usuário deixou digitado
   infra/
@@ -147,6 +149,7 @@ src-tauri/src/
     executables.rs            localiza `claude` e `git` e confere a versão
     installer.rs              instala e atualiza o Claude Code
     hook_server.rs            recebe os avisos do Claude Code e as chamadas MCP
+    toast.rs                  os avisos do Windows, com a logo e o nome do Boughs
     mcp.rs                    o protocolo MCP, as ferramentas e as instruções para o agente
 ```
 
@@ -300,7 +303,17 @@ No Windows, o npm põe no PATH um script, `claude.cmd`. Ele rodaria no `cmd`, qu
 
 ### 11. Avisos do sistema
 
-Saem do Rust, para funcionar com a janela minimizada, e só quando a janela não está em foco. O usuário escolhe quais quer: sessão que precisa dele ou falhou, sessão que terminou e uso acima de 80%. O de uso aparece uma vez por período.
+Saem do Rust, para funcionar com a janela minimizada. O usuário escolhe quais quer: sessão que precisa dele ou falhou, trabalho que terminou e uso acima de 80%. O de uso aparece uma vez por período.
+
+- **Trabalho que terminou:** nunca, quando tudo terminar (o padrão) ou também a cada subagente. Subagente, aqui, é a sessão que outra criou.
+- **Rodada:** começa quando a sessão trabalha e acaba no aviso, então cada rodada avisa uma vez só. A sessão principal terminou quando o turno acabou sem erro, nada dela roda em segundo plano, nenhuma filha trabalha e não há mensagem na fila. A novidade de uma filha conta como mensagem desde que sai, antes de entrar na fila. Sem isso, o aviso sairia cedo demais, logo antes de a orquestradora acordar.
+- **Quando conferir:** a cada passo que pode ser o último: um hook, uma filha que fechou ou uma mensagem que deixou a fila.
+- **Quantos subagentes:** os que trabalharam na rodada, em qualquer nível, mesmo que tenham falhado ou fechado. Se um deles ainda espera uma resposta, o aviso só diz que a sessão terminou.
+- **Servidor em segundo plano:** enquanto a sessão principal deixar um rodando, ela não conta como terminada. O Claude Code não diz se a tarefa é um servidor ou um teste.
+- **Com a janela em foco:** só avisa sobre uma sessão que não está na tela. Quem conta qual está é a interface, com `set_session_on_screen`.
+- **Clique:** traz a janela para a frente e abre a sessão.
+- **Windows:** o plugin de avisos do Tauri ignora a logo, então `infra/toast.rs` usa direto a biblioteca que ele usa. O nome e o ícone vêm do atalho que o instalador cria. Rodando do código-fonte não há atalho, e o Boughs registra um identificador só para isso, em `HKCU\Software\Classes\AppUserModelId\dev.boughs.desktop.source`.
+- **macOS e Linux:** pelo plugin. O macOS mostra sempre o ícone do app; no Linux, a logo vai com o aviso.
 
 ### 12. Login
 

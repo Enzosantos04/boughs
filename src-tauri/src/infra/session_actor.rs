@@ -37,6 +37,14 @@ pub struct SessionHandle {
 }
 
 impl SessionHandle {
+    /// Of no process.
+    #[cfg(test)]
+    pub fn detached() -> Self {
+        Self {
+            commands: mpsc::unbounded_channel().0,
+        }
+    }
+
     pub fn write(&self, data: Vec<u8>) -> Result<(), AppError> {
         self.send(SessionCommand::Write(data))
     }

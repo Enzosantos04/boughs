@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import type { Program } from "../../api/programs";
-import type { Language, Settings, TimelineRange } from "../../api/settings";
+import type { FinishedNotices, Language, Settings, TimelineRange } from "../../api/settings";
 import type { Usage } from "../../api/usage";
 import claudeIcon from "../../assets/claude.svg";
 import codexIcon from "../../assets/codex.svg";
@@ -31,6 +31,7 @@ const LANGUAGES: { value: Language; label: string }[] = [
   { value: "english", label: "English" },
   { value: "portuguese", label: "Português" },
 ];
+const FINISHED_NOTICES: FinishedNotices[] = ["never", "allDone", "eachSubagent"];
 const RANGES: TimelineRange[] = ["twoHours", "eightHours", "oneDay"];
 const LEVELS = ["1", "2", "3", "4"];
 
@@ -39,7 +40,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
   const saveSettings = useSaveSettings();
   const { data: version } = useAppVersion();
   const change = (changes: Partial<Settings>) => saveSettings.mutate({ ...settings, ...changes });
-  const toggle = (name: "notifyNeedsYou" | "notifyFinished" | "notifyUsage" | "showUsage") => (
+  const toggle = (name: "notifyNeedsYou" | "notifyUsage" | "showUsage") => (
     <Row label={text[name]}>
       <Switch
         label={text[name]}
@@ -126,7 +127,17 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
             </Section>
             <Section title={text.notifications}>
               {toggle("notifyNeedsYou")}
-              {toggle("notifyFinished")}
+              <Row label={text.finishedNotices} hint={text.finishedNoticesHint} isHintBelow>
+                <Segmented
+                  label={text.finishedNotices}
+                  options={FINISHED_NOTICES.map((value) => ({
+                    value,
+                    label: text.finishedNoticesOptions[value],
+                  }))}
+                  value={settings.finishedNotices}
+                  onChange={(finishedNotices) => change({ finishedNotices })}
+                />
+              </Row>
               {toggle("notifyUsage")}
             </Section>
             <Section title={text.timeline}>
@@ -322,32 +333,41 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Row({
   label,
   hint,
+  isHintBelow = false,
   isPath = false,
   failed = false,
   children,
 }: {
   label: string;
   hint?: string | null;
+  /** Under the control too, with the whole width. */
+  isHintBelow?: boolean;
   isPath?: boolean;
   failed?: boolean;
   children?: ReactNode;
 }) {
+  const details = hint !== undefined && (
+    <p
+      className={styles.hint}
+      data-path={isPath || undefined}
+      data-failed={failed || undefined}
+      title={isPath ? (hint ?? undefined) : undefined}
+    >
+      {hint}
+    </p>
+  );
   return (
-    <div className={styles.row} data-hint={hint !== undefined || undefined}>
+    <div
+      className={styles.row}
+      data-hint={hint !== undefined || undefined}
+      data-hint-below={isHintBelow || undefined}
+    >
       <div className={styles.label}>
         {label}
-        {hint !== undefined && (
-          <p
-            className={styles.hint}
-            data-path={isPath || undefined}
-            data-failed={failed || undefined}
-            title={isPath ? (hint ?? undefined) : undefined}
-          >
-            {hint}
-          </p>
-        )}
+        {!isHintBelow && details}
       </div>
       {children}
+      {isHintBelow && details}
     </div>
   );
 }

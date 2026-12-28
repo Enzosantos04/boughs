@@ -11,3 +11,5 @@ pub mod mcp;
 pub mod pty;
 pub mod session_actor;
 pub mod status_line;
+#[cfg(windows)]
+pub mod toast;

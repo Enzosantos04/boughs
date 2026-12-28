@@ -21,6 +21,7 @@ use crate::{
         hook::{HookEvent, HookNotice, SessionReport, ToolUse},
         mailbox::{Draft, Mail, Mailbox},
         orchestration::{News, Reminder, ToolAccess, ToolRequest},
+        round::{Finished, Rounds, Standing},
         session::{
             Activity, Outcome, Session, SessionId, SessionOverview, SessionStatus, StatusChange,
             SubagentOverview, TerminalSize,
@@ -117,6 +118,12 @@ impl Running {
             || (self.owes_report && !self.tracker.background().is_empty())
     }
 
+    /// Whether its own work is not over yet.
+    fn goes_on(&self) -> bool {
+        // Claude Code wakes a session when what it left in the background ends.
+        self.is_at_work() || (self.parent_id.is_none() && !self.tracker.background().is_empty())
+    }
+
     /// Whether a message can be typed in its terminal.
     fn takes_mail(&self) -> bool {
         // In a permission request, the Enter at the end would accept it.
@@ -127,6 +134,7 @@ impl Running {
 /// Something to save, in the order it happened.
 enum Update {
     Status(SessionId, StatusChange),
+    Finished(SessionId, Finished),
     Conversation(SessionId, Uuid),
     /// Lives only in memory, but the interface shows it.
     Activity,
@@ -142,17 +150,22 @@ struct Shared {
     unattached: Mutex<HashMap<SessionId, mpsc::Receiver<SessionEvent>>>,
     /// Locked after `running`, never before.
     mail: Mutex<HashMap<SessionId, Mailbox>>,
-    news: mpsc::UnboundedSender<(SessionId, News)>,
+    /// Locked after `running`, never before.
+    rounds: Mutex<Rounds>,
+    news: mpsc::UnboundedSender<NewsOfChild>,
     updates: mpsc::UnboundedSender<Update>,
     changed: watch::Sender<()>,
 }
+
+/// The session to tell, the one that it started and what happened to that one.
+type NewsOfChild = (SessionId, SessionId, News);
 
 /// What the orchestration service has to deal with.
 pub struct Inbox {
     /// What the sessions ask through the tools of Boughs.
     pub calls: mpsc::Receiver<ToolRequest>,
-    /// About the sessions that others started.
-    pub news: mpsc::UnboundedReceiver<(SessionId, News)>,
+    /// About the sessions that others started. After each one, call `told`.
+    pub news: mpsc::UnboundedReceiver<NewsOfChild>,
 }
 
 pub struct SessionService {
@@ -184,6 +197,7 @@ impl SessionService {
             running: Mutex::default(),
             unattached: Mutex::default(),
             mail: Mutex::default(),
+            rounds: Mutex::default(),
             news: news_tx,
             updates: updates_tx,
             changed: watch::Sender::new(()),
@@ -841,6 +855,11 @@ impl SessionService {
         self.shared.post(id, mail);
     }
 
+    /// The news for this session became a message, or there was nothing to say.
+    pub fn told(&self, id: SessionId) {
+        self.shared.told(id);
+    }
+
     pub fn resize(&self, id: SessionId, size: TerminalSize) -> Result<(), AppError> {
         self.handle(id)?.resize(size)
     }
@@ -998,9 +1017,49 @@ impl Shared {
         self.mail.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn rounds(&self) -> MutexGuard<'_, Rounds> {
+        self.rounds.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn post(&self, id: SessionId, mail: Mail) {
         self.mail().entry(id).or_default().add(mail);
         self.changed.send_replace(());
+    }
+
+    /// Sends news to the session that started this one, which gets a message soon.
+    fn send_news(&self, parent: SessionId, id: SessionId, news: News) {
+        // Locked first, so that the message cannot arrive before it is expected.
+        let mut mail = self.mail();
+        if self.news.send((parent, id, news)).is_ok() {
+            mail.entry(parent).or_default().expect();
+        }
+    }
+
+    fn told(&self, id: SessionId) {
+        let running = self.running();
+        if let Some(mailbox) = self.mail().get_mut(&id) {
+            mailbox.arrived();
+        }
+        self.settle(&running);
+    }
+
+    /// Finds the work that is over, to tell the user. Called after everything that
+    /// may be the last step of a round.
+    fn settle(&self, running: &HashMap<SessionId, Running>) {
+        let standing = |(id, session): (&SessionId, &Running)| {
+            let standing = Standing {
+                parent_id: session.parent_id,
+                // One that is being closed has nothing more to tell.
+                is_done: session.tracker.status() == SessionStatus::Done && !session.is_dismissed,
+                goes_on: session.goes_on() || self.has_mail(*id) || self.has_busy(running, *id),
+                is_asking: session.is_asking,
+            };
+            (*id, standing)
+        };
+        let open = running.iter().map(standing).collect();
+        for (id, finished) in self.rounds().settle(&open) {
+            let _ = self.updates.send(Update::Finished(id, finished));
+        }
     }
 
     fn has_mail(&self, id: SessionId) -> bool {
@@ -1049,6 +1108,23 @@ impl Shared {
         was_open
     }
 
+    /// The process of a session is gone.
+    fn close(&self, id: SessionId) {
+        let mut running = self.running();
+        if let Some(session) = running.remove(&id)
+            && let Some(parent) = session.parent_id
+            && !session.is_dismissed
+        {
+            let news = if session.has_report {
+                News::Reported
+            } else {
+                News::Ended
+            };
+            self.send_news(parent, id, news);
+        }
+        self.settle(&running);
+    }
+
     /// Does nothing if the session has already ended.
     fn update(&self, id: SessionId, apply: impl FnOnce(&mut Running)) {
         let mut running = self.running();
@@ -1071,11 +1147,18 @@ impl Shared {
         } else {
             Update::Status(id, StatusChange::now(status))
         });
+        let parent = session.parent_id;
+        if status.is_busy() {
+            let above = |id| running.get(&id).and_then(|session| session.parent_id);
+            self.rounds().work(id, above);
+        }
         if status != before
+            && let Some(parent) = parent
             && let Some(news) = self.news_of(&mut running, id)
         {
-            let _ = self.news.send((id, news));
+            self.send_news(parent, id, news);
         }
+        self.settle(&running);
     }
 
     /// What the session that started this one has to know now that its turn ended.
@@ -1130,6 +1213,8 @@ impl Shared {
             }
         }
         mail.retain(|_, mailbox| !mailbox.is_empty());
+        drop(mail);
+        self.settle(&running);
     }
 
     fn follow_conversation(&self, id: SessionId, conversation_id: Uuid) {
@@ -1215,22 +1300,23 @@ async fn tell_if_waiting(shared: Arc<Shared>, id: SessionId) {
     let request = || {
         let running = shared.running();
         let session = running.get(&id)?;
-        session.parent_id?;
+        let parent = session.parent_id?;
         let number = session.tracker.request()?;
         let tool = session.tracker.activity()?;
         let detail = tool.detail("").unwrap_or_default();
         Some((
+            parent,
             number,
             format!("{} {detail}", tool.name).trim_end().to_string(),
         ))
     };
     let mut current = request();
-    while let Some((number, text)) = current {
+    while let Some((parent, number, text)) = current {
         sleep(USER_TIMEOUT).await;
         current = request();
-        if current.as_ref().is_some_and(|(now, _)| *now == number) {
+        if current.as_ref().is_some_and(|(_, now, _)| *now == number) {
             let request = Some(text);
-            let _ = shared.news.send((id, News::NeedsUser { request, number }));
+            shared.send_news(parent, id, News::NeedsUser { request, number });
             return;
         }
     }
@@ -1240,12 +1326,13 @@ async fn tell_if_waiting(shared: Arc<Shared>, id: SessionId) {
 /// question or its hooks do not work.
 async fn tell_if_not_started(shared: Arc<Shared>, id: SessionId) {
     sleep(START_TIMEOUT).await;
-    let status = shared
+    let parent = shared
         .running()
         .get(&id)
-        .map(|session| session.tracker.status());
-    if status == Some(SessionStatus::Starting) {
-        let _ = shared.news.send((id, News::NotStarted));
+        .filter(|session| session.tracker.status() == SessionStatus::Starting)
+        .and_then(|session| session.parent_id);
+    if let Some(parent) = parent {
+        shared.send_news(parent, id, News::NotStarted);
     }
 }
 
@@ -1261,13 +1348,16 @@ async fn save(
                 if change.status == SessionStatus::NeedsYou {
                     tokio::spawn(tell_if_waiting(shared.clone(), id));
                 }
-                // One that waits for its sessions has not finished yet.
-                let is_waiting = change.status == SessionStatus::Done
-                    && (shared.has_busy_children(id) || shared.has_mail(id));
-                if !is_waiting && let Ok(Some(session)) = shared.repository.find(id).await {
+                if let Ok(Some(session)) = shared.repository.find(id).await {
                     notifications.session_changed(&session, change.status).await;
                 }
                 shared.repository.change_status(id, change).await
+            }
+            Update::Finished(id, finished) => {
+                if let Ok(Some(session)) = shared.repository.find(id).await {
+                    notifications.session_finished(&session, finished).await;
+                }
+                Ok(())
             }
             Update::Conversation(id, conversation_id) => {
                 shared
@@ -1294,18 +1384,7 @@ async fn relay(
             let stopped = StatusChange::now(SessionStatus::Stopped);
             // If the write fails, `list` still shows the right status and the next startup fixes the database.
             let _ = shared.repository.change_status(id, stopped).await;
-            let ended = shared.running().remove(&id);
-            if let Some(session) = ended
-                && session.parent_id.is_some()
-                && !session.is_dismissed
-            {
-                let news = if session.has_report {
-                    News::Reported
-                } else {
-                    News::Ended
-                };
-                let _ = shared.news.send((id, news));
-            }
+            shared.close(id);
             shared.changed.send_replace(());
         }
         // If nobody is listening anymore, keep reading so the process does not block on writes.
@@ -1509,6 +1588,279 @@ mod tests {
         let (id, _events) = open_fake(&sessions, "/code/app", None).await;
         let ended = sessions.end(&[id], Duration::from_millis(100)).await;
         assert!(matches!(ended, Err(AppError::SessionsNotEnded)));
+    }
+
+    /// Sessions without a process, which change only with what the test says.
+    struct Sessions {
+        shared: Shared,
+        updates: mpsc::UnboundedReceiver<Update>,
+        news: mpsc::UnboundedReceiver<NewsOfChild>,
+        _data: TempDir,
+    }
+
+    impl Sessions {
+        async fn new() -> Self {
+            let data = TempDir::new().unwrap();
+            let pool = database::open(&data.path().join("boughs.db")).await;
+            let (updates_tx, updates) = mpsc::unbounded_channel();
+            let (news_tx, news) = mpsc::unbounded_channel();
+            let shared = Shared {
+                repository: SessionRepository::new(pool.unwrap()),
+                hooks: HookServer::start().await.unwrap().0,
+                running: Mutex::default(),
+                unattached: Mutex::default(),
+                mail: Mutex::default(),
+                rounds: Mutex::default(),
+                news: news_tx,
+                updates: updates_tx,
+                changed: watch::Sender::new(()),
+            };
+            Self {
+                shared,
+                updates,
+                news,
+                _data: data,
+            }
+        }
+
+        fn open(&self, parent_id: Option<SessionId>) -> SessionId {
+            let id = SessionId::generate();
+            let session = Running {
+                handle: SessionHandle::detached(),
+                tracker: StatusTracker::default(),
+                conversation_id: Uuid::nil(),
+                parent_id,
+                draft: Draft::default(),
+                interrupted: false,
+                has_report: false,
+                is_asking: false,
+                owes_report: parent_id.is_some(),
+                reminder: Reminder::default(),
+                is_dismissed: false,
+                subagents: Subagents::default(),
+            };
+            self.shared.running().insert(id, session);
+            self.works(id);
+            id
+        }
+
+        fn hears(&self, id: SessionId, event: HookEvent) {
+            let notice = HookNotice {
+                conversation_id: Uuid::nil(),
+                agent_id: None,
+                event,
+            };
+            self.shared.update(id, |session| session.apply(notice));
+        }
+
+        fn works(&self, id: SessionId) {
+            self.hears(id, HookEvent::PromptSubmitted);
+        }
+
+        fn ends_turn(&self, id: SessionId) {
+            self.ends_turn_with(id, &[]);
+        }
+
+        fn ends_turn_with(&self, id: SessionId, background: &[&str]) {
+            let background = background.iter().map(|text| text.to_string()).collect();
+            self.hears(
+                id,
+                HookEvent::TurnFinished {
+                    message: None,
+                    background,
+                    subagents: Vec::new(),
+                },
+            );
+        }
+
+        fn reports(&self, id: SessionId) {
+            self.shared.update(id, |session| {
+                session.has_report = true;
+                session.owes_report = false;
+            });
+            self.ends_turn(id);
+        }
+
+        /// What the orchestration service does with the news. The sessions that
+        /// can take the messages do it.
+        fn delivers_news(&mut self) {
+            while let Ok((parent, _, _)) = self.news.try_recv() {
+                let mail = Mail {
+                    text: "news".into(),
+                    request: None,
+                };
+                self.shared.post(parent, mail);
+                self.shared.told(parent);
+            }
+            let mut typed = Vec::new();
+            for (id, session) in self.shared.running().iter() {
+                if let Some(mailbox) = self.shared.mail().get_mut(id)
+                    && session.takes_mail()
+                    && mailbox.next(session.tracker.prompts()).is_some()
+                {
+                    typed.push(*id);
+                }
+            }
+            typed.into_iter().for_each(|id| self.works(id));
+        }
+
+        /// What the user could be told since the last call.
+        fn finished(&mut self) -> Vec<(SessionId, Finished)> {
+            let mut finished = Vec::new();
+            while let Ok(update) = self.updates.try_recv() {
+                if let Update::Finished(id, what) = update {
+                    finished.push((id, what));
+                }
+            }
+            finished
+        }
+    }
+
+    fn main_with(subagents: usize) -> Finished {
+        Finished::Main { subagents }
+    }
+
+    fn subagent_with(remaining: usize) -> Finished {
+        Finished::Subagent { remaining }
+    }
+
+    #[tokio::test]
+    async fn a_session_alone_finishes_once_per_round() {
+        let mut sessions = Sessions::new().await;
+        let id = sessions.open(None);
+        assert_eq!(sessions.finished(), []);
+        sessions.ends_turn(id);
+        assert_eq!(sessions.finished(), [(id, main_with(0))]);
+        sessions.ends_turn(id);
+        sessions.shared.told(id);
+        assert_eq!(sessions.finished(), []);
+        sessions.works(id);
+        sessions.ends_turn(id);
+        assert_eq!(sessions.finished(), [(id, main_with(0))]);
+    }
+
+    #[tokio::test]
+    async fn the_last_subagent_finishes_after_the_main_session() {
+        let mut sessions = Sessions::new().await;
+        let main = sessions.open(None);
+        let [a, b] = [(); 2].map(|()| sessions.open(Some(main)));
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), []);
+
+        sessions.reports(a);
+        assert_eq!(sessions.finished(), [(a, subagent_with(1))]);
+        sessions.delivers_news();
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), []);
+
+        sessions.reports(b);
+        // The report is still on its way, so the main session has more to do.
+        assert_eq!(sessions.finished(), [(b, subagent_with(0))]);
+        sessions.delivers_news();
+        assert_eq!(sessions.finished(), []);
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), [(main, main_with(2))]);
+
+        // The next round has no subagents.
+        sessions.works(main);
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), [(main, main_with(0))]);
+    }
+
+    #[tokio::test]
+    async fn the_last_subagent_finishes_before_the_main_session() {
+        let mut sessions = Sessions::new().await;
+        let main = sessions.open(None);
+        let child = sessions.open(Some(main));
+        sessions.reports(child);
+        assert_eq!(sessions.finished(), [(child, subagent_with(0))]);
+        // It ends its turn with the report in the queue, and works again.
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), []);
+        sessions.delivers_news();
+        assert_eq!(sessions.finished(), []);
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), [(main, main_with(1))]);
+    }
+
+    #[tokio::test]
+    async fn a_background_task_holds_the_end() {
+        let mut sessions = Sessions::new().await;
+        let main = sessions.open(None);
+        let child = sessions.open(Some(main));
+        sessions.ends_turn_with(child, &["npm test"]);
+        assert_eq!(sessions.finished(), []);
+        sessions.delivers_news();
+        sessions.reports(child);
+        assert_eq!(sessions.finished(), [(child, subagent_with(0))]);
+        sessions.ends_turn(main);
+        sessions.delivers_news();
+        sessions.ends_turn_with(main, &["npm test"]);
+        assert_eq!(sessions.finished(), []);
+        // Claude Code goes on by itself, and may not say that it started again.
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), [(main, main_with(1))]);
+    }
+
+    #[tokio::test]
+    async fn a_subagent_that_closes_without_news_ends_the_wait() {
+        let mut sessions = Sessions::new().await;
+        let main = sessions.open(None);
+        let child = sessions.open(Some(main));
+        assert!(sessions.shared.dismiss(child));
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), []);
+        sessions.shared.close(child);
+        assert_eq!(sessions.finished(), [(main, main_with(1))]);
+    }
+
+    #[tokio::test]
+    async fn a_subagent_that_asks_or_waits_for_its_own_has_not_finished() {
+        let mut sessions = Sessions::new().await;
+        let main = sessions.open(None);
+        let child = sessions.open(Some(main));
+        let grandchild = sessions.open(Some(child));
+        sessions.ends_turn(child);
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), []);
+        sessions.reports(grandchild);
+        assert_eq!(sessions.finished(), [(grandchild, subagent_with(1))]);
+        sessions.delivers_news();
+
+        sessions
+            .shared
+            .update(child, |session| session.is_asking = true);
+        sessions.ends_turn(child);
+        // The main session leaves the question to the user.
+        assert_eq!(sessions.finished(), [(main, main_with(0))]);
+    }
+
+    #[tokio::test]
+    async fn removing_the_project_finishes_nothing() {
+        let mut sessions = Sessions::new().await;
+        let main = sessions.open(None);
+        let child = sessions.open(Some(main));
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), []);
+        sessions.shared.dismiss(main);
+        // The process of the subagent may be gone first.
+        sessions.shared.close(child);
+        sessions.shared.close(main);
+        assert_eq!(sessions.finished(), []);
+    }
+
+    #[tokio::test]
+    async fn a_failed_turn_does_not_finish_the_round() {
+        let mut sessions = Sessions::new().await;
+        let main = sessions.open(None);
+        let child = sessions.open(Some(main));
+        let reason = "overloaded".to_string();
+        sessions.hears(child, HookEvent::TurnFailed { reason });
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), []);
+        sessions.delivers_news();
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), [(main, main_with(1))]);
     }
 
     #[test]

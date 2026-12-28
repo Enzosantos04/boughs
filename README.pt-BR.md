@@ -143,6 +143,16 @@ Peça em qualquer sessão que você criar, por exemplo: "divida isso em três se
 
 Dá para desligar ou escolher menos níveis nas configurações.
 
+### Avisos
+
+O Boughs avisa pelo sistema quando:
+
+- Uma sessão precisa de você ou falha.
+- O trabalho termina: um aviso só, quando a sessão que você abriu e todas as que ela criou terminam. Você também pode pedir um a cada uma delas, ou nenhum. Uma sessão com algo ainda rodando em segundo plano, como um servidor, não conta como terminada.
+- O uso de um plano passa de 80%.
+
+Com o Boughs na sua frente, ele só avisa sobre sessões que não estão na tela. Clique em um aviso para abrir a sessão.
+
 ### Configurações
 
 Abra pela engrenagem ou com `Cmd+,`. Você escolhe o idioma, inglês ou português, os avisos, se as sessões podem criar outras, quanto tempo a linha do tempo mostra e se o uso aparece no rodapé. Também vê qual Claude Code e qual Git estão em uso e quanto espaço os worktrees ocupam.

@@ -149,6 +149,15 @@
   padding: 7px 0;
 }
 
+.row[data-hint-below] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.row[data-hint-below] > .hint {
+  flex-basis: 100%;
+}
+
 .install {
   padding: 2px 0 12px;
 }

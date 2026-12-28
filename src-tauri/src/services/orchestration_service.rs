@@ -40,9 +40,10 @@ pub async fn serve(sessions: Arc<SessionService>, tasks: TaskRepository, inbox: 
         }
     };
     let telling = async {
-        while let Some((id, news)) = news.recv().await {
+        while let Some((parent, id, news)) = news.recv().await {
             // Fails only if the session is gone, and then there is nobody to tell.
-            let _ = orchestrator.tell(id, news).await;
+            let _ = orchestrator.tell(parent, id, news).await;
+            orchestrator.sessions.told(parent);
         }
     };
     tokio::join!(answering, telling);
@@ -167,11 +168,8 @@ impl Orchestrator {
     }
 
     /// Wakes the session that started this one.
-    async fn tell(&self, id: SessionId, news: News) -> Result<(), AppError> {
+    async fn tell(&self, parent: SessionId, id: SessionId, news: News) -> Result<(), AppError> {
         let session = self.sessions.find(id).await?;
-        let Some(parent) = session.parent_id else {
-            return Ok(());
-        };
         let request = match news {
             News::NeedsUser { number, .. } => Some((id, number)),
             _ => None,

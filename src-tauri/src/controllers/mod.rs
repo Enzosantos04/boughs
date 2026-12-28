@@ -2,6 +2,7 @@ pub mod agent_controller;
 pub mod diff_controller;
 pub mod dto;
 pub mod file_controller;
+pub mod notification_controller;
 pub mod program_controller;
 pub mod project_controller;
 pub mod session_controller;
