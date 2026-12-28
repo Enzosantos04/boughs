@@ -32,7 +32,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Diff e merge.** Revise o que mudou, arquivo por arquivo. O trabalho de uma sessão com cópia própria vai para a sua branch com um merge pelo app. Se houver conflito, a sua pasta volta a ficar como estava.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
 - **Imagens no terminal.** Cole uma imagem, ou deixe o Claude Code ler uma, e ela aparece na própria conversa.
-- **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela.
+- **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela. Elas continuam abertas para você ver, até você pedir a ela que as feche.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
 - **Tudo no seu computador.** As sessões ficam em um arquivo SQLite local. O login é feito pelo Claude Code, e o Boughs nunca lê o seu token.
@@ -122,6 +122,7 @@ Alguns detalhes importantes:
 - Cada cópia ocupa espaço, quase todo do que é instalado e compilado nela: um projeto em Rust pode passar de vários gigabytes por cópia.
 - Mudanças sem commit na sua pasta não vão para uma cópia separada.
 - Arquivos ignorados pelo git, como `.env` e `node_modules`, também não são copiados.
+- Quando uma sessão pode criar outras, os subagentes gerais do Claude Code também viram sessões, com terminal e cópia próprios. Os que só pesquisam, como o Explore, continuam rodando dentro da sessão. Dá para desligar isso nas configurações.
 - O Boughs inicia o git em uma pasta sem ele, com um primeiro commit dos seus arquivos, que fica só no seu computador. Não faz isso na sua pasta de usuário, em outras como Documentos, em uma pasta com outros repositórios nem em uma com mais de 1 GB. Nelas não há cópia separada, diff nem merge, e uma sessão não cria outras.
 - Portas e bancos de dados são os mesmos para todas as sessões. Uma cópia separada só isola os arquivos.
 - Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
