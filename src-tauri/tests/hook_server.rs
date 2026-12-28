@@ -383,6 +383,38 @@ async fn asks_the_user_before_a_tool_that_changes_something() {
 }
 
 #[tokio::test]
+async fn sends_the_work_of_a_subagent_to_a_session() {
+    let (server, mut reports, _calls) = HookServer::start().await.unwrap();
+    let access = |starts_others| ToolAccess {
+        starts_others,
+        ..ToolAccess::default()
+    };
+    let to = server.open(SessionId::generate(), Some(access(true)));
+    let start = |kind: &str| {
+        let input = json!({ "subagent_type": kind, "prompt": "Fix it" });
+        body(
+            "PreToolUse",
+            json!({ "tool_name": "Agent", "tool_input": input }),
+        )
+    };
+    let denied = "\"permissionDecision\":\"deny\"";
+    let (_, answer) = send(&to.url, &to.token, &start("general-purpose")).await;
+    assert!(answer.contains(denied) && answer.contains("create_session"));
+    // It never ran, so the first notice is the one of the next.
+    let (_, answer) = send(&to.url, &to.token, &start("Explore")).await;
+    assert!(!answer.contains(denied), "{answer}");
+    let HookEvent::ToolStarted(tool) = next(&mut reports).await.1.event else {
+        panic!();
+    };
+    assert_eq!(tool.input["subagent_type"], "Explore");
+
+    // Without the tools, there is nothing else to use.
+    let other = server.open(SessionId::generate(), Some(access(false)));
+    let (_, answer) = send(&other.url, &other.token, &start("general-purpose")).await;
+    assert!(!answer.contains(denied), "{answer}");
+}
+
+#[tokio::test]
 async fn denies_what_a_session_asks_until_the_user_answers() {
     let (server, mut reports, _calls) = HookServer::start().await.unwrap();
     let access = ToolAccess {

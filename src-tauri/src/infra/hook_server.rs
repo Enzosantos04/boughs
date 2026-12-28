@@ -53,6 +53,13 @@ You have not called report_done, and the session that started this one waits for
 has ended, call it now. If you need something from that session, call ask_orchestrator. If the \
 user is talking to you or you are waiting for something, just end your turn again.";
 
+/// For the agent.
+const SESSION_INSTEAD: &str = "\
+In Boughs, a subagent that does work is a session of its own, which the user can open. This is not \
+an error: call create_session of the boughs tools now, once for each subagent, with the same \
+prompt. Each one works in its own worktree, so use paths relative to it, not to your folder. If \
+you only need to search or read, use the Explore subagent or do it yourself.";
+
 type Sessions = Arc<Mutex<HashMap<SessionId, Access>>>;
 /// What a session that another one started asks the user, and where to deny it.
 type Requests = Arc<Mutex<Vec<(ToolUse, oneshot::Sender<String>)>>>;
@@ -173,6 +180,15 @@ struct Payload {
     background_tasks: Value,
 }
 
+impl Payload {
+    fn tool(&self) -> ToolUse {
+        ToolUse {
+            name: self.tool_name.clone(),
+            input: self.tool_input.clone(),
+        }
+    }
+}
+
 /// Claude Code waits for the response, so it goes out as soon as the notice is queued.
 async fn receive_notice(
     State(inbox): State<Inbox>,
@@ -186,6 +202,22 @@ async fn receive_notice(
     let Ok(payload) = serde_json::from_slice::<Payload>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    if payload.hook_event_name == "PreToolUse"
+        && access
+            .tools
+            .as_ref()
+            .is_some_and(|tools| tools.starts_others)
+        && payload.tool().starts_worker()
+    {
+        // It does not run, so there is nothing to tell.
+        return json_response(&json!({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": SESSION_INSTEAD,
+            }
+        }));
+    }
     let forgot = payload.hook_event_name == "Stop"
         && running(&payload.background_tasks).is_empty()
         && access
@@ -200,10 +232,7 @@ async fn receive_notice(
     let denial = match &access.tools {
         Some(tools) if tools.is_child && payload.hook_event_name == "PermissionRequest" => {
             let (reply, denial) = oneshot::channel();
-            let tool = ToolUse {
-                name: payload.tool_name.clone(),
-                input: payload.tool_input.clone(),
-            };
+            let tool = payload.tool();
             let mut requests = lock(&access.requests);
             requests.retain(|(_, reply)| !reply.is_closed());
             requests.push((tool, reply));
@@ -319,13 +348,11 @@ fn notice(payload: Payload) -> Option<HookNotice> {
         "PreToolUse" => HookEvent::ToolStarted(tool),
         "PermissionRequest" => HookEvent::PermissionRequested(tool),
         "PostToolUse" | "PostToolUseFailure" => match payload.tool_response["agentId"].as_str() {
-            Some(id) if matches!(tool.name.as_str(), "Agent" | "Task") => {
-                HookEvent::SubagentLaunched {
-                    tool,
-                    id: id.to_string(),
-                    in_background: payload.tool_response["status"] == "async_launched",
-                }
-            }
+            Some(id) if tool.starts_subagent() => HookEvent::SubagentLaunched {
+                tool,
+                id: id.to_string(),
+                in_background: payload.tool_response["status"] == "async_launched",
+            },
             _ => HookEvent::ToolFinished(tool),
         },
         "SubagentStart" => HookEvent::SubagentStarted {

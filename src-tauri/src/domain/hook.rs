@@ -85,6 +85,19 @@ impl ToolUse {
         matches!(self.name.as_str(), "AskUserQuestion" | "ExitPlanMode")
     }
 
+    /// Starts an agent inside the session. The second name is from older versions.
+    pub fn starts_subagent(&self) -> bool {
+        matches!(self.name.as_str(), "Agent" | "Task")
+    }
+
+    /// Whether that agent would do work that a session of its own can do. The
+    /// others are for something specific, such as only searching.
+    pub fn starts_worker(&self) -> bool {
+        let kind = self.input["subagent_type"].as_str();
+        self.starts_subagent()
+            && kind.is_none_or(|kind| matches!(kind, "general-purpose" | "claude" | "fork"))
+    }
+
     /// Claude Code adds the answers to the input of a question.
     pub fn is_same_call(&self, other: &Self) -> bool {
         self.name == other.name && (self.is_question() || self.input == other.input)
@@ -119,6 +132,21 @@ mod tests {
             input,
         };
         tool.detail("/work/tree")
+    }
+
+    #[test]
+    fn tells_a_worker_from_other_subagents() {
+        let starts = |name: &str, input| {
+            let name = name.into();
+            ToolUse { name, input }.starts_worker()
+        };
+        assert!(starts("Agent", json!({ "prompt": "Fix it" })));
+        assert!(starts(
+            "Task",
+            json!({ "subagent_type": "general-purpose" })
+        ));
+        assert!(!starts("Agent", json!({ "subagent_type": "Explore" })));
+        assert!(!starts("Bash", json!({ "command": "ls" })));
     }
 
     #[test]

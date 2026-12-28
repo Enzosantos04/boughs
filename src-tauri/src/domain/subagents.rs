@@ -36,8 +36,8 @@ struct Call {
     tool: ToolUse,
 }
 
-/// The subagents of an open session. Keeps the ones that ended until others
-/// start with none at work.
+/// The subagents of an open session. The ones that ended stay until the turn
+/// ends with none at work: they have no terminal to go back to.
 #[derive(Default)]
 pub struct Subagents {
     calls: Vec<Call>,
@@ -54,7 +54,7 @@ impl Subagents {
         let caller = &notice.agent_id;
         match &notice.event {
             HookEvent::ToolStarted(tool) => {
-                if starts_subagent(tool) {
+                if tool.starts_subagent() {
                     self.calls.push(Call {
                         caller: caller.clone(),
                         tool: tool.clone(),
@@ -130,9 +130,6 @@ impl Subagents {
             return;
         };
         let Call { caller, tool } = self.calls.remove(index);
-        if !self.agents.iter().any(|agent| agent.status.is_busy()) {
-            self.agents.clear();
-        }
         self.agents.push(Subagent {
             id: id.clone(),
             parent_id: caller,
@@ -153,17 +150,15 @@ impl Subagents {
                 agent.activity = None;
             }
         }
+        if !self.agents.iter().any(|agent| agent.status.is_busy()) {
+            self.agents.clear();
+        }
     }
 
     fn find(&mut self, id: &Option<String>) -> Option<&mut Subagent> {
         let id = id.as_ref()?;
         self.agents.iter_mut().find(|agent| agent.id == *id)
     }
-}
-
-fn starts_subagent(tool: &ToolUse) -> bool {
-    // The second one is from older versions.
-    matches!(tool.name.as_str(), "Agent" | "Task")
 }
 
 fn name(tool: &ToolUse, or: &str) -> String {
@@ -297,18 +292,17 @@ mod tests {
     }
 
     #[test]
-    fn a_new_group_replaces_the_one_that_ended() {
+    fn they_leave_when_the_turn_ends_with_none_at_work() {
         let mut subagents = Subagents::default();
         start(&mut subagents, None, "a");
         start(&mut subagents, None, "b");
         apply(&mut subagents, Some("a"), HookEvent::SubagentFinished);
-        start(&mut subagents, None, "c");
-        assert_eq!(subagents.all().len(), 3);
-        for id in ["b", "c"] {
-            apply(&mut subagents, Some(id), HookEvent::SubagentFinished);
-        }
-        start(&mut subagents, None, "d");
-        assert_eq!(statuses(&subagents), [("d", SessionStatus::Working)]);
+        apply(&mut subagents, None, turn_finished(&["b"]));
+        assert_eq!(subagents.all().len(), 2);
+        apply(&mut subagents, Some("b"), HookEvent::SubagentFinished);
+        assert_eq!(subagents.all().len(), 2);
+        apply(&mut subagents, None, turn_finished(&[]));
+        assert!(subagents.all().is_empty());
     }
 
     #[test]
