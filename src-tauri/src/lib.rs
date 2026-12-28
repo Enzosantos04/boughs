@@ -6,9 +6,9 @@ pub mod repositories;
 pub mod services;
 
 use controllers::{
-    agent_controller, diff_controller, notification_controller, program_controller,
-    project_controller, session_controller, settings_controller, update_controller,
-    usage_controller, worktree_controller,
+    agent_controller, diff_controller, file_controller, notification_controller,
+    program_controller, project_controller, session_controller, settings_controller,
+    update_controller, usage_controller, worktree_controller,
 };
 use error::AppError;
 use infra::database;
@@ -18,8 +18,9 @@ use repositories::{
     usage_repository::UsageRepository,
 };
 use services::{
-    claude_service::ClaudeService, notification_service::NotificationService,
-    orchestration_service, project_service::ProjectService, session_service::SessionService,
+    claude_service::ClaudeService, file_service::FileService,
+    notification_service::NotificationService, orchestration_service,
+    project_service::ProjectService, session_service::SessionService,
     settings_service::SettingsService, usage_service::UsageService,
     worktree_service::WorktreeService,
 };
@@ -87,6 +88,11 @@ pub fn run() {
             diff_controller::get_diff,
             diff_controller::get_file_diff,
             diff_controller::merge_session,
+            file_controller::find_paths,
+            file_controller::read_path,
+            file_controller::read_image,
+            file_controller::open_path,
+            file_controller::reveal_path,
             usage_controller::get_claude_usage,
             usage_controller::get_codex_usage,
             notification_controller::set_session_on_screen,
@@ -156,6 +162,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(projects);
     app.manage(settings);
     app.manage(notifier);
+    app.manage(FileService::new(std::env::home_dir()));
 
     forward(app, sessions.changes(), SESSIONS_CHANGED);
     forward(app, usage.changes(), USAGE_CHANGED);

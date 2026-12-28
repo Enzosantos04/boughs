@@ -131,6 +131,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
               <SessionPanel
                 key={inPanel.id}
                 session={inPanel}
+                openPath={shown?.openPath ?? null}
                 removing={removeSession.isPending}
                 onRemove={() => removeSession.mutate(inPanel)}
               />
