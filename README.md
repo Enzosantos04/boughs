@@ -141,6 +141,16 @@ Ask for it in any session you start, such as "split this into three sessions". C
 
 You can turn this off or choose fewer levels in the settings.
 
+### Notifications
+
+Boughs tells you through the system when:
+
+- A session needs you or fails.
+- The work is done: once, when the session you started and all the ones it created finish. You can also ask for one at each of them, or none. A session with something still running in the background, such as a server, does not count as finished.
+- The usage of a plan goes over 80%.
+
+With Boughs in front of you, it only tells you about sessions that are not on the screen. Click a notification to open its session.
+
 ### Settings
 
 Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, whether sessions can start others, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
