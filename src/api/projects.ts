@@ -40,9 +40,24 @@ export function openProject(folder: string) {
   return invoke<Project>("open_project", { folder });
 }
 
-/** Most recently opened first. */
+/** In the order of the user. */
 export function listProjects() {
   return invoke<RecentProject[]>("list_projects");
+}
+
+/** Nothing is deleted from the disk. Fails if there are open sessions, unless it can end them. */
+export function removeProject(path: string, endSessions: boolean) {
+  return invoke<void>("remove_project", { path, endSessions });
+}
+
+/** Undoes `removeProject`: it goes back to where it was. */
+export function restoreProject(path: string) {
+  return invoke<void>("restore_project", { path });
+}
+
+/** Saves the order of the list. */
+export function reorderProjects(paths: string[]) {
+  return invoke<void>("reorder_projects", { paths });
 }
 
 /** For the first run. The last used first. */

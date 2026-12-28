@@ -85,7 +85,7 @@ mod tests {
 
         // As it was before the last migration, with something in it.
         for change in [
-            "INSERT INTO projects VALUES ('/code/app', '2026-01-01T00:00:00+00:00')",
+            "INSERT INTO projects (path, opened_at) VALUES ('/code/app', '2026-01-01T00:00:00+00:00')",
             "DROP TABLE settings",
             "DELETE FROM _sqlx_migrations WHERE version = 9",
         ] {

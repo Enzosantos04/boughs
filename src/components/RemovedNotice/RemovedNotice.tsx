@@ -1,6 +1,4 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import type { Session } from "../../api/sessions";
-import { sessionTitle } from "../../format";
 import { text } from "../../i18n";
 import { Button } from "../Button/Button";
 import styles from "./RemovedNotice.module.css";
@@ -8,13 +6,13 @@ import styles from "./RemovedNotice.module.css";
 const VISIBLE_MS = 10_000;
 
 interface RemovedNoticeProps {
-  session: Session;
+  message: string;
   onUndo: () => void;
   onExpire: () => void;
 }
 
 /** Offers to undo the removal for a while. */
-export function RemovedNotice({ session, onUndo, onExpire }: RemovedNoticeProps) {
+export function RemovedNotice({ message, onUndo, onExpire }: RemovedNoticeProps) {
   // Does not vanish from under the pointer.
   const [held, setHeld] = useState(false);
   const expire = useEffectEvent(onExpire);
@@ -31,7 +29,7 @@ export function RemovedNotice({ session, onUndo, onExpire }: RemovedNoticeProps)
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
     >
-      <span className={styles.message}>{text.removed(sessionTitle(session))}</span>
+      <span className={styles.message}>{message}</span>
       <Button className={styles.undo} onClick={onUndo}>
         {text.undo}
       </Button>

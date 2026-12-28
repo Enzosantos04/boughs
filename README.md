@@ -35,7 +35,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Clickable paths.** Open the files and folders that the terminal mentions in a panel, in their default app or in your file manager. Programs and scripts never run from a click.
 - **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch. They stay open for you to look at, until you ask it to close them.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
-- **Several projects.** Switch between repositories while sessions keep running in the others.
+- **Several projects.** Switch between repositories while sessions keep running in the others. Drag them into the order you want. Removing one from the list deletes nothing from your computer, and its history comes back if you open the folder again.
 - **Local by design.** Sessions are stored in a SQLite file on your computer. Claude Code handles sign-in, and Boughs never reads your token.
 
 ## Screens
@@ -177,6 +177,8 @@ Boughs never reads your credentials.
 | New session | `Cmd+N` | `Ctrl+Shift+N` |
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
 | Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
+| Move the selected project, on the home screen | `Option+Up`, `Option+Down` | `Alt+Up`, `Alt+Down` |
+| Remove the selected project from the list | `Fn+Delete` | `Delete` |
 | Open the settings | `Cmd+,` | `Ctrl+Shift+,` |
 | Paste text or an image in the terminal | `Cmd+V` | `Ctrl+V` on Windows, `Ctrl+Shift+V` on Linux |
 | Open a path of the terminal in the panel | `Cmd+Click` | `Ctrl+Click` |

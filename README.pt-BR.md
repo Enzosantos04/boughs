@@ -35,7 +35,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Caminhos clicáveis.** Abra os arquivos e as pastas que o terminal cita em um painel, no app padrão ou no gerenciador de arquivos. Um clique nunca roda programas nem scripts.
 - **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela. Elas continuam abertas para você ver, até você pedir a ela que as feche.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
-- **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
+- **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros. Arraste para deixar na ordem que quiser. Remover um da lista não apaga nada do seu computador, e o histórico volta se você abrir a pasta de novo.
 - **Tudo no seu computador.** As sessões ficam em um arquivo SQLite local. O login é feito pelo Claude Code, e o Boughs nunca lê o seu token.
 
 ## Telas
@@ -177,6 +177,8 @@ O Boughs nunca lê as suas credenciais.
 | Nova sessão | `Cmd+N` | `Ctrl+Shift+N` |
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
 | Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
+| Mover o projeto selecionado, na tela inicial | `Option+Seta para cima`, `Option+Seta para baixo` | `Alt+Seta para cima`, `Alt+Seta para baixo` |
+| Remover o projeto selecionado da lista | `Fn+Delete` | `Delete` |
 | Abrir as configurações | `Cmd+,` | `Ctrl+Shift+,` |
 | Colar texto ou uma imagem no terminal | `Cmd+V` | `Ctrl+V` no Windows, `Ctrl+Shift+V` no Linux |
 | Abrir um caminho do terminal no painel | `Cmd+Clique` | `Ctrl+Clique` |
