@@ -30,6 +30,11 @@ export interface ErrorDetails {
   MergeConflict: { base: string; files: string[] };
   WorktreeHasChanges: undefined;
   WorktreeOnOtherBranch: undefined;
+  PathMissing: string;
+  PathRefused: string;
+  PathUnreadable: string;
+  ProgramRefused: string;
+  NotAnImage: string;
   Git: string;
   Pty: string;
   Database: string;
