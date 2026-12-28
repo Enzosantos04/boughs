@@ -1,0 +1,67 @@
+.panel {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.panel:focus {
+  outline: none;
+}
+
+.header {
+  display: flex;
+  height: 48px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--color-grid);
+}
+
+.names {
+  min-width: 0;
+  flex: 1;
+  margin-right: var(--space-2);
+}
+
+.name,
+.path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: text;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Cut at the start: the end tells more about where it is. */
+.path {
+  color: var(--color-text-muted);
+  direction: rtl;
+  font: 11px/1.4 var(--font-mono);
+  text-align: left;
+}
+
+.note {
+  padding: 16px;
+  color: var(--color-text-muted);
+}
+
+.note.error {
+  color: var(--color-danger);
+  user-select: text;
+}
+
+/* No room for both, so it covers the terminal, which keeps its size. */
+@container (width < 800px) {
+  .panel {
+    position: absolute;
+    inset: 0;
+    border-left: 0;
+  }
+}

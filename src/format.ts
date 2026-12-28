@@ -94,6 +94,16 @@ export function folderName(path: string) {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
 
+/** `null` for the root of a disk. */
+export function folderAbove(path: string) {
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const end = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  // `C:\`, `/` and the server of `\\server\folder`.
+  if (end < 0 || /^\\\\[^\\]*\\[^\\]*$/.test(trimmed)) return null;
+  const folder = trimmed.slice(0, end);
+  return folder === "" || /^[a-z]:$/i.test(folder) ? path.slice(0, end + 1) : folder;
+}
+
 /** Git always uses `/`. */
 export function fileName(path: string) {
   return path.slice(path.lastIndexOf("/") + 1);

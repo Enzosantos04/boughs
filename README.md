@@ -32,6 +32,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Resume any time.** Ending a session or closing the app does not lose the conversation. Resume it in the same folder and branch.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
 - **Images in the terminal.** Paste an image, or let Claude Code read one, and it shows right in the conversation.
+- **Clickable paths.** Open the files and folders that the terminal mentions in a panel, in their default app or in your file manager. Programs and scripts never run from a click.
 - **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch. They stay open for you to look at, until you ask it to close them.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
 - **Several projects.** Switch between repositories while sessions keep running in the others.
@@ -168,6 +169,8 @@ Boughs never reads your credentials.
 | Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
 | Open the settings | `Cmd+,` | `Ctrl+Shift+,` |
 | Paste text or an image in the terminal | `Cmd+V` | `Ctrl+V` on Windows, `Ctrl+Shift+V` on Linux |
+| Open a path of the terminal in the panel | `Cmd+Click` | `Ctrl+Click` |
+| Open a path of the terminal in its default app | `Shift+Cmd+Click` | `Ctrl+Shift+Click` |
 | Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |
 
 ### Where your data is

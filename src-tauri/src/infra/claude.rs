@@ -228,6 +228,9 @@ pub fn command(
     if pty::passes_images() {
         set_default(&mut command, IMAGES_VAR, "1");
     }
+    // Otherwise Claude Code does not know that this terminal has links, and writes
+    // only their text.
+    set_default(&mut command, "FORCE_HYPERLINK", "1");
     command.env(TOKEN_VAR, &hooks.token);
     for name in PARENT_SESSION_VARS {
         command.env_remove(name);

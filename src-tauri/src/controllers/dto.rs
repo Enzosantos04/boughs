@@ -9,6 +9,7 @@ use crate::{
     domain::{
         agent::AgentKind,
         diff::{ChangedFile, Diff, DiffLine, FileDiff, Hunk},
+        file::{FolderItem, FoundPath, OpenedPath, PathContent, PathKind, Unsupported},
         project::{Project, RecentProject, SuggestedProject},
         session::{
             Activity, SessionId, SessionOverview, SessionStatus, StatusChange, SubagentOverview,
@@ -439,9 +440,142 @@ impl From<Usage> for UsageDto {
     }
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundPathDto {
+    candidate: String,
+    path: String,
+    kind: PathKind,
+    can_open: bool,
+}
+
+impl From<FoundPath> for FoundPathDto {
+    fn from(found: FoundPath) -> Self {
+        Self {
+            candidate: found.candidate,
+            path: found.path,
+            kind: found.kind,
+            can_open: found.can_open,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedPathDto {
+    path: String,
+    can_open: bool,
+    size: Option<u64>,
+    content: PathContentDto,
+}
+
+impl From<OpenedPath> for OpenedPathDto {
+    fn from(opened: OpenedPath) -> Self {
+        Self {
+            path: opened.path,
+            can_open: opened.can_open,
+            size: opened.size,
+            content: opened.content.into(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+enum PathContentDto {
+    Text {
+        text: String,
+        truncated: bool,
+    },
+    Image,
+    Folder {
+        items: Vec<FolderItemDto>,
+        truncated: bool,
+    },
+    Unsupported {
+        reason: Unsupported,
+    },
+}
+
+impl From<PathContent> for PathContentDto {
+    fn from(content: PathContent) -> Self {
+        match content {
+            PathContent::Text { text, truncated } => Self::Text { text, truncated },
+            PathContent::Image => Self::Image,
+            PathContent::Folder { items, truncated } => Self::Folder {
+                items: items.into_iter().map(Into::into).collect(),
+                truncated,
+            },
+            PathContent::Unsupported(reason) => Self::Unsupported { reason },
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+struct FolderItemDto {
+    name: String,
+    path: String,
+    kind: PathKind,
+}
+
+impl From<FolderItem> for FolderItemDto {
+    fn from(item: FolderItem) -> Self {
+        Self {
+            name: item.name,
+            path: item.path,
+            kind: item.kind,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn describes_an_opened_path_as_the_interface_expects() {
+        let value = |size, content| {
+            let opened = OpenedPath {
+                path: "/a".to_string(),
+                can_open: true,
+                size,
+                content,
+            };
+            serde_json::to_value(OpenedPathDto::from(opened)).unwrap()
+        };
+        let item = FolderItem {
+            name: "b".to_string(),
+            path: "/a/b".to_string(),
+            kind: PathKind::File,
+        };
+        let folder = PathContent::Folder {
+            items: vec![item],
+            truncated: false,
+        };
+        assert_eq!(
+            value(None, folder),
+            json!({
+                "path": "/a",
+                "canOpen": true,
+                "size": null,
+                "content": {
+                    "type": "folder",
+                    "items": [{ "name": "b", "path": "/a/b", "kind": "file" }],
+                    "truncated": false,
+                },
+            })
+        );
+        assert_eq!(
+            value(Some(1), PathContent::Image)["content"],
+            json!({ "type": "image" })
+        );
+        assert_eq!(
+            value(Some(1), PathContent::Unsupported(Unsupported::TooLarge))["content"],
+            json!({ "type": "unsupported", "reason": "tooLarge" })
+        );
+    }
 
     #[test]
     fn shortens_only_paths_in_the_users_folder() {

@@ -32,6 +32,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Diff e merge.** Revise o que mudou, arquivo por arquivo. O trabalho de uma sessão com cópia própria vai para a sua branch com um merge pelo app. Se houver conflito, a sua pasta volta a ficar como estava.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
 - **Imagens no terminal.** Cole uma imagem, ou deixe o Claude Code ler uma, e ela aparece na própria conversa.
+- **Caminhos clicáveis.** Abra os arquivos e as pastas que o terminal cita em um painel, no app padrão ou no gerenciador de arquivos. Um clique nunca roda programas nem scripts.
 - **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela. Elas continuam abertas para você ver, até você pedir a ela que as feche.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
@@ -168,6 +169,8 @@ O Boughs nunca lê as suas credenciais.
 | Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
 | Abrir as configurações | `Cmd+,` | `Ctrl+Shift+,` |
 | Colar texto ou uma imagem no terminal | `Cmd+V` | `Ctrl+V` no Windows, `Ctrl+Shift+V` no Linux |
+| Abrir um caminho do terminal no painel | `Cmd+Clique` | `Ctrl+Clique` |
+| Abrir um caminho do terminal no aplicativo padrão | `Shift+Cmd+Clique` | `Ctrl+Shift+Clique` |
 | Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
 
 ### Onde ficam os seus dados
