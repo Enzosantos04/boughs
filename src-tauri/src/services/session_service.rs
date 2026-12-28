@@ -348,6 +348,10 @@ impl SessionService {
         if let Some(worktree) = session.worktree.clone() {
             let repo_path = session.repo_path.clone();
             self.worktrees.restore(repo_path, worktree).await?;
+        } else {
+            self.start_git(&session.repo_path).await?;
+            // The path may be written in another way now.
+            session = self.find(id).await?;
         }
         let folder = session.working_dir().to_string();
         if !blocking({
