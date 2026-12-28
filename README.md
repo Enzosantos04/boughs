@@ -32,7 +32,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Resume any time.** Ending a session or closing the app does not lose the conversation. Resume it in the same folder and branch.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
 - **Images in the terminal.** Paste an image, or let Claude Code read one, and it shows right in the conversation.
-- **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch.
+- **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch. They stay open for you to look at, until you ask it to close them.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
 - **Several projects.** Switch between repositories while sessions keep running in the others.
 - **Local by design.** Sessions are stored in a SQLite file on your computer. Claude Code handles sign-in, and Boughs never reads your token.
@@ -122,6 +122,7 @@ Some details worth knowing:
 - Each copy takes space, mostly from what is installed and compiled in it: a Rust project may take several gigabytes per copy.
 - Uncommitted changes in your folder are not copied to a separate copy.
 - Files ignored by git, such as `.env` and `node_modules`, are not copied either.
+- When a session can start others, the general subagents of Claude Code become sessions too, with a terminal and a copy of their own. Those that only search, such as Explore, still run inside the session. You can turn this off in the settings.
 - Boughs starts git in a folder without it, with a first commit of your files that stays on your computer. It does not in your user folder, in others such as Documents, in a folder with other repositories or in one with more than 1 GB. There, there is no separate copy, diff or merge, and sessions cannot start others.
 - Ports and databases are shared by every session. A separate copy only isolates the files.
 - To merge, your folder must be on the branch the session started from, without uncommitted changes. If it is not, Boughs says so and changes nothing.
