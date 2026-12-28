@@ -6,6 +6,10 @@ export const pt: Text = {
   errors: {
     InvalidDirectory: (folder) => `Pasta inválida: ${folder}`,
     AgentUnavailable: (agent) => `${agent} ainda não está disponível`,
+    ProjectNotFound: () => "Projeto não encontrado",
+    ProjectInUse: (count) => `O projeto tem ${plural(count, "sessão aberta", "sessões abertas")}`,
+    SessionsNotEnded: () =>
+      "As sessões estão demorando para encerrar. O projeto não foi removido. Tente de novo.",
     SessionNotFound: () => "Sessão não encontrada",
     SessionClosed: () => "A sessão já foi encerrada",
     SessionRunning: () => "Encerre a sessão antes de remover",
@@ -62,6 +66,15 @@ export const pt: Text = {
   openFolder: "Abrir pasta",
   dragOr: "Arraste uma pasta para cá ou",
   open: "Abrir",
+  moveProject: "Arraste para mudar a ordem",
+  removeProject: "Remover do Boughs",
+  projectRemoved: (name) => `${name} saiu do Boughs`,
+  removeProjectTitle: (name) => `Remover ${name} do Boughs?`,
+  removeProjectHint: (openCount) =>
+    `${plural(openCount, "sessão aberta será encerrada", "sessões abertas serão encerradas")}. A pasta, as branches e os worktrees continuam no seu computador.`,
+  cancel: "Cancelar",
+  endAndRemove: "Encerrar e remover",
+  endingSessions: "Encerrando…",
   nothingRunning: "Nada rodando",
   endedSessions: (count) => plural(count, "sessão encerrada", "sessões encerradas"),
   lastMerge: (time) => `Último merge às ${time}`,

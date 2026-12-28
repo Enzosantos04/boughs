@@ -2,6 +2,10 @@
 export interface ErrorDetails {
   InvalidDirectory: string;
   AgentUnavailable: string;
+  ProjectNotFound: undefined;
+  /** How many sessions are open. */
+  ProjectInUse: number;
+  SessionsNotEnded: undefined;
   SessionNotFound: undefined;
   SessionClosed: undefined;
   SessionRunning: undefined;
