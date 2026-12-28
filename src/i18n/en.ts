@@ -209,7 +209,10 @@ export const en = {
     "With 1, only the sessions you start can start others. With more, the ones they start can too.",
   notifications: "Notifications",
   notifyNeedsYou: "When a session needs you",
-  notifyFinished: "When a session finishes",
+  finishedNotices: "When the work is done",
+  finishedNoticesHint:
+    "All done: a single notification, when the main session and its subagents finish.",
+  finishedNoticesOptions: { never: "Never", allDone: "All done", eachSubagent: "Each subagent" },
   notifyUsage: "When usage goes over 80%",
   timeline: "Timeline",
   visibleRange: "Visible range",

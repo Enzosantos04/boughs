@@ -6,6 +6,7 @@ pub mod mailbox;
 pub mod notification;
 pub mod orchestration;
 pub mod project;
+pub mod round;
 pub mod session;
 pub mod settings;
 pub mod status_tracker;

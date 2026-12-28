@@ -172,7 +172,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 fn show(app: &App, mut notifications: mpsc::UnboundedReceiver<Notification>) {
     let handle = app.handle().clone();
     tauri::async_runtime::spawn(async move {
-        while let Some(Notification { title, body }) = notifications.recv().await {
+        while let Some(Notification { title, body, .. }) = notifications.recv().await {
             let windows = handle.webview_windows();
             if windows
                 .values()

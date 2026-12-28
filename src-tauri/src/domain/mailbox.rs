@@ -15,6 +15,8 @@ pub struct Mail {
 pub struct Mailbox {
     waiting: Vec<Mail>,
     typed: Option<Typed>,
+    /// On their way here, still to be written.
+    coming: usize,
 }
 
 /// In the terminal, but Claude Code did not take it yet.
@@ -30,8 +32,17 @@ impl Mailbox {
         self.waiting.push(mail);
     }
 
+    /// Another one will be added, or not, and then `arrived` is called.
+    pub fn expect(&mut self) {
+        self.coming += 1;
+    }
+
+    pub fn arrived(&mut self) {
+        self.coming = self.coming.saturating_sub(1);
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.waiting.is_empty()
+        self.waiting.is_empty() && self.coming == 0
     }
 
     /// Drops the ones about requests that are no longer `open`.
@@ -158,6 +169,16 @@ mod tests {
         assert!(!mailbox.give_up(3));
         assert_eq!(mailbox.next(4).as_deref(), Some("d"));
         mailbox.taken(5);
+        assert!(mailbox.is_empty());
+    }
+
+    #[test]
+    fn is_not_empty_while_a_message_is_coming() {
+        let mut mailbox = Mailbox::default();
+        mailbox.expect();
+        assert!(!mailbox.is_empty());
+        assert_eq!(mailbox.next(0), None);
+        mailbox.arrived();
         assert!(mailbox.is_empty());
     }
 

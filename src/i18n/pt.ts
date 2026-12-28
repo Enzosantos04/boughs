@@ -244,7 +244,14 @@ export const pt: Text = {
     "Com 1, só as sessões que você cria podem criar outras. Com mais, as criadas por elas também.",
   notifications: "Avisos",
   notifyNeedsYou: "Quando uma sessão precisar de você",
-  notifyFinished: "Quando uma sessão terminar",
+  finishedNotices: "Quando o trabalho terminar",
+  finishedNoticesHint:
+    "Tudo pronto: um aviso só, quando a sessão principal e os subagentes terminam.",
+  finishedNoticesOptions: {
+    never: "Nunca",
+    allDone: "Tudo pronto",
+    eachSubagent: "Cada subagente",
+  },
   notifyUsage: "Quando o uso passar de 80%",
   timeline: "Linha do tempo",
   visibleRange: "Período visível",
