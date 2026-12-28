@@ -16,7 +16,9 @@ interface ProjectMenuProps {
 export function ProjectMenu({ projectPath, sessions, onOpen, onChooseFolder }: ProjectMenuProps) {
   const id = useId();
   const { data: projects = [] } = useProjects();
-  const paths = [...new Set([projectPath, ...projects.map(({ path }) => path)])];
+  const known = projects.map(({ path }) => path);
+  // One that was just opened may not be on the list yet.
+  const paths = known.includes(projectPath) ? known : [projectPath, ...known];
   // Another project asking for the user matters more than how many sessions it has.
   const summary = (path: string) => {
     const open = sessions.filter(({ repoPath, endedAt }) => repoPath === path && !endedAt);
