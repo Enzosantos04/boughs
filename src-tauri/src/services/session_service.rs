@@ -8,8 +8,8 @@ use std::{
 
 use chrono::Utc;
 use tokio::{
-    sync::{mpsc, watch},
-    time::sleep,
+    sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, mpsc, watch},
+    time::{sleep, timeout},
 };
 use uuid::Uuid;
 
@@ -59,6 +59,8 @@ const MESSAGE_TIMEOUT: Duration = Duration::from_secs(15);
 const USER_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long Claude Code has to take the first prompt.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long the sessions of a project have to end when it is removed.
+const END_TIMEOUT: Duration = Duration::from_secs(10);
 const ESCAPE: &[u8] = b"\x1b";
 
 /// A session with a live process. The rest exist only in the database.
@@ -152,6 +154,8 @@ pub struct SessionService {
     worktrees: Arc<WorktreeService>,
     claude: Arc<ClaudeService>,
     settings: Arc<SettingsService>,
+    /// Read while a session opens, and written while a project is removed.
+    opening: RwLock<()>,
 }
 
 impl SessionService {
@@ -186,6 +190,7 @@ impl SessionService {
             worktrees,
             claude,
             settings,
+            opening: RwLock::default(),
         };
         Ok((service, Inbox { calls, news }))
     }
@@ -209,6 +214,7 @@ impl SessionService {
             return Err(AppError::AgentUnavailable(agent.name()));
         }
 
+        let _opening = self.opening.read().await;
         // Before the worktree, so a missing Claude leaves nothing to undo.
         let claude = self.claude.executable().await?;
         let (repo_path, worktree) = if separate_copy && !worktree_service::is_plain(&folder).await?
@@ -231,6 +237,7 @@ impl SessionService {
         prompt: String,
     ) -> Result<SessionId, AppError> {
         let prompt = filled(&prompt)?.to_string();
+        let _opening = self.opening_for(parent).await?;
         // It is working, so it took a prompt. The hooks also ask the user.
         if self.shared.prompts(parent) == Some(0) {
             return Err(refused(
@@ -260,6 +267,14 @@ impl SessionService {
         self.shared
             .update(parent.id, |session| session.reminder.set(false));
         Ok(session.id)
+    }
+
+    /// Before a session opens another one. It may have ended while a project was
+    /// being removed.
+    async fn opening_for(&self, parent: SessionId) -> Result<RwLockReadGuard<'_, ()>, AppError> {
+        let opening = self.opening.read().await;
+        self.handle(parent)?;
+        Ok(opening)
     }
 
     fn show_later(&self, id: SessionId, events: mpsc::Receiver<SessionEvent>) {
@@ -312,6 +327,7 @@ impl SessionService {
         id: SessionId,
         size: TerminalSize,
     ) -> Result<mpsc::Receiver<SessionEvent>, AppError> {
+        let _opening = self.opening.read().await;
         self.reopen(id, size, None).await
     }
 
@@ -694,6 +710,7 @@ impl SessionService {
         if is_open {
             self.shared.changed.send_replace(());
         } else {
+            let _opening = self.opening_for(parent).await?;
             let events = self.reopen(id, FIRST_SIZE, clean(&text)).await?;
             self.show_later(id, events);
         }
@@ -840,6 +857,52 @@ impl SessionService {
             return Err(AppError::SessionRunning);
         }
         self.worktrees.delete(session.repo_path, worktree).await
+    }
+
+    /// Before a project is removed: ends its open sessions or, without
+    /// `end_sessions`, fails if there are any. None opens until the guard is dropped.
+    pub async fn close_project(
+        &self,
+        repo_path: &str,
+        end_sessions: bool,
+    ) -> Result<RwLockWriteGuard<'_, ()>, AppError> {
+        let closed = self.opening.write().await;
+        let open = self.open_in(repo_path).await?;
+        if !open.is_empty() && !end_sessions {
+            return Err(AppError::ProjectInUse(open.len()));
+        }
+        self.end(&open, END_TIMEOUT).await?;
+        Ok(closed)
+    }
+
+    async fn open_in(&self, repo_path: &str) -> Result<Vec<SessionId>, AppError> {
+        let sessions = self.shared.repository.list().await?;
+        let running = self.shared.running();
+        Ok(sessions
+            .into_iter()
+            .filter(|session| session.repo_path == repo_path)
+            .map(|session| session.id)
+            .filter(|id| running.contains_key(id))
+            .collect())
+    }
+
+    /// Ends the sessions and waits for their processes.
+    async fn end(&self, ids: &[SessionId], limit: Duration) -> Result<(), AppError> {
+        let mut changes = self.changes();
+        for id in ids {
+            self.shared.dismiss(*id);
+        }
+        let is_open = || {
+            let running = self.shared.running();
+            ids.iter().any(|id| running.contains_key(id))
+        };
+        let ended = async {
+            // The sender lives as long as this service.
+            while is_open() && changes.changed().await.is_ok() {}
+        };
+        timeout(limit, ended)
+            .await
+            .map_err(|_| AppError::SessionsNotEnded)
     }
 
     pub fn stop_all(&self) {
@@ -1201,7 +1264,165 @@ fn may_answer(data: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use portable_pty::CommandBuilder;
+    use tempfile::TempDir;
+
     use super::*;
+    use crate::{
+        infra::database,
+        repositories::{
+            project_repository::ProjectRepository, settings_repository::SettingsRepository,
+            usage_repository::UsageRepository,
+        },
+        services::project_service::ProjectService,
+    };
+
+    async fn services(data: &TempDir) -> (SessionService, ProjectService) {
+        let pool = database::open(&data.path().join("boughs.db"))
+            .await
+            .unwrap();
+        let settings = SettingsService::load(SettingsRepository::new(pool.clone())).await;
+        let settings = Arc::new(settings.unwrap());
+        let notifications = Arc::new(NotificationService::new(settings.clone()).0);
+        let usage = UsageService::new(UsageRepository::new(pool.clone()), notifications.clone());
+        let worktrees = Arc::new(WorktreeService::new(data.path().join("worktrees")));
+        let projects = ProjectService::new(ProjectRepository::new(pool.clone()), worktrees.clone());
+        let (sessions, _) = SessionService::start(
+            SessionRepository::new(pool),
+            worktrees,
+            Arc::default(),
+            settings,
+            usage.into(),
+            notifications,
+        )
+        .await
+        .unwrap();
+        (sessions, projects)
+    }
+
+    /// Opens a session with another program in the place of Claude Code. Returns
+    /// what `relay` has to follow for its end to be noticed.
+    async fn open_fake(
+        service: &SessionService,
+        folder: &str,
+        parent_id: Option<SessionId>,
+    ) -> (SessionId, mpsc::Receiver<SessionEvent>) {
+        let session = Session {
+            parent_id,
+            ..Session::new(AgentKind::Claude, None, folder.to_string(), None)
+        };
+        service.shared.repository.insert(&session).await.unwrap();
+        let mut command = if cfg!(windows) {
+            CommandBuilder::new("ping.exe")
+        } else {
+            CommandBuilder::new("sleep")
+        };
+        command.args(if cfg!(windows) {
+            &["-n", "60", "127.0.0.1"][..]
+        } else {
+            &["60"]
+        });
+        let (handle, events) = session_actor::spawn(pty::open(command, FIRST_SIZE).unwrap());
+        let running = Running {
+            handle,
+            tracker: StatusTracker::starting_as(session.status),
+            conversation_id: session.claude_session_id,
+            parent_id,
+            draft: Draft::default(),
+            interrupted: false,
+            has_report: false,
+            is_asking: false,
+            owes_report: false,
+            reminder: Reminder::default(),
+            is_dismissed: false,
+        };
+        service.shared.running().insert(session.id, running);
+        (session.id, events)
+    }
+
+    fn follow_end(service: &SessionService, id: SessionId, events: mpsc::Receiver<SessionEvent>) {
+        let (output, _) = mpsc::channel(1);
+        tokio::spawn(relay(id, service.shared.clone(), events, output));
+    }
+
+    #[tokio::test]
+    async fn removing_a_project_ends_only_its_sessions() {
+        let data = TempDir::new().unwrap();
+        let folders = [TempDir::new().unwrap(), TempDir::new().unwrap()];
+        let [folder, other] = [0, 1].map(|index| folders[index].path().to_str().unwrap());
+        let (sessions, projects) = services(&data).await;
+        for folder in [other, folder] {
+            projects.open(folder.to_string()).await.unwrap();
+        }
+        let (parent, events) = open_fake(&sessions, folder, None).await;
+        follow_end(&sessions, parent, events);
+        let (child, events) = open_fake(&sessions, folder, Some(parent)).await;
+        follow_end(&sessions, child, events);
+        let (kept, events) = open_fake(&sessions, other, None).await;
+        follow_end(&sessions, kept, events);
+        let paths = async || {
+            let list = projects.list().await.unwrap();
+            list.into_iter()
+                .map(|project| project.path)
+                .collect::<Vec<_>>()
+        };
+
+        let refused = projects.remove(&sessions, folder, false).await;
+        assert!(matches!(refused, Err(AppError::ProjectInUse(2))));
+        assert_eq!(paths().await, [folder, other]);
+        assert_eq!(sessions.status(child), SessionStatus::Starting);
+
+        projects.remove(&sessions, folder, true).await.unwrap();
+        assert_eq!(paths().await, [other]);
+        for (id, status) in [
+            (parent, SessionStatus::Stopped),
+            (child, SessionStatus::Stopped),
+            (kept, SessionStatus::Starting),
+        ] {
+            assert_eq!(sessions.status(id), status);
+            assert_eq!(sessions.find(id).await.unwrap().status, status);
+        }
+        // What the parent asked for just before it ended does not open anything.
+        let late = sessions.create_child(parent, "More".to_string()).await;
+        assert!(matches!(late, Err(AppError::SessionClosed)));
+
+        // The history comes back with the folder.
+        projects.open(folder.to_string()).await.unwrap();
+        assert_eq!(paths().await, [folder, other]);
+        assert_eq!(sessions.list().await.unwrap().len(), 3);
+        sessions.stop_all();
+    }
+
+    #[tokio::test]
+    async fn waits_for_a_session_that_is_opening_before_removing_the_project() {
+        let data = TempDir::new().unwrap();
+        let folder = TempDir::new().unwrap();
+        let folder = folder.path().to_str().unwrap();
+        let (sessions, projects) = services(&data).await;
+        projects.open(folder.to_string()).await.unwrap();
+
+        let opening = sessions.opening.read().await;
+        let open = async {
+            sleep(Duration::from_millis(50)).await;
+            let (id, events) = open_fake(&sessions, folder, None).await;
+            follow_end(&sessions, id, events);
+            drop(opening);
+        };
+        let (removed, ()) = tokio::join!(projects.remove(&sessions, folder, false), open);
+        assert!(matches!(removed, Err(AppError::ProjectInUse(1))));
+        assert_eq!(projects.list().await.unwrap().len(), 1);
+        sessions.stop_all();
+    }
+
+    #[tokio::test]
+    async fn gives_up_on_a_session_that_does_not_end() {
+        let data = TempDir::new().unwrap();
+        let (sessions, _) = services(&data).await;
+        // Without `relay`, nobody notices that the process ended.
+        let (id, _events) = open_fake(&sessions, "/code/app", None).await;
+        let ended = sessions.end(&[id], Duration::from_millis(100)).await;
+        assert!(matches!(ended, Err(AppError::SessionsNotEnded)));
+    }
 
     #[test]
     fn a_message_cannot_press_other_keys() {
