@@ -140,7 +140,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
         {sessions.length === 0 && !composing && (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>{text.noSessions}</p>
-            <p>{isPlain ? text.noSessionsHintPlain : text.noSessionsHint}</p>
+            <p>{isPlain && !project.canStartGit ? text.noSessionsHintPlain : text.noSessionsHint}</p>
           </div>
         )}
       </main>

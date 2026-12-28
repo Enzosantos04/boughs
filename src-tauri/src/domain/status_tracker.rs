@@ -85,6 +85,14 @@ impl StatusTracker {
         self.requests.first().map(|request| request.number)
     }
 
+    /// What a subagent waits for, if it is waiting for the user.
+    pub fn request_of(&self, agent_id: &str) -> Option<&ToolUse> {
+        self.requests
+            .iter()
+            .find(|request| request.agent_id.as_deref() == Some(agent_id))
+            .map(|request| &request.tool)
+    }
+
     /// How many prompts Claude Code took.
     pub fn prompts(&self) -> usize {
         self.prompts
@@ -102,6 +110,7 @@ impl StatusTracker {
             HookEvent::TurnFinished {
                 message,
                 background,
+                ..
             } => {
                 self.start_turn(SessionStatus::Done, &agent_id);
                 self.last_message = message;
@@ -115,7 +124,11 @@ impl StatusTracker {
                 self.start_turn(SessionStatus::Done, &agent_id);
                 self.requests.clear();
             }
-            HookEvent::ToolStarted(tool) => self.activity = Some(tool),
+            // Subagents show their own.
+            HookEvent::ToolStarted(tool) if agent_id.is_none() => self.activity = Some(tool),
+            HookEvent::ToolStarted(_)
+            | HookEvent::SubagentStarted { .. }
+            | HookEvent::SubagentFinished => {}
             HookEvent::PermissionRequested(tool) => {
                 self.asked += 1;
                 self.requests.push(Request {
@@ -124,7 +137,7 @@ impl StatusTracker {
                     tool,
                 });
             }
-            HookEvent::ToolFinished(tool) => {
+            HookEvent::ToolFinished(tool) | HookEvent::SubagentLaunched { tool, .. } => {
                 let answered = self.requests.iter().position(|request| {
                     request.agent_id == agent_id && request.tool.is_same_call(&tool)
                 });
@@ -214,6 +227,7 @@ mod tests {
             event: HookEvent::TurnFinished {
                 message: Some("ok".into()),
                 background: vec!["npm run dev".into()],
+                subagents: Vec::new(),
             },
         });
         assert_eq!(tracker.status(), SessionStatus::Done);
@@ -277,6 +291,7 @@ mod tests {
                 HookEvent::TurnFinished {
                     message: None,
                     background: Vec::new(),
+                    subagents: Vec::new(),
                 },
             ),
         ]);

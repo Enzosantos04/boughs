@@ -11,5 +11,6 @@ pub mod round;
 pub mod session;
 pub mod settings;
 pub mod status_tracker;
+pub mod subagents;
 pub mod usage;
 pub mod worktree;

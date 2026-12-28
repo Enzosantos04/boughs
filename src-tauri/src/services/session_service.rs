@@ -9,7 +9,7 @@ use std::{
 use chrono::Utc;
 use tokio::{
     sync::{mpsc, watch},
-    time::sleep,
+    time::{sleep, timeout},
 };
 use uuid::Uuid;
 
@@ -18,15 +18,16 @@ use crate::{
         agent::AgentKind,
         diff::{Diff, FileDiff},
         event::SessionEvent,
-        hook::{HookEvent, HookNotice, SessionReport},
+        hook::{HookEvent, HookNotice, SessionReport, ToolUse},
         mailbox::{Draft, Mail, Mailbox},
         orchestration::{News, Reminder, ToolAccess, ToolRequest},
         round::{Finished, Rounds, Standing},
         session::{
             Activity, Outcome, Session, SessionId, SessionOverview, SessionStatus, StatusChange,
-            TerminalSize,
+            SubagentOverview, TerminalSize,
         },
         status_tracker::StatusTracker,
+        subagents::Subagents,
         worktree::{KeepReason, StoredWorktree, Worktree},
     },
     error::AppError,
@@ -60,12 +61,16 @@ const MESSAGE_TIMEOUT: Duration = Duration::from_secs(15);
 const USER_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long Claude Code has to take the first prompt.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a session that closes has to end.
+const EXIT_TIMEOUT: Duration = Duration::from_secs(10);
+const EXIT_CHECK: Duration = Duration::from_millis(50);
 const ESCAPE: &[u8] = b"\x1b";
 
 /// A session with a live process. The rest exist only in the database.
 struct Running {
     handle: SessionHandle,
     tracker: StatusTracker,
+    subagents: Subagents,
     conversation_id: Uuid,
     parent_id: Option<SessionId>,
     draft: Draft,
@@ -100,6 +105,7 @@ impl Running {
             }
             _ => {}
         }
+        self.subagents.apply(&notice);
         self.tracker.apply(notice);
     }
 
@@ -209,8 +215,8 @@ impl SessionService {
         self.shared.changed.subscribe()
     }
 
-    /// With `separate_copy`, it gets its own worktree and branch. Without it, or
-    /// without git, it works right in the folder.
+    /// With `separate_copy`, it gets its own worktree and branch. Without it, it
+    /// works right in the folder. A folder without git gets it first, if it can.
     pub async fn create(
         &self,
         agent: AgentKind,
@@ -225,6 +231,7 @@ impl SessionService {
 
         // Before the worktree, so a missing Claude leaves nothing to undo.
         let claude = self.claude.executable().await?;
+        self.start_git(&folder).await?;
         let (repo_path, worktree) = if separate_copy && !worktree_service::is_plain(&folder).await?
         {
             let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;
@@ -235,6 +242,16 @@ impl SessionService {
         let session = Session::new(agent, prompt, repo_path.clone(), worktree);
         let events = self.open_new(claude, &session, repo_path, size).await?;
         Ok((session, events))
+    }
+
+    /// Gives git to a folder without it, if it can.
+    async fn start_git(&self, folder: &str) -> Result<(), AppError> {
+        if let Some((from, to)) = self.worktrees.start_git(folder).await?
+            && from != to
+        {
+            self.shared.repository.move_project(&from, &to).await?;
+        }
+        Ok(())
     }
 
     /// Starts a session for another one, from the branch of that one. Its
@@ -345,6 +362,10 @@ impl SessionService {
         if let Some(worktree) = session.worktree.clone() {
             let repo_path = session.repo_path.clone();
             self.worktrees.restore(repo_path, worktree).await?;
+        } else {
+            self.start_git(&session.repo_path).await?;
+            // The path may be written in another way now.
+            session = self.find(id).await?;
         }
         let folder = session.working_dir().to_string();
         if !blocking({
@@ -439,6 +460,7 @@ impl SessionService {
             Running {
                 handle,
                 tracker: StatusTracker::starting_as(session.status),
+                subagents: Subagents::default(),
                 conversation_id: session.claude_session_id,
                 parent_id: session.parent_id,
                 draft,
@@ -480,15 +502,14 @@ impl SessionService {
         let running = self.shared.running();
         let unattached = self.shared.unattached();
         let overviews = sessions.into_iter().map(|mut session| {
-            let tracker = running.get(&session.id).map(|running| &running.tracker);
+            let open = running.get(&session.id);
+            let tracker = open.map(|running| &running.tracker);
             // No process means no open session, even if the database does not know yet.
             session.status = tracker.map_or(SessionStatus::Stopped, StatusTracker::status);
             let activity = tracker
                 .and_then(StatusTracker::activity)
-                .map(|tool| Activity {
-                    tool: tool.name.clone(),
-                    detail: tool.detail(session.working_dir()),
-                });
+                .map(|tool| activity_of(tool, &session));
+            let subagents = open.map(|running| subagents_of(running, &session));
             SessionOverview {
                 changes: changes.remove(&session.id).unwrap_or_default(),
                 activity,
@@ -499,11 +520,23 @@ impl SessionService {
                 background: tracker
                     .map(|tracker| tracker.background().to_vec())
                     .unwrap_or_default(),
+                subagents: subagents.unwrap_or_default(),
                 awaiting_terminal: unattached.contains_key(&session.id),
                 session,
             }
         });
         Ok(overviews.collect())
+    }
+
+    /// The sessions that another one started, even the ones off the list.
+    pub async fn every_child(&self, parent: SessionId) -> Result<Vec<Session>, AppError> {
+        // They always have a worktree.
+        let mut sessions = self.shared.repository.with_worktree().await?;
+        sessions.retain(|session| session.parent_id == Some(parent));
+        for session in &mut sessions {
+            session.status = self.status(session.id);
+        }
+        Ok(sessions)
     }
 
     /// The sessions that another one started, newest first.
@@ -550,10 +583,16 @@ impl SessionService {
     /// not in a commit yet.
     pub async fn merge(&self, id: SessionId, message: Option<String>) -> Result<(), AppError> {
         let (repo_path, worktree) = self.worktree(id).await?;
-        self.merge_into(repo_path, id, worktree, message).await
+        self.merge_into(repo_path, id, worktree, message).await?;
+        if let Some(session) = self.shared.running().get_mut(&id) {
+            session.is_dismissed = true;
+            let _ = session.handle.stop();
+        }
+        Ok(())
     }
 
-    /// Merges a session into the branch of the one that started it.
+    /// Merges a session into the branch of the one that started it. It stays
+    /// open, for the user to look at.
     pub async fn merge_child(
         &self,
         parent: SessionId,
@@ -574,19 +613,41 @@ impl SessionService {
         }
         let base = self.find(parent).await?.working_dir().to_string();
         let (_, worktree) = self.worktree(id).await?;
-        self.merge_into(base, id, worktree, message).await?;
-        self.shared.dismiss(id);
+        self.merge_into(base, id, worktree, message).await
+    }
+
+    /// Ends a session that another one started and takes it off the list, along
+    /// with the ones it started. Their branches and folders stay.
+    pub async fn close_child(&self, parent: SessionId, id: SessionId) -> Result<(), AppError> {
+        self.child(parent, id).await?;
+        let sessions = self.shared.repository.list().await?;
+        let mut family = vec![id];
+        let mut next = 0;
+        while let Some(&id) = family.get(next) {
+            let started = sessions.iter().filter(|other| other.parent_id == Some(id));
+            family.extend(started.map(|session| session.id));
+            next += 1;
+        }
+        for id in &family {
+            self.shared.dismiss(*id);
+        }
+        let ended = async {
+            while family.iter().any(|id| self.is_open(*id)) {
+                sleep(EXIT_CHECK).await;
+            }
+        };
+        if timeout(EXIT_TIMEOUT, ended).await.is_err() {
+            return Err(refused("The session is still ending. Try again."));
+        }
+        for id in family {
+            self.shared.repository.remove(id, Utc::now()).await?;
+        }
+        self.shared.changed.send_replace(());
         Ok(())
     }
 
-    /// Ends a session that another one started, along with the ones it started.
-    pub async fn end_child(&self, parent: SessionId, id: SessionId) -> Result<(), AppError> {
-        self.child(parent, id).await?;
-        if self.shared.dismiss(id) {
-            Ok(())
-        } else {
-            Err(AppError::SessionClosed)
-        }
+    fn is_open(&self, id: SessionId) -> bool {
+        self.shared.running().contains_key(&id)
     }
 
     /// `folder` is on the base branch.
@@ -603,10 +664,6 @@ impl SessionService {
         }
         self.worktrees.merge(folder, worktree, message).await?;
         self.shared.repository.mark_merged(id, Utc::now()).await?;
-        if let Some(session) = self.shared.running().get_mut(&id) {
-            session.is_dismissed = true;
-            let _ = session.handle.stop();
-        }
         self.shared.changed.send_replace(());
         Ok(())
     }
@@ -1012,6 +1069,10 @@ impl Shared {
         };
         let before = session.tracker.status();
         apply(session);
+        let Running {
+            tracker, subagents, ..
+        } = session;
+        subagents.set_waiting(|agent| tracker.request_of(agent).is_some());
         let status = session.tracker.status();
         if let Some(mailbox) = self.mail().get_mut(&id) {
             mailbox.taken(session.tracker.prompts());
@@ -1101,6 +1162,31 @@ impl Shared {
             let _ = self.updates.send(Update::Conversation(id, conversation_id));
         }
     }
+}
+
+fn activity_of(tool: &ToolUse, session: &Session) -> Activity {
+    Activity {
+        tool: tool.name.clone(),
+        detail: tool.detail(session.working_dir()),
+    }
+}
+
+fn subagents_of(running: &Running, session: &Session) -> Vec<SubagentOverview> {
+    let subagents = running.subagents.all().iter();
+    subagents
+        .map(|agent| {
+            let request = running.tracker.request_of(&agent.id);
+            let tool = request.or(agent.activity.as_ref());
+            SubagentOverview {
+                id: agent.id.clone(),
+                parent_id: agent.parent_id.clone(),
+                name: agent.name.clone(),
+                status: agent.status,
+                changes: agent.changes.clone(),
+                activity: tool.map(|tool| activity_of(tool, session)),
+            }
+        })
+        .collect()
 }
 
 /// Applies what Claude Code reports.
@@ -1331,6 +1417,7 @@ mod tests {
                 owes_report: parent_id.is_some(),
                 reminder: Reminder::default(),
                 is_dismissed: false,
+                subagents: Subagents::default(),
             };
             self.shared.running().insert(id, session);
             self.works(id);
@@ -1361,6 +1448,7 @@ mod tests {
                 HookEvent::TurnFinished {
                     message: None,
                     background,
+                    subagents: Vec::new(),
                 },
             );
         }

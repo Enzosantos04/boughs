@@ -58,9 +58,12 @@ export const en = {
   days: (count: number) => `${count} d`,
   waitingOnYou: "Waiting on you",
   waitingOnYouFor: (duration: string) => `Waiting on you for ${duration}`,
-  waiting: "Waiting",
-  waitingOnSessions: (count: number) =>
-    `Waiting on ${count} ${count === 1 ? "session" : "sessions"}`,
+  coordinating: "Coordinating",
+  coordinatingSubagents: (count: number) =>
+    `Coordinating ${count} ${count === 1 ? "subagent" : "subagents"}`,
+  coordinatingSessions: (count: number) =>
+    `Coordinating ${count} ${count === 1 ? "session" : "sessions"}`,
+  mergedInGroup: (count: number) => `${count} merged`,
   finishedNow: "Finished just now",
   finishedAgo: (duration: string) => `Finished ${duration} ago`,
   failedNow: "Failed just now",
@@ -109,6 +112,8 @@ export const en = {
   startsInFolder: "The session starts here, right in the folder",
   plainFolderHint:
     "This folder has no git. The session changes your files directly, with no copy, diff or merge.",
+  startsGitHint:
+    "This folder has no git yet. Boughs starts it now, with a first commit of your files that stays on this computer.",
   startsHere: (branch: string) => `The session starts here, from ${branch}`,
   escToCancel: "esc to cancel",
   promptLabel: "What should the agent do?",

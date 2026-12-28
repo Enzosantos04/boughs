@@ -12,7 +12,8 @@ use crate::{
         file::{FolderItem, FoundPath, OpenedPath, PathContent, PathKind, Unsupported},
         project::{Project, RecentProject, SuggestedProject},
         session::{
-            Activity, SessionId, SessionOverview, SessionStatus, StatusChange, TerminalSize,
+            Activity, SessionId, SessionOverview, SessionStatus, StatusChange, SubagentOverview,
+            TerminalSize,
         },
         usage::Usage,
         worktree::{KeepReason, StoredWorktree, Worktree},
@@ -43,6 +44,7 @@ impl From<AgentKind> for AgentDto {
 pub struct ProjectDto {
     path: String,
     branch: Option<String>,
+    can_start_git: bool,
 }
 
 impl From<Project> for ProjectDto {
@@ -50,6 +52,7 @@ impl From<Project> for ProjectDto {
         Self {
             path: project.path,
             branch: project.branch,
+            can_start_git: project.can_start_git,
         }
     }
 }
@@ -118,6 +121,7 @@ pub struct SessionDto {
     activity: Option<ActivityDto>,
     failure: Option<String>,
     parent_id: Option<SessionId>,
+    subagents: Vec<SubagentDto>,
     awaiting_terminal: bool,
 }
 
@@ -139,7 +143,32 @@ impl From<SessionOverview> for SessionDto {
             activity: overview.activity.map(Into::into),
             failure: overview.failure,
             parent_id: session.parent_id,
+            subagents: overview.subagents.into_iter().map(Into::into).collect(),
             awaiting_terminal: overview.awaiting_terminal,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubagentDto {
+    id: String,
+    parent_id: Option<String>,
+    name: String,
+    status: SessionStatus,
+    changes: Vec<StatusChangeDto>,
+    activity: Option<ActivityDto>,
+}
+
+impl From<SubagentOverview> for SubagentDto {
+    fn from(subagent: SubagentOverview) -> Self {
+        Self {
+            id: subagent.id,
+            parent_id: subagent.parent_id,
+            name: subagent.name,
+            status: subagent.status,
+            changes: subagent.changes.into_iter().map(Into::into).collect(),
+            activity: subagent.activity.map(Into::into),
         }
     }
 }

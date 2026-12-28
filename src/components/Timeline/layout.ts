@@ -1,6 +1,7 @@
 import type { Session } from "../../api/sessions";
 import type { TimelineRange } from "../../api/settings";
-import { LANE_SIZES, START_DOTS, type LineSize } from "./sizes";
+import { LANE_SIZES, START_DOTS, helperSize, type LineSize } from "./sizes";
+import { isSubagent } from "./subagents";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -31,15 +32,38 @@ const COMPACT_LOOPS: Rows = { first: 36, pitch: 24, bottom: 28 };
 /** Space between two loops in the same row. */
 const LOOP_GAP = 12;
 const TRUNK_GAP = 60;
-const ROOMY = { first: 60, pitch: 100 };
-const COMPACT = { first: 32, pitch: 42 };
-/** Below this distance there is no room for the card of a session that needs the user. */
-const ROOMY_MIN_PITCH = 96;
+
+/** `dense` is only for groups, when they do not fit in `roomy`. */
+export type Density = "roomy" | "dense" | "compact";
+
+interface RowSizes {
+  /** From the top to the first row. */
+  first: number;
+  own: number;
+  /** A session that another one started. */
+  helper: number;
+  /** After a group, to tell it apart from what comes next. */
+  gap: number;
+}
+
+const ROWS: Record<Density, RowSizes> = {
+  roomy: { first: 60, own: 100, helper: 66, gap: 16 },
+  dense: { first: 48, own: 74, helper: 46, gap: 20 },
+  compact: { first: 32, own: 42, helper: 34, gap: 0 },
+};
+/** With less than this there is no room for the card of a session that needs the user. */
+const ROOMY_MIN_ROW = 96;
+/** Sessions that another one started this close to each other share a stem. */
+const STEM_SPAN = 40;
+/** From the end of a curve to the first stem that leaves the line. */
+const STEM_GAP = 8;
 /**
  * With a session open, the view moves along the lines until only their ends are
  * left, and the panel takes the rest.
  */
 const OPEN = { ends: 40, names: { share: 0.18, min: 176, max: 260 } };
+/** With a session open, how far each level of a group goes to the right. */
+export const TREE_INDENT = 26;
 const MIN_TITLE_WIDTH = 220;
 /** How far from its time a line may start, to be seen apart from the others. */
 const MAX_SHIFT = 120;
@@ -61,6 +85,9 @@ export interface Lane extends Line {
   y: number;
   /** The line it leaves: the trunk or, if another session started it, that one. */
   originY: number;
+  /** How many sessions are between it and the trunk. */
+  depth: number;
+  size: LineSize;
   height: number;
   /** Room for the name above the line. `null` puts it to the right of "Now". */
   titleWidth: number | null;
@@ -83,7 +110,7 @@ export interface TimelineLayout {
   height: number;
   nowX: number;
   trunkY: number;
-  compact: boolean;
+  density: Density;
   lanes: Lane[];
   loops: Loop[];
   ticks: { x: number; time: number }[];
@@ -120,31 +147,34 @@ export function computeLayout({
   const names = Math.round(Math.min(max, Math.max(min, width * share)));
   const scale = createScale({ range, now, left: 0, nowX });
 
-  // A merged session only gets a line of its own while it is open.
-  const ownLines = byOrigin(sessions.filter(({ id, mergedAt }) => !mergedAt || id === openId));
+  const ownLines = byOrigin(withOwnLine(sessions, openId, scale), scale);
+  const depths = depthsOf(ownLines);
   const hasOpenLine = ownLines.some(({ id }) => id === openId);
   const loops = placeLoops(
     sessions.filter(({ id }) => id !== openId),
     scale,
   );
   const loopRows = Math.max(0, ...loops.map(({ row }) => row + 1));
-  const rows = placeRows(ownLines.length, height, loopRows);
+  const { heights, ...rows } = placeRows(depths, height, loopRows);
+  const compact = rows.density === "compact";
 
   const originY = origins(ownLines, rows.ys, rows.trunkY);
-  const lines = placeLines(ownLines, scale, rows.compact ? "compact" : "roomy");
+  const lines = placeLines(ownLines, scale, compact ? "compact" : "roomy");
   const lanes = lines.map((line, index) => {
     const titleWidth = nowX - line.startX - 48;
-    const hasTitle = !rows.compact && !hasOpenLine && titleWidth >= MIN_TITLE_WIDTH;
+    const hasTitle = !compact && !hasOpenLine && titleWidth >= MIN_TITLE_WIDTH;
     return {
       ...line,
       y: rows.ys[index],
       originY: originY[index],
-      height: rows.pitch,
+      depth: depths[index],
+      size: compact ? "compact" : sizeAt(depths[index], "roomy"),
+      height: heights[index],
       titleWidth: hasTitle ? titleWidth : null,
     };
   });
 
-  const { first, pitch } = rows.compact ? COMPACT_LOOPS : LOOPS;
+  const { first, pitch } = compact ? COMPACT_LOOPS : LOOPS;
   return {
     ...rows,
     nowX,
@@ -160,21 +190,71 @@ export function computeLayout({
 }
 
 /**
- * Puts the sessions that another one started right under it, the newest first,
- * each with its own. With that and the rest from the oldest to the newest, no
- * line crosses another.
+ * A merged session only gets a line of its own while it is open, or next to the
+ * one that started it, until the merge leaves the visible range.
  */
-export function byOrigin(sessions: Session[]) {
+function withOwnLine(sessions: Session[], openId: string | null, scale: Scale) {
+  const shown = new Set<string>();
+  // Whoever started a session is older, and comes before it.
+  return sessions.filter((session) => {
+    const { id, mergedAt, endedAt, parentId } = session;
+    const inGroup =
+      mergedAt !== null &&
+      parentId !== null &&
+      shown.has(parentId) &&
+      // While it is open, it stays until it is closed.
+      (endedAt === null || scale.toX(Date.parse(mergedAt)) >= scale.left);
+    // They only show next to their session.
+    const isLeftOver = isSubagent(session) && !(parentId !== null && shown.has(parentId));
+    const isShown = !isLeftOver && (!mergedAt || id === openId || inGroup);
+    if (isShown) shown.add(id);
+    return isShown;
+  });
+}
+
+/**
+ * Puts the sessions that another one started right under it, each with its own.
+ * The newest stem comes first, and the rest go from the oldest to the newest, so
+ * no line crosses another.
+ */
+export function byOrigin(sessions: Session[], scale: Scale) {
   const ids = new Set(sessions.map(({ id }) => id));
   const isChild = ({ parentId }: Session) => parentId !== null && ids.has(parentId);
   const withChildren = (session: Session): Session[] => [
     session,
-    ...sessions
-      .filter(({ parentId }) => parentId === session.id)
-      .reverse()
-      .flatMap(withChildren),
+    ...stemsOf(session.id, sessions, scale).reverse().flat().flatMap(withChildren),
   ];
   return sessions.filter((session) => !isChild(session)).flatMap(withChildren);
+}
+
+/** The sessions that one started, oldest first, together if they share a stem. */
+function stemsOf(id: string, sessions: Session[], { toX }: Scale) {
+  const startX = ({ createdAt }: Session) => toX(Date.parse(createdAt));
+  const started = sessions
+    .filter(({ parentId }) => parentId === id)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const stems: Session[][] = [];
+  for (const session of started) {
+    const stem = stems.at(-1);
+    if (stem && startX(session) - startX(stem[0]) <= STEM_SPAN) stem.push(session);
+    else stems.push([session]);
+  }
+  return stems;
+}
+
+/** Takes the order of `byOrigin`, where a session comes after the one that started it. */
+function depthsOf(sessions: Session[]) {
+  const depths = new Map<string, number>();
+  return sessions.map(({ id, parentId }) => {
+    const above = parentId === null ? undefined : depths.get(parentId);
+    const depth = above === undefined ? 0 : above + 1;
+    depths.set(id, depth);
+    return depth;
+  });
+}
+
+function sizeAt(depth: number, size: LineSize) {
+  return depth > 0 ? helperSize(size) : size;
 }
 
 /** Where each line starts from. `ys` has the position of each session. */
@@ -218,23 +298,44 @@ export function placeLine(session: Session, { left, nowX, toX }: Scale): Line {
 }
 
 /**
- * Lines of sessions that did not merge. One that has just started is already
- * long enough to show its curve, and those that start together stay apart.
+ * Lines of sessions with a row of their own, in the order of `byOrigin`. One that
+ * has just started is already long enough to show its curve. Those that start
+ * together stay apart, unless they share a stem.
  */
 export function placeLines(sessions: Session[], scale: Scale, size: LineSize): Line[] {
-  const { curve, dot } = LANE_SIZES[size];
-  const shortest = curve + dot + 12;
   const apart = 2 * START_DOTS[size] + 4;
-  const newestFirst = [...sessions].sort(
-    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  const depths = depthsOf(sessions);
+  const sizes = new Map(
+    sessions.map(({ id }, index) => [id, LANE_SIZES[sizeAt(depths[index], size)]]),
   );
+  const stems = [
+    ...sessions.filter((_, index) => depths[index] === 0).map((session) => [session]),
+    ...sessions.flatMap(({ id }) => stemsOf(id, sessions, scale)),
+  ]
+    // Of two with the same time, the first one is the oldest.
+    .reverse()
+    .sort(([a], [b]) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
   const lines = new Map<string, Line>();
   let limit = Infinity;
-  for (const session of newestFirst) {
-    const line = placeLine(session, scale);
-    const wanted = Math.min(line.startX, line.endX - shortest, limit);
-    const startX = Math.max(scale.left, line.startX - MAX_SHIFT, wanted);
-    lines.set(session.id, { ...line, startX });
+  /** By session: the first stem that leaves its line. */
+  const firstStem = new Map<string, number>();
+  for (const stem of stems) {
+    const members = stem.map((session) => {
+      const line = placeLine(session, scale);
+      const { curve, dot } = sizes.get(session.id) ?? LANE_SIZES[size];
+      const stemX = firstStem.get(session.id) ?? Infinity;
+      const latest = Math.min(line.endX - curve - dot - 12, stemX - curve - STEM_GAP);
+      return { line, latest };
+    });
+    const [{ line: oldest }] = members;
+    const wanted = Math.min(oldest.startX, limit, ...members.map(({ latest }) => latest));
+    const startX = Math.max(scale.left, oldest.startX - MAX_SHIFT, wanted);
+    for (const { line } of members) {
+      lines.set(line.session.id, { ...line, startX, startVisible: oldest.startVisible });
+    }
+    const { parentId } = oldest.session;
+    if (parentId) firstStem.set(parentId, startX);
     limit = startX - apart;
   }
   return sessions.flatMap(({ id }) => lines.get(id) ?? []);
@@ -276,17 +377,44 @@ function loopRoom(rows: number, { first, pitch, bottom }: Rows) {
   return rows > 0 ? first + (rows - 1) * pitch + bottom : TRUNK_BOTTOM;
 }
 
-function placeRows(count: number, available: number, loopRows: number) {
-  const gaps = Math.max(count - 1, 1);
-  const room = available - loopRoom(loopRows, LOOPS) - TRUNK_GAP - ROOMY.first;
-  const fitting = Math.min(ROOMY.pitch, room / gaps);
-  const compact = count > 1 && fitting < ROOMY_MIN_PITCH;
-  const first = compact ? COMPACT.first : ROOMY.first;
-  const pitch = compact ? COMPACT.pitch : fitting;
-  const ys = Array.from({ length: count }, (_, index) => first + index * pitch);
-  const bottom = loopRoom(loopRows, compact ? COMPACT_LOOPS : LOOPS);
-  const height = Math.max(available, (ys.at(-1) ?? 0) + TRUNK_GAP + bottom);
-  return { ys, pitch, compact, height, trunkY: height - bottom };
+/** The first density where everything fits. The last one scrolls. */
+function placeRows(depths: number[], available: number, loopRows: number) {
+  const hasGroups = depths.some((depth) => depth > 0);
+  const room = available - TRUNK_GAP - loopRoom(loopRows, LOOPS);
+  const roomy = stackRows(depths, ROWS.roomy);
+  // Rows can lose a little before the density changes.
+  const excess = Math.max(0, roomy.last - room);
+  const own = ROWS.roomy.own - excess / Math.max(roomy.ownRows, 1);
+  const candidates: [Density, RowSizes][] = [
+    ["roomy", { ...ROWS.roomy, own: Math.max(own, ROOMY_MIN_ROW) }],
+    ...(hasGroups ? [["dense", ROWS.dense] as [Density, RowSizes]] : []),
+  ];
+  const fitting =
+    depths.length > 1
+      ? candidates.find(([, sizes]) => stackRows(depths, sizes).last <= room + 0.5)
+      : candidates[0];
+  const [density, sizes] = fitting ?? ["compact" as const, ROWS.compact];
+
+  const { ys, heights, last } = stackRows(depths, sizes);
+  const bottom = loopRoom(loopRows, density === "compact" ? COMPACT_LOOPS : LOOPS);
+  const height = Math.max(available, last + TRUNK_GAP + bottom);
+  return { ys, heights, density, height, trunkY: height - bottom };
+}
+
+/** The middle of each row. */
+function stackRows(depths: number[], { first, own, helper, gap }: RowSizes) {
+  const heights = depths.map((depth) => (depth > 0 ? helper : own));
+  let y = first;
+  /** How many whole rows of `own` are between the first middle and the last. */
+  let ownRows = 0;
+  const ys = depths.map((depth, index) => {
+    if (index === 0) return y;
+    const afterGroup = depth === 0 && depths[index - 1] > 0;
+    y += (heights[index - 1] + heights[index]) / 2 + (afterGroup ? gap : 0);
+    ownRows += (Number(depths[index - 1] === 0) + Number(depth === 0)) / 2;
+    return y;
+  });
+  return { ys, heights, last: ys.at(-1) ?? 0, ownRows };
 }
 
 /** Marks on round local times, such as 14:20 and 14:40. */
