@@ -34,7 +34,7 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 - **Imagens no terminal.** Cole uma imagem, ou deixe o Claude Code ler uma, e ela aparece na própria conversa.
 - **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
-- **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
+- **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros. Arraste para deixar na ordem que quiser. Remover um da lista não apaga nada do seu computador, e o histórico volta se você abrir a pasta de novo.
 - **Tudo no seu computador.** As sessões ficam em um arquivo SQLite local. O login é feito pelo Claude Code, e o Boughs nunca lê o seu token.
 
 ## Telas
@@ -165,6 +165,8 @@ O Boughs nunca lê as suas credenciais.
 | Nova sessão | `Cmd+N` | `Ctrl+Shift+N` |
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
 | Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
+| Mover o projeto selecionado, na tela inicial | `Option+Seta para cima`, `Option+Seta para baixo` | `Alt+Seta para cima`, `Alt+Seta para baixo` |
+| Remover o projeto selecionado da lista | `Fn+Delete` | `Delete` |
 | Abrir as configurações | `Cmd+,` | `Ctrl+Shift+,` |
 | Colar texto ou uma imagem no terminal | `Cmd+V` | `Ctrl+V` no Windows, `Ctrl+Shift+V` no Linux |
 | Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |

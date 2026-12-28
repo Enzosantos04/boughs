@@ -34,7 +34,7 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 - **Images in the terminal.** Paste an image, or let Claude Code read one, and it shows right in the conversation.
 - **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
-- **Several projects.** Switch between repositories while sessions keep running in the others.
+- **Several projects.** Switch between repositories while sessions keep running in the others. Drag them into the order you want. Removing one from the list deletes nothing from your computer, and its history comes back if you open the folder again.
 - **Local by design.** Sessions are stored in a SQLite file on your computer. Claude Code handles sign-in, and Boughs never reads your token.
 
 ## Screens
@@ -165,6 +165,8 @@ Boughs never reads your credentials.
 | New session | `Cmd+N` | `Ctrl+Shift+N` |
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
 | Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
+| Move the selected project, on the home screen | `Option+Up`, `Option+Down` | `Alt+Up`, `Alt+Down` |
+| Remove the selected project from the list | `Fn+Delete` | `Delete` |
 | Open the settings | `Cmd+,` | `Ctrl+Shift+,` |
 | Paste text or an image in the terminal | `Cmd+V` | `Ctrl+V` on Windows, `Ctrl+Shift+V` on Linux |
 | Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |

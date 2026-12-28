@@ -65,7 +65,7 @@ SQLite         PTY, git, claude, servidor de hooks
 
 ```
 src/
-  views/                      telas: início, linha do tempo, primeiro uso, configurações
+  views/                      telas: início, linha do tempo, primeiro uso, configurações; StartView escolhe entre início e primeiro uso
   components/                 linha do tempo, painel da sessão, nova sessão, terminal
     Terminal/images/          imagens no terminal, com o protocolo gráfico do Kitty
   hooks/                      useSessions, useCreateSession, useProject, useTerminal
@@ -86,6 +86,7 @@ src-tauri/migrations/
   0009_create_settings.sql
   0010_add_orchestration_to_sessions.sql
   0011_create_tasks.sql
+  0012_add_order_to_projects.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -93,7 +94,7 @@ src-tauri/src/
   controllers/
     session_controller.rs     criar, listar, mostrar, digitar, interromper, encerrar, retomar, remover
     agent_controller.rs       listar os agentes
-    project_controller.rs     abrir e listar projetos
+    project_controller.rs     abrir, listar, ordenar, remover e restaurar projetos
     program_controller.rs     conferir o Claude Code, o git e a conta do Claude, instalar o Claude Code
     diff_controller.rs        ver o diff, fazer merge
     settings_controller.rs    ler e salvar as configurações
@@ -103,7 +104,7 @@ src-tauri/src/
     dto.rs
   services/
     session_service.rs        ciclo de vida das sessões
-    project_service.rs        abrir, lembrar e listar projetos
+    project_service.rs        abrir, lembrar, listar, ordenar e remover projetos
     claude_service.rs         o Claude Code instalado e o login
     settings_service.rs       configurações do usuário
     notification_service.rs   decide quais avisos do sistema enviar
@@ -125,7 +126,7 @@ src-tauri/src/
     worktree.rs               Worktree
     diff.rs                   Diff, FileDiff e a leitura da saída do `git diff`
     event.rs                  SessionEvent
-    project.rs                Project, RecentProject, SuggestedProject
+    project.rs                Project, RecentProject, SuggestedProject e a ordem da lista
     settings.rs               Settings e os valores padrão
     notification.rs           Notification e os textos dos avisos
     orchestration.rs          ToolCall, News, Task e o que precisa de permissão
@@ -148,7 +149,9 @@ src-tauri/src/
 ## Frontend
 
 - **Views, não pages:** são telas de um app desktop, sem URLs.
-- **Tela inicial:** o app sempre abre nela. Mostra todos os projetos já abertos, com uma linha do tempo pequena de cada um. Os que precisam do usuário vêm primeiro, depois os abertos mais recentemente.
+- **Tela inicial:** o app sempre abre nela. Mostra os projetos já abertos, com uma linha do tempo pequena de cada um, na ordem que o usuário escolheu. Nada muda de lugar sozinho: um projeto que precisa do usuário só ganha destaque na própria linha, e abrir um projeto não o move. Um projeto novo entra no topo.
+- **Ordem dos projetos:** muda arrastando a alça da linha ou com `Alt+↑/↓`. O arraste usa eventos de ponteiro (`useRowDrag`), porque no Windows o Tauri fica com os do HTML, para receber as pastas soltas na janela. A ordem nova aparece antes de ser salva e volta se der erro.
+- **Remover um projeto:** pelo X da linha ou com `Delete`. Sem sessões abertas, ele sai na hora, com "Undo" por 10 segundos, que também aparece no primeiro uso, se era o último. Com sessões abertas, a tela pede confirmação antes de encerrá-las, e não há "Undo".
 - **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, com um botão para instalar ou atualizar o Claude Code e outro para entrar na conta, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real. Lista também os três últimos repositórios em que o usuário rodou o Claude Code. Para isso, lê só a pasta e a data de cada conversa no histórico local, e deixa de fora pastas temporárias e worktrees.
 - **Configurações:** abrem pela engrenagem ou com `⌘,`, por cima da tela atual, que continua montada e não perde o que o usuário estava escrevendo.
 - **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca. Enquanto o agente trabalha, a ponta é um spinner; mais lento, se ele só espera as sessões que criou. Uma sessão nova cresce a partir da origem, e as outras deslizam para abrir espaço. Para a curva aparecer desde o começo, a linha pode sair um pouco antes da hora real (`placeLines`). Com o sistema em "reduzir movimento", nada se anima.
@@ -379,6 +382,17 @@ CREATE TABLE sessions (
 - `parent_id`: sessão que criou esta, acrescentado na migration 0010. Fica vazio se foi o usuário.
 - `outcome` e `report`: o que ela contou a quem a criou, acrescentados na migration 0010. Voltam a ficar vazios quando ela recebe outra mensagem.
 - `updated_at` muda junto com o status, então em uma sessão `Stopped` é o horário em que ela terminou.
+
+### Tabela `projects`
+
+- `path`: a raiz do repositório, ou a própria pasta, se não tem git. É a chave.
+- `opened_at`: última vez que o usuário abriu.
+- `position`: lugar na lista, a partir do topo, acrescentado na migration 0012. Ao salvar uma ordem, tudo acontece em uma transação, e a lista da interface pode estar velha: o que ela não conhece fica no lugar, e o que não existe mais é ignorado.
+- `removed_at`: horário em que o projeto saiu da lista, acrescentado na migration 0012. Fica vazio enquanto ele está nela.
+
+Remover um projeto não apaga nada: a pasta, as branches, os worktrees e as sessões ficam, e o histórico volta quando a pasta é aberta de novo, no topo da lista. A linha guarda o lugar dele, para o "Undo". As sessões não têm chave estrangeira para `projects`, só o mesmo caminho em `repo_path`.
+
+Quem decide se há sessões abertas é o Rust (`close_project`). Enquanto um projeto é removido, nenhuma sessão começa: uma que já estava abrindo entra na conta, e o que uma sessão encerrada pediu não abre outra. O projeto só sai depois que os processos terminam. Se passarem de 10 segundos, ele fica e a tela mostra o erro. Só abrir a pasta traz um projeto de volta.
 
 ### Tabela `tasks`
 
