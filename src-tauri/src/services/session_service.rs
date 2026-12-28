@@ -1049,7 +1049,8 @@ impl Shared {
         let standing = |(id, session): (&SessionId, &Running)| {
             let standing = Standing {
                 parent_id: session.parent_id,
-                is_done: session.tracker.status() == SessionStatus::Done,
+                // One that is being closed has nothing more to tell.
+                is_done: session.tracker.status() == SessionStatus::Done && !session.is_dismissed,
                 goes_on: session.goes_on() || self.has_mail(*id) || self.has_busy(running, *id),
                 is_asking: session.is_asking,
             };
@@ -1832,6 +1833,20 @@ mod tests {
         sessions.ends_turn(child);
         // The main session leaves the question to the user.
         assert_eq!(sessions.finished(), [(main, main_with(0))]);
+    }
+
+    #[tokio::test]
+    async fn removing_the_project_finishes_nothing() {
+        let mut sessions = Sessions::new().await;
+        let main = sessions.open(None);
+        let child = sessions.open(Some(main));
+        sessions.ends_turn(main);
+        assert_eq!(sessions.finished(), []);
+        sessions.shared.dismiss(main);
+        // The process of the subagent may be gone first.
+        sessions.shared.close(child);
+        sessions.shared.close(main);
+        assert_eq!(sessions.finished(), []);
     }
 
     #[tokio::test]
