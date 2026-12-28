@@ -133,7 +133,12 @@ export function groupSummary(started: Session[], sessions: Session[]) {
     ],
     [count(({ status }) => status === "NeedsYou"), text.needsYouCount],
     [count(({ status }) => status === "Failed"), text.failedCount],
-    [count((session) => session.status === "Done" && !hasHelpers(session)), text.finishedCount],
+    [
+      count(
+        (session) => session.status === "Done" && !session.mergedAt && !hasHelpers(session),
+      ),
+      text.finishedCount,
+    ],
     [count(({ status, mergedAt }) => status === "Stopped" && !mergedAt), text.endedCount],
     [count(({ mergedAt }) => mergedAt !== null), text.mergedInGroup],
   ];

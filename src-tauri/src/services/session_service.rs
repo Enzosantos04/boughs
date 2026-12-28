@@ -9,7 +9,7 @@ use std::{
 use chrono::Utc;
 use tokio::{
     sync::{mpsc, watch},
-    time::sleep,
+    time::{sleep, timeout},
 };
 use uuid::Uuid;
 
@@ -60,6 +60,9 @@ const MESSAGE_TIMEOUT: Duration = Duration::from_secs(15);
 const USER_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long Claude Code has to take the first prompt.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a session that closes has to end.
+const EXIT_TIMEOUT: Duration = Duration::from_secs(10);
+const EXIT_CHECK: Duration = Duration::from_millis(50);
 const ESCAPE: &[u8] = b"\x1b";
 
 /// A session with a live process. The rest exist only in the database.
@@ -214,11 +217,7 @@ impl SessionService {
 
         // Before the worktree, so a missing Claude leaves nothing to undo.
         let claude = self.claude.executable().await?;
-        if let Some((from, to)) = self.worktrees.start_git(&folder).await?
-            && from != to
-        {
-            self.shared.repository.move_project(&from, &to).await?;
-        }
+        self.start_git(&folder).await?;
         let (repo_path, worktree) = if separate_copy && !worktree_service::is_plain(&folder).await?
         {
             let (repo_path, worktree) = self.worktrees.create(folder, prompt.as_deref()).await?;
@@ -229,6 +228,16 @@ impl SessionService {
         let session = Session::new(agent, prompt, repo_path.clone(), worktree);
         let events = self.open_new(claude, &session, repo_path, size).await?;
         Ok((session, events))
+    }
+
+    /// Gives git to a folder without it, if it can.
+    async fn start_git(&self, folder: &str) -> Result<(), AppError> {
+        if let Some((from, to)) = self.worktrees.start_git(folder).await?
+            && from != to
+        {
+            self.shared.repository.move_project(&from, &to).await?;
+        }
+        Ok(())
     }
 
     /// Starts a session for another one, from the branch of that one. Its
@@ -501,6 +510,17 @@ impl SessionService {
         Ok(overviews.collect())
     }
 
+    /// The sessions that another one started, even the ones off the list.
+    pub async fn every_child(&self, parent: SessionId) -> Result<Vec<Session>, AppError> {
+        // They always have a worktree.
+        let mut sessions = self.shared.repository.with_worktree().await?;
+        sessions.retain(|session| session.parent_id == Some(parent));
+        for session in &mut sessions {
+            session.status = self.status(session.id);
+        }
+        Ok(sessions)
+    }
+
     /// The sessions that another one started, newest first.
     pub async fn children(&self, parent: SessionId) -> Result<Vec<SessionOverview>, AppError> {
         let mut sessions = self.list().await?;
@@ -545,10 +565,16 @@ impl SessionService {
     /// not in a commit yet.
     pub async fn merge(&self, id: SessionId, message: Option<String>) -> Result<(), AppError> {
         let (repo_path, worktree) = self.worktree(id).await?;
-        self.merge_into(repo_path, id, worktree, message).await
+        self.merge_into(repo_path, id, worktree, message).await?;
+        if let Some(session) = self.shared.running().get_mut(&id) {
+            session.is_dismissed = true;
+            let _ = session.handle.stop();
+        }
+        Ok(())
     }
 
-    /// Merges a session into the branch of the one that started it.
+    /// Merges a session into the branch of the one that started it. It stays
+    /// open, for the user to look at.
     pub async fn merge_child(
         &self,
         parent: SessionId,
@@ -569,19 +595,41 @@ impl SessionService {
         }
         let base = self.find(parent).await?.working_dir().to_string();
         let (_, worktree) = self.worktree(id).await?;
-        self.merge_into(base, id, worktree, message).await?;
-        self.shared.dismiss(id);
+        self.merge_into(base, id, worktree, message).await
+    }
+
+    /// Ends a session that another one started and takes it off the list, along
+    /// with the ones it started. Their branches and folders stay.
+    pub async fn close_child(&self, parent: SessionId, id: SessionId) -> Result<(), AppError> {
+        self.child(parent, id).await?;
+        let sessions = self.shared.repository.list().await?;
+        let mut family = vec![id];
+        let mut next = 0;
+        while let Some(&id) = family.get(next) {
+            let started = sessions.iter().filter(|other| other.parent_id == Some(id));
+            family.extend(started.map(|session| session.id));
+            next += 1;
+        }
+        for id in &family {
+            self.shared.dismiss(*id);
+        }
+        let ended = async {
+            while family.iter().any(|id| self.is_open(*id)) {
+                sleep(EXIT_CHECK).await;
+            }
+        };
+        if timeout(EXIT_TIMEOUT, ended).await.is_err() {
+            return Err(refused("The session is still ending. Try again."));
+        }
+        for id in family {
+            self.shared.repository.remove(id, Utc::now()).await?;
+        }
+        self.shared.changed.send_replace(());
         Ok(())
     }
 
-    /// Ends a session that another one started, along with the ones it started.
-    pub async fn end_child(&self, parent: SessionId, id: SessionId) -> Result<(), AppError> {
-        self.child(parent, id).await?;
-        if self.shared.dismiss(id) {
-            Ok(())
-        } else {
-            Err(AppError::SessionClosed)
-        }
+    fn is_open(&self, id: SessionId) -> bool {
+        self.shared.running().contains_key(&id)
     }
 
     /// `folder` is on the base branch.
@@ -598,10 +646,6 @@ impl SessionService {
         }
         self.worktrees.merge(folder, worktree, message).await?;
         self.shared.repository.mark_merged(id, Utc::now()).await?;
-        if let Some(session) = self.shared.running().get_mut(&id) {
-            session.is_dismissed = true;
-            let _ = session.handle.stop();
-        }
         self.shared.changed.send_replace(());
         Ok(())
     }

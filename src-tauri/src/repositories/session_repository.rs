@@ -177,11 +177,13 @@ impl SessionRepository {
     }
 
     /// Does nothing if the session has already stopped: a late notice does not reopen it.
+    /// One that was merged and has more work can be merged again.
     pub async fn change_status(&self, id: SessionId, change: StatusChange) -> Result<(), AppError> {
         self.record(
             id,
             change,
-            "UPDATE sessions SET status = ?2, updated_at = ?3
+            "UPDATE sessions SET status = ?2, updated_at = ?3,
+                    merged_at = CASE WHEN ?2 = 'Working' THEN NULL ELSE merged_at END
              WHERE id = ?1 AND status <> 'Stopped'",
         )
         .await

@@ -82,7 +82,7 @@ pub fn permission_reason(tool: &str) -> Option<&'static str> {
         "send_message" => Some("It gives another session more work, which uses your plan."),
         "deny_permission" => Some("It denies what another session asked you."),
         "merge_session" => Some("It merges another session into the branch of this one."),
-        "close_session" => Some("It ends another session."),
+        "close_session" => Some("It ends another session and takes it off the timeline."),
         _ => None,
     }
 }

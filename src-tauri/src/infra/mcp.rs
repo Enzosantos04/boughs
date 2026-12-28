@@ -25,8 +25,12 @@ together, up to about 4 at once unless the user gives a number, and the rest as 
 - Then end your turn. Never wait in a loop, sleep or check again and again: Boughs wakes you \
 with a message when a session finishes, asks you something, fails, stops or waits for the user.
 - When one reports that it succeeded, review its branch and call merge_session, which merges it \
-into your branch and ends it. If it changed nothing, call close_session. If there are conflicts, \
-nothing is merged: ask the session to merge your branch into its own and resolve them.
+into your branch. If there are conflicts, nothing is merged: ask the session to merge your branch \
+into its own and resolve them.
+- Sessions stay open after that, for the user to look at. Call close_session only when the user \
+asks to close them. When all have finished, say that they can ask you that.
+- Start a new session for each new piece of work, even if others have finished. send_message is \
+only to go on with what that session was doing.
 - Your folder may be the one of the user, with changes of theirs. If those hold up a merge, ask \
 the user: never commit, stash or discard what is not yours.
 - When one asks you something, answer with send_message if the answer follows from the task or \
@@ -179,7 +183,7 @@ fn every_tool() -> Vec<Value> {
         }),
         json!({
             "name": "merge_session",
-            "description": "Merge a session you started into your branch and end it. It must not \
+            "description": "Merge a session you started into your branch. It stays open. It must not \
                 be working, and your folder must not have uncommitted changes.",
             "inputSchema": schema(json!({
                 "session_id": id,
@@ -191,8 +195,9 @@ fn every_tool() -> Vec<Value> {
         }),
         json!({
             "name": "close_session",
-            "description": "End a session you started without merging it, along with the ones it \
-                started. Its branch and folder stay.",
+            "description": "Close a session you started, when the user asks: it ends and leaves \
+                the timeline, along with the ones it started. It merges nothing. Its branch and \
+                folder stay.",
             "inputSchema": schema(json!({ "session_id": id }), &["session_id"]),
         }),
         json!({

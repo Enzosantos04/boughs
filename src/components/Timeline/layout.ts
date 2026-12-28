@@ -197,12 +197,13 @@ function withOwnLine(sessions: Session[], openId: string | null, scale: Scale) {
   const shown = new Set<string>();
   // Whoever started a session is older, and comes before it.
   return sessions.filter((session) => {
-    const { id, mergedAt, parentId } = session;
+    const { id, mergedAt, endedAt, parentId } = session;
     const inGroup =
       mergedAt !== null &&
       parentId !== null &&
       shown.has(parentId) &&
-      scale.toX(Date.parse(mergedAt)) >= scale.left;
+      // While it is open, it stays until it is closed.
+      (endedAt === null || scale.toX(Date.parse(mergedAt)) >= scale.left);
     // They only show next to their session.
     const isLeftOver = isSubagent(session) && !(parentId !== null && shown.has(parentId));
     const isShown = !isLeftOver && (!mergedAt || id === openId || inGroup);

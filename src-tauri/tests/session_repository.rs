@@ -280,6 +280,42 @@ async fn forgets_the_merge_when_the_session_goes_on() {
     let done = StatusChange::now(SessionStatus::Done);
     repository.reopen(merged.id, done).await.unwrap();
     assert_eq!(merged_at(merged.id).await, None);
+
+    // One that stays open after the merge.
+    repository.mark_merged(merged.id, now).await.unwrap();
+    repository.change_status(merged.id, done).await.unwrap();
+    assert_eq!(merged_at(merged.id).await, Some(now));
+    let working = StatusChange::now(SessionStatus::Working);
+    repository.change_status(merged.id, working).await.unwrap();
+    assert_eq!(merged_at(merged.id).await, None);
+}
+
+#[tokio::test]
+async fn closes_a_session_along_with_the_ones_it_started() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let started_by = |parent: &Session, path| Session {
+        parent_id: Some(parent.id),
+        ..session(path)
+    };
+    let parent = session("/a");
+    let child = started_by(&parent, "/b");
+    let grandchild = started_by(&child, "/c");
+    let other = started_by(&parent, "/d");
+    for session in [&parent, &child, &grandchild, &other] {
+        repository.insert(session).await.unwrap();
+    }
+    let service = start(&dir, &repository).await;
+    // Only the ones that it started itself.
+    assert!(service.close_child(parent.id, grandchild.id).await.is_err());
+    assert!(service.close_child(child.id, other.id).await.is_err());
+    service.close_child(parent.id, child.id).await.unwrap();
+    let left = repository.list().await.unwrap();
+    let left: Vec<_> = left.iter().map(|session| session.id).collect();
+    assert_eq!(left, [other.id, parent.id]);
+    // The plan still knows how it ended.
+    assert_eq!(service.every_child(parent.id).await.unwrap().len(), 2);
+    assert!(service.close_child(parent.id, child.id).await.is_err());
 }
 
 #[tokio::test]
