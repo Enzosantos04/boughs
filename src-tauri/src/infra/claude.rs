@@ -21,22 +21,26 @@ use crate::{
     infra::{
         executables::{ClaudeExecutable, hide_console},
         hook_server::HookEndpoint,
-        mcp, status_line,
+        mcp, pty, status_line,
     },
 };
 
 /// The token goes in the environment because other users can see command lines.
 pub const TOKEN_VAR: &str = "BOUGHS_HOOK_TOKEN";
+/// Claude Code only draws images in the terminals it knows, unless this is set.
+const IMAGES_VAR: &str = "CLAUDE_CODE_FORCE_TERMINAL_IMAGES";
 const HOOK_TIMEOUT_SECONDS: u32 = 5;
 /// While the user does not answer a session that another one started, that one
 /// can deny the request. Claude Code asks the user at the same time.
 const REQUEST_TIMEOUT_SECONDS: u32 = 24 * 60 * 60;
-const HOOK_EVENTS: [&str; 8] = [
+const HOOK_EVENTS: [&str; 10] = [
     "UserPromptSubmit",
     "PreToolUse",
     "PermissionRequest",
     "PostToolUse",
     "PostToolUseFailure",
+    "SubagentStart",
+    "SubagentStop",
     "Stop",
     "StopFailure",
     "Interrupt",
@@ -221,11 +225,24 @@ pub fn command(
     command.env("PATH", status_line::search_path(&claude.search_path));
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
+    if pty::passes_images() {
+        set_default(&mut command, IMAGES_VAR, "1");
+    }
+    // Otherwise Claude Code does not know that this terminal has links, and writes
+    // only their text.
+    set_default(&mut command, "FORCE_HYPERLINK", "1");
     command.env(TOKEN_VAR, &hooks.token);
     for name in PARENT_SESSION_VARS {
         command.env_remove(name);
     }
     command
+}
+
+/// Keeps what the user chose.
+fn set_default(command: &mut CommandBuilder, name: &str, value: &str) {
+    if command.get_env(name).is_none() {
+        command.env(name, value);
+    }
 }
 
 /// Claude Code adds these hooks to the ones the user already has. The status
@@ -330,6 +347,17 @@ mod tests {
         fs::write(project.join(format!("{saved}.jsonl")), "").unwrap();
         assert!(is_saved_in(config.path(), saved));
         assert!(!is_saved_in(config.path(), unknown));
+    }
+
+    #[test]
+    fn a_default_does_not_replace_what_the_user_chose() {
+        let name = "BOUGHS_TEST_DEFAULT";
+        let mut command = CommandBuilder::new("claude");
+        set_default(&mut command, name, "1");
+        assert_eq!(command.get_env(name), Some("1".as_ref()));
+        command.env(name, "0");
+        set_default(&mut command, name, "1");
+        assert_eq!(command.get_env(name), Some("0".as_ref()));
     }
 
     #[test]

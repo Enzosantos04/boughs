@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { Program } from "../../api/programs";
-import type { Language, Settings, TimelineRange } from "../../api/settings";
+import type { FinishedNotices, Language, Settings, TimelineRange } from "../../api/settings";
 import type { Usage } from "../../api/usage";
 import { ClaudeIcon, CodexIcon, Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
@@ -35,6 +35,7 @@ const LANGUAGES: { value: Language; label: string }[] = [
   { value: "english", label: "English" },
   { value: "portuguese", label: "Português" },
 ];
+const FINISHED_NOTICES: FinishedNotices[] = ["never", "allDone", "eachSubagent"];
 const RANGES: TimelineRange[] = ["twoHours", "eightHours", "oneDay"];
 const LEVELS = ["1", "2", "3", "4"];
 
@@ -88,7 +89,7 @@ function MainPage({
   const theme = useCurrentTheme();
   const { data: version } = useAppVersion();
   const change = (changes: Partial<Settings>) => saveSettings.mutate({ ...settings, ...changes });
-  const toggle = (name: "notifyNeedsYou" | "notifyFinished" | "notifyUsage" | "showUsage") => (
+  const toggle = (name: "notifyNeedsYou" | "notifyUsage" | "showUsage") => (
     <Row label={text[name]}>
       <Switch
         label={text[name]}
@@ -150,7 +151,17 @@ function MainPage({
             </Section>
             <Section title={text.notifications}>
               {toggle("notifyNeedsYou")}
-              {toggle("notifyFinished")}
+              <Row label={text.finishedNotices} hint={text.finishedNoticesHint} isHintBelow>
+                <Segmented
+                  label={text.finishedNotices}
+                  options={FINISHED_NOTICES.map((value) => ({
+                    value,
+                    label: text.finishedNoticesOptions[value],
+                  }))}
+                  value={settings.finishedNotices}
+                  onChange={(finishedNotices) => change({ finishedNotices })}
+                />
+              </Row>
               {toggle("notifyUsage")}
             </Section>
             <Section title={text.timeline}>

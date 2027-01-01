@@ -7,6 +7,7 @@ import {
   helpersAtWork,
   requestSentence,
   sessionTitle,
+  groupSummary,
   statusSentence,
   toolCall,
 } from "../../format";
@@ -19,10 +20,18 @@ import { useSize } from "../../hooks/useSize";
 import { text } from "../../i18n";
 import { Button } from "../Button/Button";
 import { LineCounts } from "../ChangedFiles/LineCounts";
+import { GroupTree } from "./GroupTree";
 import { LaneDrawing } from "./LaneDrawing";
-import { computeLayout, type Lane, type Loop, type TimelineLayout } from "./layout";
+import {
+  computeLayout,
+  TREE_INDENT,
+  type Lane,
+  type Loop,
+  type TimelineLayout,
+} from "./layout";
 import { LoopDrawing } from "./LoopDrawing";
 import { MergedMenu } from "./MergedMenu";
+import { isSubagent, sessionIdOf, withSubagents } from "./subagents";
 import { useGlide } from "./useGlide";
 import styles from "./Timeline.module.css";
 
@@ -69,9 +78,14 @@ export function Timeline({
   const [scrollRef, size] = useSize<HTMLDivElement>();
   const { timelineRange: range, appearance } = useSettings();
   const colorOf = useSessionColors(sessions);
-  const helpers = (id: string) => helpersAtWork(id, sessions);
+  const rows = withSubagents(sessions);
+  const helpers = (id: string) => helpersAtWork(id, rows);
+  // A subagent shows in the terminal of its session.
+  const toggleRow = (id: string) => {
+    if (sessionIdOf(id) === id || sessionIdOf(id) !== openId) onToggle(sessionIdOf(id));
+  };
   const layout = useGlide(
-    size && computeLayout({ sessions, openId, range, now, appearance, ...size }),
+    size && computeLayout({ sessions: rows, openId, range, now, appearance, ...size }),
   );
   const isOpen = openId !== null;
   // The panel covers what goes past it.
@@ -126,16 +140,20 @@ export function Timeline({
                   layout={layout}
                   now={now}
                   branch={branch}
+                  sessions={rows}
                   helpers={helpers(lane.session.id)}
+                  started={startedBy(lane, layout.lanes)}
                   open={lane.session.id === openId}
+                  isOpen={isOpen}
                   returning={returning}
-                  onToggle={onToggle}
+                  onToggle={toggleRow}
                 />
               ))}
-              {!layout.compact &&
+              {layout.density !== "compact" &&
                 !isOpen &&
                 layout.lanes.map(({ session, y }) => {
-                  const { id, status } = session;
+                  const { id, status, mergedAt } = session;
+                  if (mergedAt || isSubagent(session)) return null;
                   if (status === "Done" && helpers(id) === 0) {
                     return (
                       <ViewDiff
@@ -201,13 +219,21 @@ export function Timeline({
   );
 }
 
+/** The sessions with a line that leaves this one. */
+function startedBy({ session: { id } }: Lane, lanes: Lane[]) {
+  return lanes.flatMap(({ session }) => (session.parentId === id ? session : []));
+}
+
 function LaneRow({
   lane,
-  layout: { nowX, compact },
+  layout: { nowX, density },
   now,
   branch,
+  sessions,
   helpers,
+  started,
   open,
+  isOpen,
   returning,
   onToggle,
 }: {
@@ -215,13 +241,18 @@ function LaneRow({
   layout: TimelineLayout;
   now: number;
   branch: string | null;
+  sessions: Session[];
   /** How many sessions that it started are at work. */
   helpers: number;
+  /** The sessions that it started and that show under it. */
+  started: Session[];
   open: boolean;
+  /** Whether any session is open. */
+  isOpen: boolean;
   returning: boolean;
   onToggle: (id: string) => void;
 }) {
-  const { session, y, height, startX, titleWidth } = lane;
+  const { session, y, height, startX, titleWidth, depth } = lane;
   const { worktree, status, mergedAt } = session;
   // Its turn is over, but it goes on when they finish.
   const waiting = status === "Done" && helpers > 0;
@@ -234,7 +265,27 @@ function LaneRow({
     // In newer browsers it returns a promise, which an effect must not return.
     if (open) void ref.current?.scrollIntoView({ block: "nearest" });
   }, [open]);
+  const compact = density === "compact";
+  const isHelper = depth > 0;
+  const detailsX = nowX + 14 + (isOpen ? depth * TREE_INDENT : 0);
   const otherBase = worktree && worktree.baseBranch !== branch ? worktree.baseBranch : null;
+  const branchFacts = worktree && density === "roomy" && (
+    <>
+      {files.length > 0 ? (
+        <>
+          <span className={styles.fileCount}>{text.fileCount(files.length)}</span>
+          <LineCounts
+            added={files.reduce((total, { added }) => total + added, 0)}
+            removed={files.reduce((total, { removed }) => total + removed, 0)}
+          />
+        </>
+      ) : (
+        worktree.branch
+      )}
+      {/* In a group, the line already shows it. */}
+      {otherBase && !isHelper && ` ${text.from(otherBase)}`}
+    </>
+  );
 
   return (
     <button
@@ -242,6 +293,11 @@ function LaneRow({
       type="button"
       className={styles.lane}
       data-status={status}
+      data-merged={mergedAt ? true : undefined}
+      data-helper={isHelper || undefined}
+      data-leading={started.length > 0 || undefined}
+      data-waiting={waiting || undefined}
+      data-density={density}
       data-open={open || undefined}
       data-new={isNew || undefined}
       aria-expanded={open}
@@ -252,21 +308,14 @@ function LaneRow({
         <>
           <span className={styles.above} style={{ left: startX + 34, maxWidth: titleWidth }}>
             {title}
+            {/* Under the line, the stem would go through it. */}
+            {started.length > 0 && branchFacts && (
+              <span className={styles.beside}>{branchFacts}</span>
+            )}
           </span>
-          {worktree && !compact && (
+          {started.length === 0 && branchFacts && (
             <span className={styles.below} style={{ left: startX + 34, maxWidth: titleWidth }}>
-              {files.length > 0 ? (
-                <>
-                  <span className={styles.fileCount}>{text.fileCount(files.length)}</span>
-                  <LineCounts
-                    added={files.reduce((total, { added }) => total + added, 0)}
-                    removed={files.reduce((total, { removed }) => total + removed, 0)}
-                  />
-                </>
-              ) : (
-                worktree.branch
-              )}
-              {otherBase && ` ${text.from(otherBase)}`}
+              {branchFacts}
             </span>
           )}
         </>
@@ -276,25 +325,37 @@ function LaneRow({
           {title}
         </span>
       ) : compact ? (
-        <span className={styles.compactDetails} style={{ left: nowX + 14 }}>
+        <span className={styles.compactDetails} style={{ left: detailsX }}>
           <span className={styles.title}>
             {title}
           </span>
           <span className={styles.status}>
-            {mergedAt ? text.merged : waiting ? text.waiting : text.status[status]}
+            {mergedAt ? text.merged : waiting ? text.coordinating : text.status[status]}
           </span>
         </span>
       ) : (
-        <span className={styles.details} style={{ left: nowX + 14 }}>
+        <span className={styles.details} style={{ left: detailsX }}>
           {titleWidth === null && <span className={styles.title}>{title}</span>}
           <span className={styles.status}>
-            {waiting ? text.waitingOnSessions(helpers) : statusSentence(session, now)}
+            {waiting ? coordinatingSentence(started) : statusSentence(session, now)}
           </span>
-          {!waiting && <Explanation session={session} changed={files.length > 0} />}
+          {waiting ? (
+            // Its sessions are right under it, and the names get narrow.
+            !isOpen && <span className={styles.muted}>{groupSummary(started, sessions)}</span>
+          ) : (
+            !(isOpen && isHelper) &&
+            !mergedAt && <Explanation session={session} changed={files.length > 0} />
+          )}
         </span>
       )}
     </button>
   );
+}
+
+function coordinatingSentence(started: Session[]) {
+  return started.every(isSubagent)
+    ? text.coordinatingSubagents(started.length)
+    : text.coordinatingSessions(started.length);
 }
 
 /** Hidden while there is nothing to see. */
@@ -326,7 +387,7 @@ function ViewDiff({
 /** The clickable area of a merged session, with its name if it fits. */
 function LoopRow({
   loop: { session, y, startX, endX },
-  layout: { trunkY, compact },
+  layout: { trunkY, density },
   disabled,
   onOpen,
 }: {
@@ -335,6 +396,7 @@ function LoopRow({
   disabled: boolean;
   onOpen: (id: string) => void;
 }) {
+  const compact = density === "compact";
   const title = sessionTitle(session);
   const time = session.mergedAt && text.mergedAtLabel(formatMoment(session.mergedAt));
   const width = endX - startX;
@@ -365,13 +427,14 @@ function LoopRow({
 
 /** What the session does or waits for, under its status. */
 function Explanation({
-  session: { status, activity, failure, worktree },
+  session,
   changed,
 }: {
   session: Session;
   /** Whether it has something to merge. */
   changed: boolean;
 }) {
+  const { status, activity, failure, worktree } = session;
   switch (status) {
     case "Done":
       return (
@@ -406,7 +469,7 @@ function Explanation({
         </span>
       );
     case "Stopped":
-      return <span className={styles.muted}>{text.canResume}</span>;
+      return isSubagent(session) ? null : <span className={styles.muted}>{text.canResume}</span>;
     default:
       return null;
   }
@@ -435,7 +498,7 @@ function StartingPoint({
 }
 
 function Drawing({
-  layout: { height, nowX, trunkY, compact, lanes, loops, ticks },
+  layout: { height, nowX, trunkY, density, lanes, loops, ticks },
   width,
   openId,
   returning,
@@ -450,7 +513,11 @@ function Drawing({
   helpers: (id: string) => number;
   colorOf: ReturnType<typeof useSessionColors>;
 }) {
-  const size = compact ? "compact" : "roomy";
+  const size = density === "compact" ? "compact" : "roomy";
+  const parents = new Set(lanes.map(({ session }) => session.parentId));
+  // Lines that share a stem go over each other: the ones that ended stay below.
+  const isActive = ({ session }: Lane) => Number(session.status !== "Stopped");
+  const inOrder = [...lanes].sort((a, b) => a.depth - b.depth || isActive(a) - isActive(b));
   const returnX = width - RETURN_MARGIN;
 
   return (
@@ -460,11 +527,26 @@ function Drawing({
       ))}
       <line className={styles.nowLine} x1={nowX} x2={nowX} y1={0} y2={height} />
       <line className={styles.trunk} x1={0} x2={nowX} y1={trunkY} y2={trunkY} />
-      {lanes.map((lane) => {
-        const { session, y, endX } = lane;
+      {openId !== null && (
+        <g className={styles.tree}>
+          <GroupTree
+              lanes={lanes}
+              nowX={nowX}
+              openId={openId}
+              helpers={helpers}
+              colorOf={colorOf}
+            />
+        </g>
+      )}
+      {inOrder.map((lane) => {
+        const { session, y, endX, depth } = lane;
         const open = session.id === openId;
         return (
-          <g key={session.id} style={colorOf(session)}>
+          <g
+            key={session.id}
+            className={depth > 0 ? styles.helperLine : undefined}
+            style={colorOf(session)}
+          >
             {open && returning && (
               <path
                 className={styles.returning}
@@ -474,8 +556,9 @@ function Drawing({
             <LaneDrawing
               lane={lane}
               originY={lane.originY}
-              size={size}
+              size={lane.size}
               highlighted={open}
+              leading={parents.has(session.id)}
               waiting={session.status === "Done" && helpers(session.id) > 0}
             />
           </g>

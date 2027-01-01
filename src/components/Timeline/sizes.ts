@@ -17,6 +17,11 @@ export const LANE_SIZES: Record<LineSize, Size> = {
   mini: { curve: 9, dot: 5, thickness: 5 },
 };
 
+/** For the line of a session that another one started. */
+export function helperSize(size: LineSize): LineSize {
+  return size === "roomy" ? "compact" : size;
+}
+
 export const LOOP_SIZES: Record<LineSize, Size> = {
   roomy: { curve: 26, dot: 10, thickness: 7 },
   compact: { curve: 14, dot: 8, thickness: 5 },

@@ -2,8 +2,22 @@
   position: relative;
 }
 
-/* A line between projects, except next to the selected one. */
-.item + .item:not([data-selected])::before {
+.item[data-dragged] {
+  z-index: 2;
+}
+
+/* The others make room for the one being dragged. */
+[data-dragging] > .item:not([data-dragged]) {
+  transition: translate 0.15s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-dragging] > .item:not([data-dragged]) {
+    transition: none;
+  }
+}
+
+.item[data-divided]::before {
   position: absolute;
   z-index: 1;
   top: 0;
@@ -13,10 +27,6 @@
   background: var(--color-surface-hover);
   content: "";
   pointer-events: none;
-}
-
-.item[data-selected] + .item::before {
-  display: none;
 }
 
 /* The highlight and the "Open" button show where the focus is. */
@@ -41,6 +51,12 @@
   background: var(--color-surface);
   /* For the spinners, which hide the lines behind them. */
   --line-backdrop: var(--color-surface);
+}
+
+.item[data-dragged] .row {
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 8px 24px var(--color-shadow);
 }
 
 .drawing {
@@ -131,10 +147,73 @@
   color: var(--color-danger);
 }
 
-.open {
+/* Larger than the dots, in the margin of the row. */
+.handle {
+  position: absolute;
+  top: calc(50% - 24px);
+  left: -8px;
+  display: flex;
+  width: 24px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:hover:enabled,
+.item[data-dragged] .handle {
+  color: var(--color-text);
+}
+
+.item[data-dragged] .handle {
+  cursor: grabbing;
+}
+
+.handle path {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+/* The clicks that are not on a button go to the row. */
+.actions {
   position: absolute;
   right: 16px;
   bottom: calc(18px - 2 * var(--squeeze));
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.remove {
+  display: flex;
+  width: 28px;
+  height: calc(28px - 2 * var(--squeeze));
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  pointer-events: auto;
+}
+
+.remove:hover:enabled {
+  color: var(--color-text);
+}
+
+.remove path {
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.open {
   display: flex;
   height: calc(28px - 2 * var(--squeeze));
   align-items: center;

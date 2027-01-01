@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 pub struct Settings {
     pub language: Language,
     pub notify_needs_you: bool,
-    pub notify_finished: bool,
+    pub finished_notices: FinishedNotices,
     /// When the usage of a plan goes over `usage::HIGH_PERCENT`.
     pub notify_usage: bool,
     pub timeline_range: TimelineRange,
@@ -137,6 +137,17 @@ pub enum Language {
     Portuguese,
 }
 
+/// When the user wants to know that work is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FinishedNotices {
+    Never,
+    /// Once, when a session and the ones it started are done.
+    AllDone,
+    /// Also when each session that another one started is done.
+    EachSubagent,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TimelineRange {
@@ -150,7 +161,7 @@ impl Default for Settings {
         Self {
             language: Language::English,
             notify_needs_you: true,
-            notify_finished: false,
+            finished_notices: FinishedNotices::AllDone,
             notify_usage: true,
             timeline_range: TimelineRange::TwoHours,
             show_usage: true,
@@ -212,5 +223,15 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(serde_json::from_str::<Settings>(saved).unwrap(), expected);
+    }
+
+    #[test]
+    fn the_old_choice_about_finished_sessions_gives_way_to_the_default() {
+        for old in [true, false] {
+            let saved = format!(r#"{{ "notifyFinished": {old}, "showUsage": false }}"#);
+            let settings: Settings = serde_json::from_str(&saved).unwrap();
+            assert_eq!(settings.finished_notices, FinishedNotices::AllDone);
+            assert!(!settings.show_usage);
+        }
     }
 }

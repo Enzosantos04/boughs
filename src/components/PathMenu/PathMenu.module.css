@@ -1,0 +1,79 @@
+.menu {
+  position: fixed;
+  /* The place comes from the link. */
+  inset: 0 auto auto 0;
+  width: max-content;
+  min-width: 280px;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  animation: appear 100ms ease-out;
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px var(--color-shadow);
+  color: var(--color-text);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-left: 8px;
+}
+
+.path {
+  display: -webkit-box;
+  overflow: hidden;
+  flex: 1;
+  margin: 6px 0;
+  -webkit-box-orient: vertical;
+  color: var(--color-text-muted);
+  font: var(--text-small)/1.5 var(--font-mono);
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
+}
+
+.divider {
+  margin: 4px 8px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.item {
+  display: flex;
+  width: 100%;
+  height: calc(28px - 2 * var(--squeeze));
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--color-surface-hover);
+}
+
+.keys {
+  color: var(--color-text-muted);
+  font: inherit;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+}

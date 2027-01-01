@@ -49,6 +49,23 @@ impl SessionRepository {
         Self { pool }
     }
 
+    /// The project is the same, with its path written in another way.
+    pub async fn move_project(&self, from: &str, to: &str) -> Result<(), AppError> {
+        let mut transaction = self.pool.begin().await?;
+        for statement in [
+            "UPDATE sessions SET repo_path = ?2 WHERE repo_path = ?1",
+            "UPDATE OR REPLACE projects SET path = ?2 WHERE path = ?1",
+        ] {
+            sqlx::query(statement)
+                .bind(from)
+                .bind(to)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        transaction.commit().await?;
+        Ok(())
+    }
+
     pub async fn insert(&self, session: &Session) -> Result<(), AppError> {
         let worktree = session.worktree.as_ref();
         let mut transaction = self.pool.begin().await?;
@@ -160,11 +177,13 @@ impl SessionRepository {
     }
 
     /// Does nothing if the session has already stopped: a late notice does not reopen it.
+    /// One that was merged and has more work can be merged again.
     pub async fn change_status(&self, id: SessionId, change: StatusChange) -> Result<(), AppError> {
         self.record(
             id,
             change,
-            "UPDATE sessions SET status = ?2, updated_at = ?3
+            "UPDATE sessions SET status = ?2, updated_at = ?3,
+                    merged_at = CASE WHEN ?2 = 'Working' THEN NULL ELSE merged_at END
              WHERE id = ?1 AND status <> 'Stopped'",
         )
         .await

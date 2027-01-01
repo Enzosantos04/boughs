@@ -69,6 +69,15 @@
   padding: calc(7px - var(--squeeze)) 0;
 }
 
+.row[data-hint-below] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.row[data-hint-below] > .hint {
+  flex-basis: 100%;
+}
+
 .section > :not(.heading) + .row {
   border-top: 1px solid var(--color-surface-hover);
 }

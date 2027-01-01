@@ -15,6 +15,8 @@ pub struct Mail {
 pub struct Mailbox {
     waiting: Vec<Mail>,
     typed: Option<Typed>,
+    /// On their way here, still to be written.
+    coming: usize,
 }
 
 /// In the terminal, but Claude Code did not take it yet.
@@ -30,8 +32,17 @@ impl Mailbox {
         self.waiting.push(mail);
     }
 
+    /// Another one will be added, or not, and then `arrived` is called.
+    pub fn expect(&mut self) {
+        self.coming += 1;
+    }
+
+    pub fn arrived(&mut self) {
+        self.coming = self.coming.saturating_sub(1);
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.waiting.is_empty()
+        self.waiting.is_empty() && self.coming == 0
     }
 
     /// Drops the ones about requests that are no longer `open`.
@@ -106,6 +117,8 @@ impl Draft {
             // Ctrl+C and Ctrl+U clear it.
             b"\x03" | b"\x15" => self.letters = 0,
             _ if FROM_HISTORY.contains(&data) => self.letters = UNKNOWN,
+            // Claude Code puts an image from the clipboard in the input.
+            b"\x16" | b"\x1bv" => self.letters = self.letters.saturating_add(1).min(UNKNOWN),
             // Other keys, and what the terminal answers by itself.
             [b'\x1b', ..] if !data.starts_with(PASTE) => {}
             _ => {
@@ -160,6 +173,16 @@ mod tests {
     }
 
     #[test]
+    fn is_not_empty_while_a_message_is_coming() {
+        let mut mailbox = Mailbox::default();
+        mailbox.expect();
+        assert!(!mailbox.is_empty());
+        assert_eq!(mailbox.next(0), None);
+        mailbox.arrived();
+        assert!(mailbox.is_empty());
+    }
+
+    #[test]
     fn drops_what_was_answered_before_it_went() {
         let id = SessionId::generate();
         let mut mailbox = Mailbox::default();
@@ -188,6 +211,11 @@ mod tests {
         assert!(!after(&["\x1b[200~two\nlines\x1b[201~"]));
         assert!(after(&["\x15"]));
         assert!(!after(&["\x1b[A", "\x7f"]));
+        assert!(after(&["\x15", "\x1b_Gi=1;OK\x1b\\"]));
+        for paste_image in ["\x16", "\x1bv"] {
+            assert!(!after(&[paste_image]));
+            assert!(after(&["\x7f"]));
+        }
 
         // It may have been a command, which opens a menu.
         draft.press(b"\r");

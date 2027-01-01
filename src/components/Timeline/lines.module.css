@@ -26,6 +26,11 @@
   fill: var(--color-working);
 }
 
+/* The line that a group hangs from. */
+[data-leading] > .line {
+  stroke: var(--color-working);
+}
+
 [data-status="Stopped"] > .line {
   stroke: var(--color-line-ended);
 }

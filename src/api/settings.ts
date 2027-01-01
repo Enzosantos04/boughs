@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type Language = "english" | "portuguese";
 export type TimelineRange = "twoHours" | "eightHours" | "oneDay";
+/** `allDone` is once, for a session and the ones it started. */
+export type FinishedNotices = "never" | "allDone" | "eachSubagent";
 
 export type AppearanceMode = "system" | "light" | "dark";
 export type LineColors = "theme" | "single" | "perSession";
@@ -61,7 +63,7 @@ export interface TerminalLook {
 export interface Settings {
   language: Language;
   notifyNeedsYou: boolean;
-  notifyFinished: boolean;
+  finishedNotices: FinishedNotices;
   /** When the usage of a plan goes over 80%. */
   notifyUsage: boolean;
   timelineRange: TimelineRange;

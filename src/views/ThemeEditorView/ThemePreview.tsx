@@ -300,6 +300,7 @@ function session(
     activity: null,
     failure: null,
     parentId: null,
+    subagents: [],
     awaitingTerminal: false,
   };
 }

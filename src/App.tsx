@@ -4,15 +4,15 @@ import { ProjectProvider, useProjectSelection } from "./context/ProjectContext";
 import { SettingsProvider, useSettingsScreen } from "./context/SettingsContext";
 import { useAttachTerminals } from "./hooks/useAttachTerminals";
 import { useLook } from "./hooks/useLook";
+import { useOpenFromNotification } from "./hooks/useOpenFromNotification";
 import { useProjects } from "./hooks/useProjects";
 import { useSessions, useSessionUpdates } from "./hooks/useSessions";
 import { useSettings } from "./hooks/useSettings";
 import { useShortcut } from "./hooks/useShortcut";
 import { useTerminalLook } from "./hooks/useTerminalLook";
-import { FirstRunView } from "./views/FirstRunView/FirstRunView";
 import { useUsageUpdates } from "./hooks/useUsage";
-import { HomeView } from "./views/HomeView/HomeView";
 import { SettingsView } from "./views/SettingsView/SettingsView";
+import { StartView } from "./views/StartView/StartView";
 import { TimelineView } from "./views/TimelineView/TimelineView";
 
 export function App() {
@@ -33,6 +33,7 @@ function Screens() {
   useUsageUpdates();
   useLook();
   useTerminalLook();
+  useOpenFromNotification();
   const { language } = useSettings();
   const { isOpen, openSettings, closeSettings } = useSettingsScreen();
   useShortcut(",", openSettings);
@@ -54,7 +55,7 @@ function CurrentView() {
   const { isPending: isLoadingSessions } = useSessions();
 
   if (selectedPath) return <TimelineView key={selectedPath} projectPath={selectedPath} />;
-  // The sessions tell which project comes first.
+  // Without the sessions, every project would look idle for a moment.
   if (isPending || isLoadingSessions) return null;
-  return projects?.length ? <HomeView projects={projects} /> : <FirstRunView />;
+  return <StartView projects={projects ?? []} />;
 }

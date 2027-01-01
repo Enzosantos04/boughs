@@ -25,16 +25,18 @@ O nome significa *galhos*, em inglês, e se pronuncia "báuz".
 
 ## Recursos
 
-- **Na sua pasta ou em uma cópia.** Uma sessão trabalha direto na pasta do projeto, sem ocupar mais espaço, ou no próprio worktree e branch do git, para os agentes não editarem os mesmos arquivos. Você escolhe em cada uma. Pastas sem git também servem.
+- **Na sua pasta ou em uma cópia.** Uma sessão trabalha direto na pasta do projeto, sem ocupar mais espaço, ou no próprio worktree e branch do git, para os agentes não editarem os mesmos arquivos. Você escolhe em cada uma. Em uma pasta sem git, o Boughs inicia o git para você.
 - **Linha do tempo.** As sessões saem da branch principal quando começam e correm até agora. Dá para ver de relance o que está aberto e desde quando.
 - **Status ao vivo.** O Claude Code avisa o Boughs quando está trabalhando, esperando você ou quando terminou. O traço grosso mostra que ele está trabalhando, e uma sessão que precisa de você ganha destaque.
 - **Retome quando quiser.** Encerrar uma sessão ou fechar o app não perde a conversa. Retome na mesma pasta e na mesma branch.
 - **Diff e merge.** Revise o que mudou, arquivo por arquivo. O trabalho de uma sessão com cópia própria vai para a sua branch com um merge pelo app. Se houver conflito, a sua pasta volta a ficar como estava.
 - **Terminal de verdade.** Você usa o próprio Claude Code, com a sua conta, as suas configurações e os seus atalhos. O Boughs não substitui a interface dele.
-- **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela.
+- **Imagens no terminal.** Cole uma imagem, ou deixe o Claude Code ler uma, e ela aparece na própria conversa.
+- **Caminhos clicáveis.** Abra os arquivos e as pastas que o terminal cita em um painel, no app padrão ou no gerenciador de arquivos. Um clique nunca roda programas nem scripts.
+- **Sessões que criam sessões.** Peça a uma delas para dividir o trabalho. Ela cria as outras, cada uma na própria cópia, responde a elas e junta tudo na branch dela. Elas continuam abertas para você ver, até você pedir a ela que as feche.
 - **Comece com um pedido.** A primeira mensagem vai direto para o agente e dá nome à sessão e à branch.
 - **Do seu jeito.** Sete temas, claros e escuros, e um editor para criar o seu. Cada sessão pode ter a própria cor.
-- **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros.
+- **Vários projetos.** Troque de repositório enquanto as sessões continuam rodando nos outros. Arraste para deixar na ordem que quiser. Remover um da lista não apaga nada do seu computador, e o histórico volta se você abrir a pasta de novo.
 - **Tudo no seu computador.** As sessões ficam em um arquivo SQLite local. O login é feito pelo Claude Code, e o Boughs nunca lê o seu token.
 
 ## Telas
@@ -122,7 +124,8 @@ Alguns detalhes importantes:
 - Cada cópia ocupa espaço, quase todo do que é instalado e compilado nela: um projeto em Rust pode passar de vários gigabytes por cópia.
 - Mudanças sem commit na sua pasta não vão para uma cópia separada.
 - Arquivos ignorados pelo git, como `.env` e `node_modules`, também não são copiados.
-- Em uma pasta sem git não há cópia separada, diff nem merge, e uma sessão não cria outras.
+- Quando uma sessão pode criar outras, os subagentes gerais do Claude Code também viram sessões, com terminal e cópia próprios. Os que só pesquisam, como o Explore, continuam rodando dentro da sessão. Dá para desligar isso nas configurações.
+- O Boughs inicia o git em uma pasta sem ele, com um primeiro commit dos seus arquivos, que fica só no seu computador. Não faz isso na sua pasta de usuário, em outras como Documentos, em uma pasta com outros repositórios nem em uma com mais de 1 GB. Nelas não há cópia separada, diff nem merge, e uma sessão não cria outras.
 - Portas e bancos de dados são os mesmos para todas as sessões. Uma cópia separada só isola os arquivos.
 - Para o merge, a sua pasta precisa estar na branch de onde a sessão saiu, sem mudanças pendentes. Se não estiver, o Boughs avisa e não muda nada.
 - Uma sessão que já passou pelo merge pode ser retomada e passar por outro.
@@ -140,6 +143,16 @@ Peça em qualquer sessão que você criar, por exemplo: "divida isso em três se
 - Uma sessão criada por outra pode criar mais, até quatro níveis.
 
 Dá para desligar ou escolher menos níveis nas configurações.
+
+### Avisos
+
+O Boughs avisa pelo sistema quando:
+
+- Uma sessão precisa de você ou falha.
+- O trabalho termina: um aviso só, quando a sessão que você abriu e todas as que ela criou terminam. Você também pode pedir um a cada uma delas, ou nenhum. Uma sessão com algo ainda rodando em segundo plano, como um servidor, não conta como terminada.
+- O uso de um plano passa de 80%.
+
+Com o Boughs na sua frente, ele só avisa sobre sessões que não estão na tela. Clique em um aviso para abrir a sessão.
 
 ### Configurações
 
@@ -171,7 +184,12 @@ O Boughs nunca lê as suas credenciais.
 | Nova sessão | `Cmd+N` | `Ctrl+Shift+N` |
 | Iniciar a sessão que você descreveu | `Cmd+Enter` | `Ctrl+Enter` |
 | Abrir uma pasta, na tela inicial | `Cmd+O` | `Ctrl+Shift+O` |
+| Mover o projeto selecionado, na tela inicial | `Option+Seta para cima`, `Option+Seta para baixo` | `Alt+Seta para cima`, `Alt+Seta para baixo` |
+| Remover o projeto selecionado da lista | `Fn+Delete` | `Delete` |
 | Abrir as configurações | `Cmd+,` | `Ctrl+Shift+,` |
+| Colar texto ou uma imagem no terminal | `Cmd+V` | `Ctrl+V` no Windows, `Ctrl+Shift+V` no Linux |
+| Abrir um caminho do terminal no painel | `Cmd+Clique` | `Ctrl+Clique` |
+| Abrir um caminho do terminal no aplicativo padrão | `Shift+Cmd+Clique` | `Ctrl+Shift+Clique` |
 | Recolher a sessão aberta, ou voltar para todos os projetos | `Cmd+Seta para cima` | `Ctrl+Shift+Seta para cima` |
 
 ### Onde ficam os seus dados
@@ -234,7 +252,7 @@ A CI roda as mesmas verificações, com o clippy e os testes de Rust no Linux, n
 
 ## Licença
 
-Ainda não há uma licença definida. Por enquanto, todos os direitos são reservados.
+Ainda não há uma licença definida. Por enquanto, todos os direitos são reservados. A versão para Windows vem com [dois arquivos do Windows Terminal](src-tauri/conpty/README.md), da Microsoft, sob a licença MIT.
 
 ---
 

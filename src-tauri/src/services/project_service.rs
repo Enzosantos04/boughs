@@ -12,7 +12,7 @@ use crate::{
     error::AppError,
     infra::{claude, git},
     repositories::project_repository::ProjectRepository,
-    services::{blocking, worktree_service::WorktreeService},
+    services::{blocking, session_service::SessionService, worktree_service::WorktreeService},
 };
 
 /// As many as fit in the first run screen.
@@ -42,7 +42,8 @@ impl ProjectService {
         self.worktrees.project(folder).await
     }
 
-    /// Finds the project and remembers that the user opened it.
+    /// Finds the project and remembers that the user opened it. If it was not on
+    /// the list, it goes to the top.
     pub async fn open(&self, folder: String) -> Result<Project, AppError> {
         let project = self.find(folder).await?;
         self.repository
@@ -66,7 +67,41 @@ impl ProjectService {
         .await
     }
 
-    /// Most recently opened first.
+    /// Takes the project off the list. Its folder, branches, worktrees and sessions
+    /// stay, so it can be restored. Its open sessions only end with `end_sessions`.
+    pub async fn remove(
+        &self,
+        sessions: &SessionService,
+        path: &str,
+        end_sessions: bool,
+    ) -> Result<(), AppError> {
+        if !self.repository.is_listed(path).await? {
+            return Err(AppError::ProjectNotFound);
+        }
+        // Held until the end, so that no session starts in it meanwhile.
+        let _closed = sessions.close_project(path, end_sessions).await?;
+        if self.repository.remove(path, Utc::now()).await? {
+            Ok(())
+        } else {
+            Err(AppError::ProjectNotFound)
+        }
+    }
+
+    /// Undoes `remove`: the project goes back to where it was.
+    pub async fn restore(&self, path: &str) -> Result<(), AppError> {
+        if self.repository.restore(path).await? {
+            Ok(())
+        } else {
+            Err(AppError::ProjectNotFound)
+        }
+    }
+
+    /// `paths` may be out of date: a project may have come or gone since then.
+    pub async fn reorder(&self, paths: &[String]) -> Result<(), AppError> {
+        self.repository.reorder(paths).await
+    }
+
+    /// In the order of the user.
     pub async fn list(&self) -> Result<Vec<RecentProject>, AppError> {
         let projects = self.repository.list().await?;
         if projects.is_empty() {

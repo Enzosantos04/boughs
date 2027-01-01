@@ -13,7 +13,7 @@ export async function openTerminal(
   try {
     const id = await open({
       size: { cols: terminal.xterm.cols, rows: terminal.xterm.rows },
-      onOutput: (bytes) => terminal.xterm.write(bytes),
+      onOutput: terminal.write,
       onExit: () => {
         terminal.end();
         void refresh();

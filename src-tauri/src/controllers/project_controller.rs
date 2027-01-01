@@ -1,11 +1,11 @@
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use tauri::State;
 
 use crate::{
     controllers::dto::{ProjectDto, RecentProjectDto, SuggestedProjectDto},
     error::AppError,
-    services::project_service::ProjectService,
+    services::{project_service::ProjectService, session_service::SessionService},
 };
 
 /// Also accepts a folder inside the repository.
@@ -34,6 +34,36 @@ pub async fn list_projects(
 ) -> Result<Vec<RecentProjectDto>, AppError> {
     let projects = service.list().await?;
     Ok(projects.into_iter().map(Into::into).collect())
+}
+
+/// Nothing is deleted from the disk. Fails if there are open sessions, unless
+/// `end_sessions` says to end them.
+#[tauri::command]
+pub async fn remove_project(
+    service: State<'_, ProjectService>,
+    sessions: State<'_, Arc<SessionService>>,
+    path: String,
+    end_sessions: bool,
+) -> Result<(), AppError> {
+    service.remove(&sessions, &path, end_sessions).await
+}
+
+/// Undoes `remove_project`.
+#[tauri::command]
+pub async fn restore_project(
+    service: State<'_, ProjectService>,
+    path: String,
+) -> Result<(), AppError> {
+    service.restore(&path).await
+}
+
+/// Saves the order of the list.
+#[tauri::command]
+pub async fn reorder_projects(
+    service: State<'_, ProjectService>,
+    paths: Vec<String>,
+) -> Result<(), AppError> {
+    service.reorder(&paths).await
 }
 
 /// Repositories where the user has run Claude Code, for the first run.

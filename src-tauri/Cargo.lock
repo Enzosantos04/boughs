@@ -372,12 +372,14 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tauri-winrt-notification",
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "toml",
  "uuid",
  "which",
+ "windows-registry",
  "yaml_serde",
 ]
 

@@ -47,32 +47,41 @@ export function Section({ title, children }: { title: string; children: ReactNod
 export function Row({
   label,
   hint,
+  isHintBelow = false,
   isPath = false,
   failed = false,
   children,
 }: {
   label: string;
   hint?: string | null;
+  /** Under the control too, with the whole width. */
+  isHintBelow?: boolean;
   isPath?: boolean;
   failed?: boolean;
   children?: ReactNode;
 }) {
+  const details = hint !== undefined && (
+    <p
+      className={styles.hint}
+      data-path={isPath || undefined}
+      data-failed={failed || undefined}
+      title={isPath ? (hint ?? undefined) : undefined}
+    >
+      {hint}
+    </p>
+  );
   return (
-    <div className={styles.row} data-hint={hint !== undefined || undefined}>
+    <div
+      className={styles.row}
+      data-hint={hint !== undefined || undefined}
+      data-hint-below={isHintBelow || undefined}
+    >
       <div className={styles.label}>
         {label}
-        {hint !== undefined && (
-          <p
-            className={styles.hint}
-            data-path={isPath || undefined}
-            data-failed={failed || undefined}
-            title={isPath ? (hint ?? undefined) : undefined}
-          >
-            {hint}
-          </p>
-        )}
+        {!isHintBelow && details}
       </div>
       {children}
+      {isHintBelow && details}
     </div>
   );
 }

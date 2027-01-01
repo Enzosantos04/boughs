@@ -1,4 +1,5 @@
 pub mod claude_service;
+pub mod file_service;
 pub mod look_service;
 pub mod notification_service;
 pub mod orchestration_service;

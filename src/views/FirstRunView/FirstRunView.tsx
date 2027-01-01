@@ -16,14 +16,15 @@ import { shortcutLabels } from "../../platform";
 import styles from "./FirstRunView.module.css";
 import { TimelineExample } from "./TimelineExample";
 
-export function FirstRunView() {
+/** `error` is from undoing the removal of the last project. */
+export function FirstRunView({ error: undoError }: { error: Error | null }) {
   const { error: projectsError } = useProjects();
   const { data: suggestions = [], isPending: isLoadingSuggestions } = useSuggestedProjects();
   const now = useNow();
   const { data: programs } = usePrograms();
   const { data: version } = useAppVersion();
   const { mutate: openProject, isPending, error: openError } = useOpenProject();
-  const error = openError ?? projectsError;
+  const error = openError ?? undoError ?? projectsError;
   const isOver = useFolderDrop(openProject);
   useShortcut("o", () => openProject(undefined));
 
