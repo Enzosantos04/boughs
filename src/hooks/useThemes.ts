@@ -1,8 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { deleteTheme, importTheme, listFonts, listThemes, saveTheme } from "../api/themes";
-import { currentTheme } from "../theme/themes";
-import { useSettings } from "./useSettings";
 
 export const themesKey = ["themes"] as const;
 
@@ -23,11 +21,6 @@ export function useSystemIsDark() {
 /** The ones the user made. Loaded before the first screen, so it never waits. */
 export function useOwnThemes() {
   return useSuspenseQuery({ queryKey: themesKey, queryFn: listThemes }).data;
-}
-
-export function useCurrentTheme() {
-  const { appearance } = useSettings();
-  return currentTheme(appearance, useSystemIsDark(), useOwnThemes());
 }
 
 function useChangeThemes<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
