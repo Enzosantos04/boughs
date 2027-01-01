@@ -69,7 +69,7 @@ src/
   components/                 linha do tempo, painel da sessão, nova sessão, terminal
     Terminal/images/          imagens no terminal, com o protocolo gráfico do Kitty
   hooks/                      useSessions, useCreateSession, useProject, useTerminal
-  context/                    só estado de UI: sessão ativa, projeto aberto, configurações abertas
+  context/                    estado de UI (sessão ativa, projeto aberto, configurações abertas) e o tema em uso
   i18n/                       textos da interface
   api/                        único lugar que chama invoke, com os tipos dos DTOs
   styles/                     variáveis e CSS global
@@ -89,6 +89,7 @@ src-tauri/migrations/
   0011_create_tasks.sql
   0012_add_order_to_projects.sql
   0013_create_themes.sql
+  0014_add_place_to_sessions.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -175,8 +176,9 @@ src-tauri/src/
 - **Remover um projeto:** pelo X da linha ou com `Delete`. Sem sessões abertas, ele sai na hora, com "Undo" por 10 segundos, que também aparece no primeiro uso, se era o último. Com sessões abertas, a tela pede confirmação antes de encerrá-las, e não há "Undo".
 - **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, com um botão para instalar ou atualizar o Claude Code e outro para entrar na conta, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real. Lista também os três últimos repositórios em que o usuário rodou o Claude Code. Para isso, lê só a pasta e a data de cada conversa no histórico local, e deixa de fora pastas temporárias e worktrees.
 - **Configurações:** abrem pela engrenagem ou com `⌘,`, por cima da tela atual, que continua montada e não perde o que o usuário estava escrevendo.
-- **Temas:** sete vêm com o app, em `src/theme/builtIn.ts`, e o usuário pode criar outros. Ele escolhe um claro e um escuro, e usa um deles sempre ou segue o sistema. O tema em uso vira variáveis de CSS no `<html>` antes da primeira tela; uma prévia usa as mesmas variáveis no próprio elemento. As cores que o usuário não escolhe, como o fundo de uma linha adicionada, são calculadas das outras. O editor avisa quando o contraste fica abaixo de 4,5:1. Para quem não mexe em nada, o app continua com o tema Boughs, escuro.
-- **Cor das linhas:** uma só ou uma por sessão, na ordem em que foram criadas. A cor nunca é o único sinal do status: a espessura e a ponta continuam dizendo o que acontece.
+- **Temas:** sete vêm com o app, em `src/theme/builtIn.ts`, e o usuário pode criar outros. Ele escolhe um claro e um escuro, e usa um deles sempre ou segue o sistema. O tema em uso vira variáveis de CSS no `<html>`; uma prévia usa as mesmas variáveis no próprio elemento. O `ThemeProvider` descobre o tema uma vez para o app todo, a partir das configurações, do sistema e dos temas do usuário, sem guardar uma cópia. Só quem precisa das cores no JavaScript, como o xterm, chama `useTheme`; o resto usa as variáveis e não renderiza de novo quando o tema muda. As cores que o usuário não escolhe, como o fundo de uma linha adicionada, são calculadas das outras. O editor avisa quando o contraste fica abaixo de 4,5:1. Para quem não mexe em nada, o app continua com o tema Boughs, escuro.
+- **Abertura:** a janela nasce escondida e a interface a mostra com a primeira tela pronta, já no tema, para um tema claro não piscar escuro. Se a interface falhar, o Rust mostra a janela depois de 5 segundos.
+- **Cor das linhas:** uma só ou uma por sessão, na ordem em que foram criadas. Essa ordem fica no banco (`place`) e nunca muda, então remover uma sessão ou reabrir o app não troca a cor das outras. Um subagente tem a cor da sessão dele. A cor nunca é o único sinal do status: a espessura e a ponta continuam dizendo o que acontece.
 - **Aparência do terminal:** usa as cores do tema ou cores próprias. Os terminais abertos mudam na hora, sem perder o histórico. Do Ghostty e do Warp, o Boughs só lê os arquivos. Os temas que já vêm com o Warp ficam dentro do programa e não podem ser copiados.
 - **Tela do projeto:** linha do tempo do projeto aberto, sem sidebar. Cada sessão nasce da branch principal na hora em que foi criada e corre até "Now". Uma sessão encerrada para no meio, com a ponta oca. Enquanto o agente trabalha, a ponta é um spinner; mais lento, se ele só espera as sessões que criou. Uma sessão nova cresce a partir da origem, e as outras deslizam para abrir espaço. Para a curva aparecer desde o começo, a linha pode sair um pouco antes da hora real (`placeLines`). Com o sistema em "reduzir movimento", ou com essa opção ligada na aparência, nada se anima.
 - **Terminal:** clicar em uma sessão abre o terminal dela, um por vez. A tela anda para o lado, como uma câmera ao longo das linhas: o passado sai pela esquerda, as pontas e os nomes de todas as sessões viram uma coluna estreita, e o terminal ocupa o resto. Nada fica por cima da linha do tempo. O terminal já nasce no tamanho final, então a animação não faz o Claude redesenhar a tela.
