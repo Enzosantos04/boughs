@@ -2,8 +2,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Appearance } from "../api/settings";
 import { themeVariables, type Theme } from "./themes";
 
-/** Dresses the whole page, and the window behind it, which shows while it is resized. */
-export function applyLook(theme: Theme, appearance: Appearance) {
+/**
+ * Dresses the whole page, and the window behind it, which shows while it is resized.
+ * Ends when the window has the color too.
+ */
+export async function applyLook(theme: Theme, appearance: Appearance) {
   const { style, dataset } = document.documentElement;
   const { colorScheme, ...variables } = themeVariables(theme, appearance.buttonColor);
   style.colorScheme = colorScheme;
@@ -16,7 +19,7 @@ export function applyLook(theme: Theme, appearance: Appearance) {
   if (appearance.font) style.setProperty("--font-ui", fontFamily(appearance.font));
   else style.removeProperty("--font-ui");
 
-  getCurrentWindow()
+  await getCurrentWindow()
     .setBackgroundColor(theme.colors.background)
     .catch((error: unknown) => console.debug("window color:", error));
 }
