@@ -1,4 +1,4 @@
-import type { useSessionColors } from "../../hooks/useSessionColors";
+import type { ColorOf } from "../../hooks/useSessionColors";
 import { LineEnd } from "./LaneDrawing";
 import { TREE_INDENT, type Lane } from "./layout";
 import styles from "./lines.module.css";
@@ -22,7 +22,7 @@ export function GroupTree({
   openId: string | null;
   /** How many sessions that one started are at work. */
   helpers: (id: string) => number;
-  colorOf: ReturnType<typeof useSessionColors>;
+  colorOf: ColorOf;
 }) {
   const inGroup = lanes.filter(({ depth }) => depth > 0);
   return (
