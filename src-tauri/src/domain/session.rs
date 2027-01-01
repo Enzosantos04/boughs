@@ -135,6 +135,8 @@ pub struct Session {
     /// What it reported to that session. `None` while it works.
     pub outcome: Option<Outcome>,
     pub report: Option<String>,
+    /// Its order in the project, from 0. The repository sets it when it inserts the session.
+    pub place: u32,
 }
 
 impl Session {
@@ -159,6 +161,7 @@ impl Session {
             parent_id: None,
             outcome: None,
             report: None,
+            place: 0,
         }
     }
 
