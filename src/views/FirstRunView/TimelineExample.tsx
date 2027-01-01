@@ -23,18 +23,19 @@ const TRUNK_Y = 296;
 const LOOP_Y = 344;
 
 /** Each change has the minute it happened at. */
-const SHIPPING = session("Shipping by ZIP code", 14, [
+const SHIPPING = session(1, "Shipping by ZIP code", 14, [
   [17, "Working"],
   [42.5, "Done"],
   [56.5, "Working"],
   [78, "NeedsYou"],
 ]);
-const SEARCH = session("Product search", 42, [
+const SEARCH = session(2, "Product search", 42, [
   [45, "Working"],
   [61, "Done"],
   [64, "Working"],
 ]);
 const DISCOUNTS = session(
+  0,
   "Discount codes",
   4,
   [
@@ -46,8 +47,6 @@ const DISCOUNTS = session(
   ],
   30,
 );
-
-const SESSIONS = [DISCOUNTS, SHIPPING, SEARCH];
 
 /** Made-up sessions, with the same drawing as the real ones. */
 export function TimelineExample() {
@@ -61,7 +60,7 @@ export function TimelineExample() {
 }
 
 function Drawing({ width, height }: { width: number; height: number }) {
-  const colorOf = useSessionColors(SESSIONS);
+  const colorOf = useSessionColors();
   // In a narrow window, the texts need the room of the margin.
   const left = Math.round(width < NARROW ? width * 0.05 : width * 0.11);
   const nowX = Math.round(width * 0.64);
@@ -158,7 +157,9 @@ function Drawing({ width, height }: { width: number; height: number }) {
   );
 }
 
+/** `place` is the order in which they started. */
 function session(
+  place: number,
   prompt: string,
   createdAt: number,
   changes: [minute: number, status: SessionStatus][],
@@ -182,5 +183,6 @@ function session(
     parentId: null,
     subagents: [],
     awaitingTerminal: false,
+    place,
   };
 }
