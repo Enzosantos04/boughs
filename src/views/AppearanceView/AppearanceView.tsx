@@ -20,7 +20,8 @@ import { Switch } from "../../components/Switch/Switch";
 import { errorMessage } from "../../format";
 import { useAppVersion } from "../../hooks/usePrograms";
 import { settingsKey, useSaveSettings, useSettings } from "../../hooks/useSettings";
-import { useCurrentTheme, useImportTheme, useOwnThemes } from "../../hooks/useThemes";
+import { useTheme } from "../../context/ThemeContext";
+import { useImportTheme, useOwnThemes } from "../../hooks/useThemes";
 import { text } from "../../i18n";
 import { BUILT_IN_THEMES } from "../../theme/builtIn";
 import { DEFAULT_THEMES, findTheme, isBuiltIn, type Theme } from "../../theme/themes";
@@ -53,7 +54,7 @@ export function AppearanceView({
   const queryClient = useQueryClient();
   const { appearance, terminal } = useSettings();
   const saveSettings = useSaveSettings();
-  const theme = useCurrentTheme();
+  const theme = useTheme();
   const { data: version } = useAppVersion();
 
   function change(changes: Partial<Appearance>) {
@@ -189,7 +190,7 @@ function ThemeGroup({
   const id = useId();
   const { mode, lightTheme, darkTheme } = useSettings().appearance;
   const own = useOwnThemes();
-  const current = useCurrentTheme();
+  const current = useTheme();
   const isLight = kind === "light";
   const chosen = findTheme(isLight ? lightTheme : darkTheme, kind, own);
   const followsSystem = mode === "system";
