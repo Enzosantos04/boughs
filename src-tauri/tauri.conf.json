@@ -13,6 +13,7 @@
     "windows": [
       {
         "create": false,
+        "visible": false,
         "title": "Boughs",
         "backgroundColor": "#111112",
         "titleBarStyle": "Overlay",
