@@ -72,6 +72,8 @@ export interface Session {
   subagents: Subagent[];
   /** Another session started it, and `attachSession` was not called yet. */
   awaitingTerminal: boolean;
+  /** Its order in the project, from 0. It never changes. */
+  place: number;
 }
 
 export interface SessionExit {
