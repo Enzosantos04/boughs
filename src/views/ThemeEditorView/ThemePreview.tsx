@@ -302,5 +302,6 @@ function session(
     parentId: null,
     subagents: [],
     awaitingTerminal: false,
+    place: 0,
   };
 }
