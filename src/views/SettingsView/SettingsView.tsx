@@ -15,7 +15,7 @@ import { errorMessage, formatLimit, formatRemaining, formatSize } from "../../fo
 import { useNow } from "../../hooks/useNow";
 import { useAppVersion, useClaudeAccount, usePrograms } from "../../hooks/usePrograms";
 import { useSaveSettings, useSettings } from "../../hooks/useSettings";
-import { useCurrentTheme } from "../../hooks/useThemes";
+import { useTheme } from "../../context/ThemeContext";
 import { useUsage } from "../../hooks/useUsage";
 import {
   useOpenWorktreeFolder,
@@ -86,7 +86,7 @@ function MainPage({
 }) {
   const settings = useSettings();
   const saveSettings = useSaveSettings();
-  const theme = useCurrentTheme();
+  const theme = useTheme();
   const { data: version } = useAppVersion();
   const change = (changes: Partial<Settings>) => saveSettings.mutate({ ...settings, ...changes });
   const toggle = (name: "notifyNeedsYou" | "notifyUsage" | "showUsage") => (
