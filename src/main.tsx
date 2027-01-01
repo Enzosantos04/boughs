@@ -39,9 +39,9 @@ async function start() {
   ]);
   queryClient.setQueryData(themesKey, themes);
   setLanguage(settings.language);
-  // Before anything shows, or a light app would open dark for a moment.
+  // The window is still hidden: it shows with the first screen, already in these colors.
   const { appearance } = settings;
-  applyLook(currentTheme(appearance, systemIsDark(), themes), appearance);
+  await applyLook(currentTheme(appearance, systemIsDark(), themes), appearance);
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
