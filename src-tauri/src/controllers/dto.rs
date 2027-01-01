@@ -123,6 +123,7 @@ pub struct SessionDto {
     parent_id: Option<SessionId>,
     subagents: Vec<SubagentDto>,
     awaiting_terminal: bool,
+    place: u32,
 }
 
 impl From<SessionOverview> for SessionDto {
@@ -145,6 +146,7 @@ impl From<SessionOverview> for SessionDto {
             parent_id: session.parent_id,
             subagents: overview.subagents.into_iter().map(Into::into).collect(),
             awaiting_terminal: overview.awaiting_terminal,
+            place: session.place,
         }
     }
 }
