@@ -75,7 +75,7 @@ export function ProjectRow({
   onGrab,
 }: ProjectRowProps) {
   const { nowX, left } = scale;
-  const colorOf = useSessionColors(sessions);
+  const colorOf = useSessionColors();
   const { density, textSize } = useSettings().appearance;
   const { first, trunkGap, ...sizes } = ROWS[density];
   const extra = textSize === "larger" ? LARGER_TEXT : 0;
