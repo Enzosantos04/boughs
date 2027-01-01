@@ -14,7 +14,7 @@ import {
 import { useDiff } from "../../hooks/useDiff";
 import { useIsNew } from "../../hooks/useIsNew";
 import { useNow } from "../../hooks/useNow";
-import { useSessionColors } from "../../hooks/useSessionColors";
+import { useSessionColors, type ColorOf } from "../../hooks/useSessionColors";
 import { useSettings } from "../../hooks/useSettings";
 import { useSize } from "../../hooks/useSize";
 import { text } from "../../i18n";
@@ -77,7 +77,7 @@ export function Timeline({
   const now = useNow();
   const [scrollRef, size] = useSize<HTMLDivElement>();
   const { timelineRange: range, appearance } = useSettings();
-  const colorOf = useSessionColors(sessions);
+  const colorOf = useSessionColors();
   const rows = withSubagents(sessions);
   const helpers = (id: string) => helpersAtWork(id, rows);
   // A subagent shows in the terminal of its session.
@@ -511,7 +511,7 @@ function Drawing({
   returning: boolean;
   /** How many sessions that one started are at work. */
   helpers: (id: string) => number;
-  colorOf: ReturnType<typeof useSessionColors>;
+  colorOf: ColorOf;
 }) {
   const size = density === "compact" ? "compact" : "roomy";
   const parents = new Set(lanes.map(({ session }) => session.parentId));
