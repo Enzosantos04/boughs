@@ -367,3 +367,51 @@ async fn keeps_the_report_and_the_plan_of_the_sessions() {
     tasks.delete(first).await.unwrap();
     assert_eq!(tasks.list(parent.id).await.unwrap(), plan[1..]);
 }
+
+/// Without a worktree, so that a project can have several.
+fn plain_session(path: &str) -> Session {
+    Session::new(AgentKind::Claude, None, path.into(), None)
+}
+
+#[tokio::test]
+async fn keeps_the_place_of_each_session_in_its_project() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let [first, second, other, third] = ["/a", "/a", "/b", "/a"].map(plain_session);
+    for session in [&first, &second, &other] {
+        repository.insert(session).await.unwrap();
+    }
+    repository.remove(second.id, Utc::now()).await.unwrap();
+    repository.insert(&third).await.unwrap();
+    repository.remove(first.id, Utc::now()).await.unwrap();
+
+    let place = async |id| repository.find(id).await.unwrap().unwrap().place;
+    assert_eq!(place(other.id).await, 0);
+    assert_eq!(place(third.id).await, 2);
+    repository.restore(second.id).await.unwrap();
+    assert_eq!(place(second.id).await, 1);
+}
+
+#[tokio::test]
+async fn gives_a_place_to_the_sessions_from_before() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let [first, other, second] = ["/a", "/b", "/a"].map(plain_session);
+    for session in [&first, &other, &second] {
+        repository.insert(session).await.unwrap();
+    }
+    repository.remove(first.id, Utc::now()).await.unwrap();
+
+    // As it was before the migration.
+    let path = dir.path().join("data").join("boughs.db");
+    let pool = database::open(&path).await.unwrap();
+    for change in [
+        "ALTER TABLE sessions DROP COLUMN place",
+        "DELETE FROM _sqlx_migrations WHERE version = 14",
+    ] {
+        sqlx::query(change).execute(&pool).await.unwrap();
+    }
+    let sessions = open(&dir).await.list().await.unwrap();
+    let places: Vec<_> = sessions.iter().map(|one| (one.id, one.place)).collect();
+    assert_eq!(places, [(second.id, 1), (other.id, 0)]);
+}
