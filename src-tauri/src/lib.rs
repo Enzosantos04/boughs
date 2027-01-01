@@ -24,9 +24,10 @@ use services::{
     settings_service::SettingsService, theme_service::ThemeService, usage_service::UsageService,
     worktree_service::WorktreeService,
 };
-use std::{fs, sync::Arc};
+use std::{fs, sync::Arc, time::Duration};
 use tauri::{
-    App, AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, webview::PageLoadEvent,
+    App, AppHandle, Emitter, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder,
+    webview::PageLoadEvent,
 };
 use tokio::sync::watch;
 
@@ -36,6 +37,8 @@ const SESSIONS_CHANGED: &str = "sessions-changed";
 const USAGE_CHANGED: &str = "usage-changed";
 /// Shown in the notifications, which only take it from a file.
 const LOGO: &[u8] = include_bytes!("../icons/128x128@2x.png");
+/// How long the interface has to show the window.
+const SHOW_LIMIT: Duration = Duration::from_secs(5);
 
 pub fn run() {
     let mut context = tauri::generate_context!();
@@ -190,9 +193,19 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 
     // The window has `create: false` in tauri.conf.json: it only opens once the state is ready.
     for window in &app.config().app.windows {
-        WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
+        let window = WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
+        tauri::async_runtime::spawn(show_late(window));
     }
     Ok(())
+}
+
+/// The interface shows the window, once it is in the theme of the user. If the
+/// interface fails, the window appears anyway: without it, the app seems not to open.
+async fn show_late(window: WebviewWindow) {
+    tokio::time::sleep(SHOW_LIMIT).await;
+    if !window.is_visible().unwrap_or(false) {
+        let _ = window.show();
+    }
 }
 
 /// Sends an event to the interface at each change.
