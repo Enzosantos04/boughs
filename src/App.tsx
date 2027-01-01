@@ -2,14 +2,14 @@ import { Activity } from "react";
 import { ActiveSessionProvider } from "./context/ActiveSessionContext";
 import { ProjectProvider, useProjectSelection } from "./context/ProjectContext";
 import { SettingsProvider, useSettingsScreen } from "./context/SettingsContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { useAttachTerminals } from "./hooks/useAttachTerminals";
-import { useLook } from "./hooks/useLook";
 import { useOpenFromNotification } from "./hooks/useOpenFromNotification";
 import { useProjects } from "./hooks/useProjects";
 import { useSessions, useSessionUpdates } from "./hooks/useSessions";
 import { useSettings } from "./hooks/useSettings";
 import { useShortcut } from "./hooks/useShortcut";
-import { useTerminalLook } from "./hooks/useTerminalLook";
+import { useShowWindow } from "./hooks/useShowWindow";
 import { useUsageUpdates } from "./hooks/useUsage";
 import { SettingsView } from "./views/SettingsView/SettingsView";
 import { StartView } from "./views/StartView/StartView";
@@ -17,13 +17,15 @@ import { TimelineView } from "./views/TimelineView/TimelineView";
 
 export function App() {
   return (
-    <ProjectProvider>
-      <ActiveSessionProvider>
-        <SettingsProvider>
-          <Screens />
-        </SettingsProvider>
-      </ActiveSessionProvider>
-    </ProjectProvider>
+    <ThemeProvider>
+      <ProjectProvider>
+        <ActiveSessionProvider>
+          <SettingsProvider>
+            <Screens />
+          </SettingsProvider>
+        </ActiveSessionProvider>
+      </ProjectProvider>
+    </ThemeProvider>
   );
 }
 
@@ -31,8 +33,7 @@ function Screens() {
   useSessionUpdates();
   useAttachTerminals();
   useUsageUpdates();
-  useLook();
-  useTerminalLook();
+  useShowWindow();
   useOpenFromNotification();
   const { language } = useSettings();
   const { isOpen, openSettings, closeSettings } = useSettingsScreen();
