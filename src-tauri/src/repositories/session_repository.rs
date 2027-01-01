@@ -35,6 +35,7 @@ struct SessionRow {
     parent_id: Option<String>,
     outcome: Option<String>,
     report: Option<String>,
+    place: u32,
 }
 
 #[derive(FromRow)]
@@ -66,14 +67,16 @@ impl SessionRepository {
         Ok(())
     }
 
+    /// It goes after the others of the project, and the removed ones count too.
     pub async fn insert(&self, session: &Session) -> Result<(), AppError> {
         let worktree = session.worktree.as_ref();
         let mut transaction = self.pool.begin().await?;
         sqlx::query(
             "INSERT INTO sessions
                 (id, agent, claude_session_id, repo_path, status, created_at, updated_at,
-                 worktree_path, branch, base_branch, prompt, parent_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 worktree_path, branch, base_branch, prompt, parent_id, place)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12,
+                 (SELECT COALESCE(MAX(place) + 1, 0) FROM sessions WHERE repo_path = ?4))",
         )
         .bind(session.id.to_string())
         .bind(session.agent.as_str())
@@ -106,7 +109,7 @@ impl SessionRepository {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
                     prompt, status, created_at, updated_at, merged_at, parent_id,
-                    outcome, report
+                    outcome, report, place
              FROM sessions WHERE removed_at IS NULL ORDER BY created_at DESC, rowid DESC",
         )
         .fetch_all(&self.pool)
@@ -121,7 +124,7 @@ impl SessionRepository {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
                     prompt, status, created_at, updated_at, merged_at, parent_id,
-                    outcome, report
+                    outcome, report, place
              FROM sessions WHERE worktree_path IS NOT NULL",
         )
         .fetch_all(&self.pool)
@@ -136,7 +139,7 @@ impl SessionRepository {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
                     prompt, status, created_at, updated_at, merged_at, parent_id,
-                    outcome, report
+                    outcome, report, place
              FROM sessions WHERE id = ?1 AND removed_at IS NULL",
         )
         .bind(id.to_string())
@@ -356,6 +359,7 @@ impl TryFrom<SessionRow> for Session {
                 .map(|outcome| Outcome::parse(&outcome).ok_or_else(|| invalid("outcome")))
                 .transpose()?,
             report: row.report,
+            place: row.place,
         })
     }
 }
