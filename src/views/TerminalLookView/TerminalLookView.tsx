@@ -11,7 +11,7 @@ import { Switch } from "../../components/Switch/Switch";
 import { lookColors } from "../../components/Terminal/options";
 import { errorMessage } from "../../format";
 import { useAppVersion } from "../../hooks/usePrograms";
-import { useCurrentTheme } from "../../hooks/useThemes";
+import { useTheme } from "../../context/ThemeContext";
 import { locale, text } from "../../i18n";
 import { terminalColors } from "../../theme/themes";
 import { AnsiColors } from "./AnsiColors";
@@ -25,7 +25,7 @@ const FONT_SIZE = { min: 6, max: 32 };
 const PADDING = { min: 0, max: 64 };
 
 export function TerminalLookView({ onBack }: { onBack: () => void }) {
-  const theme = useCurrentTheme();
+  const theme = useTheme();
   const { look, change, error } = useLookDraft();
   const { data: version } = useAppVersion();
   const colors = lookColors(look, theme);
