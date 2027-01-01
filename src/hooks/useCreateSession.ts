@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AgentKind } from "../api/agents";
 import { createSession } from "../api/sessions";
 import { openTerminal } from "./openTerminal";
+import { useFollowProject } from "./useFollowProject";
 
 interface NewSession {
   agent: AgentKind;
@@ -12,9 +13,15 @@ interface NewSession {
 
 export function useCreateSession() {
   const queryClient = useQueryClient();
+  const followProject = useFollowProject();
 
   return useMutation({
-    mutationFn: (input: NewSession) =>
-      openTerminal(queryClient, (connection) => createSession({ ...input, ...connection })),
+    mutationFn: async (input: NewSession) => {
+      const id = await openTerminal(queryClient, (connection) =>
+        createSession({ ...input, ...connection }),
+      );
+      await followProject(id);
+      return id;
+    },
   });
 }

@@ -25,15 +25,18 @@ The name means *branches*, as in a tree, and rhymes with "cows".
 
 ## Features
 
-- **Your folder or a copy.** A session works right in your project folder, with no extra space, or in its own git worktree and branch, so that agents do not edit the same files. You choose for each one. Folders without git work too.
+- **Your folder or a copy.** A session works right in your project folder, with no extra space, or in its own git worktree and branch, so that agents do not edit the same files. You choose for each one. In a folder without git, Boughs starts it for you.
 - **Timeline.** Sessions branch off the trunk when they start and run until now, so you can see at a glance what is open and since when.
 - **Live status.** Claude Code tells Boughs when it is working, waiting on you or finished. A thick line means it is working, and a session that needs you stands out.
 - **Diff and merge.** Review what changed, file by file. The work of a session with its own copy is merged into your branch from the app. If there is a conflict, your folder goes back to how it was.
 - **Resume any time.** Ending a session or closing the app does not lose the conversation. Resume it in the same folder and branch.
 - **Real terminal.** You use Claude Code itself, with your account, settings and shortcuts. Boughs does not replace its interface.
-- **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch.
+- **Images in the terminal.** Paste an image, or let Claude Code read one, and it shows right in the conversation.
+- **Clickable paths.** Open the files and folders that the terminal mentions in a panel, in their default app or in your file manager. Programs and scripts never run from a click.
+- **Sessions that start sessions.** Ask one to split the work. It starts the others, each one in its own copy, answers them and merges their work into its branch. They stay open for you to look at, until you ask it to close them.
 - **Start with a prompt.** The first message goes straight to the agent and names the session and its branch.
-- **Several projects.** Switch between repositories while sessions keep running in the others.
+- **Make it yours.** Seven themes, light and dark, and an editor to create your own. Each session can have its own color.
+- **Several projects.** Switch between repositories while sessions keep running in the others. Drag them into the order you want. Removing one from the list deletes nothing from your computer, and its history comes back if you open the folder again.
 - **Local by design.** Sessions are stored in a SQLite file on your computer. Claude Code handles sign-in, and Boughs never reads your token.
 
 ## Screens
@@ -65,7 +68,7 @@ Choose a folder to begin.
 | Tool | Version |
 | --- | --- |
 | [Claude Code](https://code.claude.com/docs) | 2.1.335 or newer. Boughs can install it and open the sign-in |
-| Git | Any recent version. Only folders without git work without it |
+| Git | Any recent version. Without it, sessions only work right in folders without git |
 
 ### Install
 
@@ -121,7 +124,8 @@ Some details worth knowing:
 - Each copy takes space, mostly from what is installed and compiled in it: a Rust project may take several gigabytes per copy.
 - Uncommitted changes in your folder are not copied to a separate copy.
 - Files ignored by git, such as `.env` and `node_modules`, are not copied either.
-- In a folder without git there is no separate copy, diff or merge, and sessions cannot start others.
+- When a session can start others, the general subagents of Claude Code become sessions too, with a terminal and a copy of their own. Those that only search, such as Explore, still run inside the session. You can turn this off in the settings.
+- Boughs starts git in a folder without it, with a first commit of your files that stays on your computer. It does not in your user folder, in others such as Documents, in a folder with other repositories or in one with more than 1 GB. There, there is no separate copy, diff or merge, and sessions cannot start others.
 - Ports and databases are shared by every session. A separate copy only isolates the files.
 - To merge, your folder must be on the branch the session started from, without uncommitted changes. If it is not, Boughs says so and changes nothing.
 - A merged session can be resumed and merged again.
@@ -140,9 +144,25 @@ Ask for it in any session you start, such as "split this into three sessions". C
 
 You can turn this off or choose fewer levels in the settings.
 
+### Notifications
+
+Boughs tells you through the system when:
+
+- A session needs you or fails.
+- The work is done: once, when the session you started and all the ones it created finish. You can also ask for one at each of them, or none. A session with something still running in the background, such as a server, does not count as finished.
+- The usage of a plan goes over 80%.
+
+With Boughs in front of you, it only tells you about sessions that are not on the screen. Click a notification to open its session.
+
 ### Settings
 
 Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, whether sessions can start others, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
+
+In **Appearance**, you choose a theme for when the system is light and another for when it is dark, or always the same one. You can also:
+
+- Create a theme from any other, with a live preview and a warning when a color is hard to read. Export it to a file to share it, or import one.
+- Give each session its own line color, and choose the thickness of the lines, the color of the main buttons, the font, the text size and the density.
+- Adjust the terminal: its colors, font, cursor and margin. Boughs can copy them from Ghostty or Warp, and only reads their files. The themes that come with Warp cannot be copied, only the ones you added to it.
 
 ### Updates
 
@@ -164,7 +184,12 @@ Boughs never reads your credentials.
 | New session | `Cmd+N` | `Ctrl+Shift+N` |
 | Start the session you described | `Cmd+Enter` | `Ctrl+Enter` |
 | Open a folder, on the home screen | `Cmd+O` | `Ctrl+Shift+O` |
+| Move the selected project, on the home screen | `Option+Up`, `Option+Down` | `Alt+Up`, `Alt+Down` |
+| Remove the selected project from the list | `Fn+Delete` | `Delete` |
 | Open the settings | `Cmd+,` | `Ctrl+Shift+,` |
+| Paste text or an image in the terminal | `Cmd+V` | `Ctrl+V` on Windows, `Ctrl+Shift+V` on Linux |
+| Open a path of the terminal in the panel | `Cmd+Click` | `Ctrl+Click` |
+| Open a path of the terminal in its default app | `Shift+Cmd+Click` | `Ctrl+Shift+Click` |
 | Collapse the open session, or go back to every project | `Cmd+Up` | `Ctrl+Shift+Up` |
 
 ### Where your data is
@@ -227,7 +252,7 @@ CI runs the same checks, with clippy and the Rust tests on Linux, macOS and Wind
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now.
+No license has been chosen yet, so all rights are reserved for now. The Windows version comes with [two files from Windows Terminal](src-tauri/conpty/README.md), by Microsoft, under the MIT license.
 
 ---
 

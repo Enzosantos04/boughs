@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useState, type KeyboardEvent } from "react";
 import type { RecentProject } from "../../api/projects";
-import logo from "../../assets/logo.svg";
+import { Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
 import { Legend } from "../../components/Legend/Legend";
@@ -10,6 +10,8 @@ import { errorMessage, formatTime } from "../../format";
 import { useFolderDrop } from "../../hooks/useFolderDrop";
 import { useNow } from "../../hooks/useNow";
 import { useOpenProject } from "../../hooks/useOpenProject";
+import { useReorderProjects } from "../../hooks/useReorderProjects";
+import { shiftOf, useRowDrag } from "../../hooks/useRowDrag";
 import { useSessions } from "../../hooks/useSessions";
 import { useSettings } from "../../hooks/useSettings";
 import { useShortcut } from "../../hooks/useShortcut";
@@ -22,44 +24,81 @@ import { ProjectRow } from "./ProjectRow";
 /** Where the lines start, after the names of the projects. */
 const CHART_LEFT = 200;
 
-/** Every project, with the ones that need the user first. */
-export function HomeView({ projects }: { projects: RecentProject[] }) {
+interface HomeViewProps {
+  /** At least one. */
+  projects: RecentProject[];
+  /** From removing a project or undoing it. */
+  error: Error | null;
+  onRemove: (project: RecentProject) => void;
+}
+
+/** Every project, in the order that the user chose. */
+export function HomeView({ projects, error: removeError, onRemove }: HomeViewProps) {
   const now = useNow();
   const { data: sessions = [], error: sessionsError } = useSessions();
   const { mutate: openProject, isPending, error: openError } = useOpenProject();
   const { timelineRange: range } = useSettings();
-  const [chosenPath, setChosenPath] = useState<string | null>(null);
+  const { mutate: reorder, error: orderError } = useReorderProjects();
+  const [chosen, setChosen] = useState({ path: "", index: 0 });
   const [rowsRef, size] = useSize<HTMLDivElement>();
-  const listRef = useRef<HTMLUListElement>(null);
+  const paths = projects.map(({ path }) => path);
+  const { listRef, scrollRef, drag, startDrag } = useRowDrag(paths, moveTo);
   useFolderDrop(openProject);
   useShortcut("o", () => openProject(undefined));
 
-  const rows = projects
-    .map((project) => ({
-      project,
-      // Rust lists the newest first.
-      sessions: sessions.filter(({ repoPath }) => repoPath === project.path).reverse(),
-    }))
-    // Stable: the rest stays with the most recently opened first.
-    .sort((a, b) => Number(needsUser(b.sessions)) - Number(needsUser(a.sessions)));
-  const selectedPath =
-    projects.find(({ path }) => path === chosenPath)?.path ?? rows[0].project.path;
+  // When a project is removed, the next one takes its place.
+  const selectedIndex = paths.includes(chosen.path)
+    ? paths.indexOf(chosen.path)
+    : Math.min(chosen.index, paths.length - 1);
+  const selectedPath = paths[selectedIndex];
+  const shownPaths = drag ? moved(paths, drag.from, drag.to) : paths;
   const nowX = size && Math.round(size.width - Math.min(275, Math.max(210, size.width * 0.267)));
   const scale = nowX && createScale({ range, now, left: CHART_LEFT, nowX });
-  const error = openError ?? sessionsError;
+  const error = openError ?? removeError ?? orderError ?? sessionsError;
 
   function moveFocus(step: number) {
-    const buttons = [...(listRef.current?.querySelectorAll("button") ?? [])];
-    const index = rows.findIndex(({ project }) => project.path === selectedPath);
-    buttons[Math.max(0, Math.min(index + step, buttons.length - 1))]?.focus();
+    rowButton(selectedIndex + step)?.focus();
   }
+
+  function rowButton(index: number) {
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>("[data-project]");
+    return buttons?.[Math.max(0, Math.min(index, paths.length - 1))];
+  }
+
+  function moveTo(path: string, index: number) {
+    if (index < 0 || index >= paths.length) return;
+    setChosen({ path, index });
+    reorder(moved(projects, paths.indexOf(path), index));
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.metaKey || event.ctrlKey) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      if (event.altKey) moveTo(selectedPath, selectedIndex + step);
+      else moveFocus(step);
+    } else if (event.key === "Delete" && !event.altKey && !event.repeat) {
+      event.preventDefault();
+      onRemove(projects[selectedIndex]);
+    }
+  }
+
+  // The row with the focus may be gone or out of view.
+  const showSelected = useEffectEvent(() => {
+    const row = rowButton(selectedIndex);
+    if (document.activeElement === document.body) row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest" });
+  });
+  const order = paths.join("\n");
+  useLayoutEffect(() => showSelected(), [order]);
 
   return (
     <div className={styles.view}>
       <TitleBar />
-      <main className={styles.main}>
+      <main ref={scrollRef} className={styles.main}>
         <header className={styles.header}>
-          <img className={styles.logo} src={logo} alt="" />
+          <Logo className={styles.logo} />
           <h1 className={styles.title}>Boughs</h1>
           {/* Tells it apart from the installed app. */}
           {import.meta.env.DEV && <span className={styles.muted}>dev</span>}
@@ -97,29 +136,41 @@ export function HomeView({ projects }: { projects: RecentProject[] }) {
             <ul
               ref={listRef}
               className={styles.list}
-              onKeyDown={(event) => {
-                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-                if (event.metaKey || event.ctrlKey || event.altKey) return;
-                event.preventDefault();
-                moveFocus(event.key === "ArrowDown" ? 1 : -1);
-              }}
+              data-dragging={drag ? true : undefined}
+              onKeyDown={onKeyDown}
             >
-              {rows.map(({ project, sessions: projectSessions }, index) => (
+              {projects.map((project, index) => (
                 <ProjectRow
                   key={project.path}
                   project={project}
-                  sessions={projectSessions}
+                  // Rust lists the newest first.
+                  sessions={sessions.filter(({ repoPath }) => repoPath === project.path).reverse()}
                   scale={scale}
                   width={size.width}
                   now={now}
-                  selected={project.path === selectedPath}
+                  selected={index === selectedIndex}
+                  dragged={project.path === drag?.id}
+                  offset={!drag ? 0 : index === drag.from ? drag.offset : shiftOf(index, drag)}
+                  // A line between projects, except next to the selected one.
+                  divided={[project.path, before(shownPaths, project.path)].every(
+                    (path) => path !== undefined && path !== selectedPath,
+                  )}
                   // Enter opens it right away.
                   autoFocus={index === 0}
                   disabled={isPending}
-                  onSelect={() => setChosenPath(project.path)}
+                  onSelect={() => setChosen({ path: project.path, index })}
                   onOpen={() => openProject(project.path)}
+                  onRemove={() => onRemove(project)}
+                  onGrab={(event) => startDrag(project.path, event)}
                 />
               ))}
+              {drag && (
+                <li
+                  className={styles.slot}
+                  style={{ top: drag.slotTop, height: drag.height }}
+                  aria-hidden
+                />
+              )}
             </ul>
           )}
         </div>
@@ -131,6 +182,11 @@ export function HomeView({ projects }: { projects: RecentProject[] }) {
   );
 }
 
-function needsUser(sessions: { status: string }[]) {
-  return sessions.some(({ status }) => status === "NeedsYou" || status === "Failed");
+function moved<T>(items: T[], from: number, to: number) {
+  const rest = items.filter((_, index) => index !== from);
+  return [...rest.slice(0, to), items[from], ...rest.slice(to)];
+}
+
+function before(paths: string[], path: string): string | undefined {
+  return paths[paths.indexOf(path) - 1];
 }

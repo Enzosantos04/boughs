@@ -3,6 +3,7 @@ import { LaneDrawing } from "../../components/Timeline/LaneDrawing";
 import { placeLine, type Scale } from "../../components/Timeline/layout";
 import { LoopDrawing } from "../../components/Timeline/LoopDrawing";
 import { formatTime, statusSentence } from "../../format";
+import { useSessionColors } from "../../hooks/useSessionColors";
 import { useSize } from "../../hooks/useSize";
 import { text } from "../../i18n";
 import styles from "./TimelineExample.module.css";
@@ -22,18 +23,19 @@ const TRUNK_Y = 296;
 const LOOP_Y = 344;
 
 /** Each change has the minute it happened at. */
-const SHIPPING = session("Shipping by ZIP code", 14, [
+const SHIPPING = session(1, "Shipping by ZIP code", 14, [
   [17, "Working"],
   [42.5, "Done"],
   [56.5, "Working"],
   [78, "NeedsYou"],
 ]);
-const SEARCH = session("Product search", 42, [
+const SEARCH = session(2, "Product search", 42, [
   [45, "Working"],
   [61, "Done"],
   [64, "Working"],
 ]);
 const DISCOUNTS = session(
+  0,
   "Discount codes",
   4,
   [
@@ -58,6 +60,7 @@ export function TimelineExample() {
 }
 
 function Drawing({ width, height }: { width: number; height: number }) {
+  const colorOf = useSessionColors();
   // In a narrow window, the texts need the room of the margin.
   const left = Math.round(width < NARROW ? width * 0.05 : width * 0.11);
   const nowX = Math.round(width * 0.64);
@@ -71,6 +74,8 @@ function Drawing({ width, height }: { width: number; height: number }) {
   const search = { ...placeLine(SEARCH, scale), y: SEARCH_Y };
   const discounts = { ...placeLine(DISCOUNTS, scale), y: LOOP_Y };
   const bottom = height - 16;
+  const thickHintX = shipping.startX + 30;
+  const thinHintX = shipping.working[0].to + 28;
 
   return (
     <>
@@ -85,8 +90,12 @@ function Drawing({ width, height }: { width: number; height: number }) {
         <line className={styles.nowLine} x1={nowX} x2={nowX} y1={TOP} y2={bottom} />
         <path className={styles.trunk} d={`M0 ${TRUNK_Y}H${nowX}`} />
         <LoopDrawing loop={discounts} trunkY={TRUNK_Y} size="roomy" />
-        <LaneDrawing lane={shipping} originY={TRUNK_Y} size="roomy" highlighted />
-        <LaneDrawing lane={search} originY={TRUNK_Y} size="roomy" highlighted={false} />
+        <g style={colorOf(SHIPPING)}>
+          <LaneDrawing lane={shipping} originY={TRUNK_Y} size="roomy" highlighted />
+        </g>
+        <g style={colorOf(SEARCH)}>
+          <LaneDrawing lane={search} originY={TRUNK_Y} size="roomy" highlighted={false} />
+        </g>
       </svg>
 
       {ticks.map(({ x, time }) => (
@@ -104,13 +113,13 @@ function Drawing({ width, height }: { width: number; height: number }) {
       <span className={styles.name} style={{ left: shipping.startX + 30, top: SHIPPING_Y - 30 }}>
         {SHIPPING.prompt}
       </span>
-      <span className={styles.hint} style={{ left: shipping.startX + 30, top: SHIPPING_Y + 12 }}>
+      <span
+        className={`${styles.hint} ${styles.thickHint}`}
+        style={{ left: thickHintX, top: SHIPPING_Y + 12, maxWidth: thinHintX - thickHintX - 8 }}
+      >
         {text.thickLine}
       </span>
-      <span
-        className={styles.hint}
-        style={{ left: shipping.working[0].to + 28, top: SHIPPING_Y + 12 }}
-      >
+      <span className={styles.hint} style={{ left: thinHintX, top: SHIPPING_Y + 12 }}>
         {text.thinLine}
       </span>
       <span className={styles.hint} style={{ left: shipping.startX + 14, top: TRUNK_Y - 32 }}>
@@ -148,7 +157,9 @@ function Drawing({ width, height }: { width: number; height: number }) {
   );
 }
 
+/** `place` is the order in which they started. */
 function session(
+  place: number,
   prompt: string,
   createdAt: number,
   changes: [minute: number, status: SessionStatus][],
@@ -170,6 +181,8 @@ function session(
     activity: null,
     failure: null,
     parentId: null,
+    subagents: [],
     awaitingTerminal: false,
+    place,
   };
 }

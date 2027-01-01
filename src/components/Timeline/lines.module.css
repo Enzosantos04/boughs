@@ -1,19 +1,17 @@
 .line {
   fill: none;
   stroke: var(--color-line);
-  stroke-width: 2;
 }
 
 .working {
   fill: none;
-  stroke: var(--color-text);
+  stroke: var(--color-working);
   stroke-linecap: round;
 }
 
 .failedLine {
   fill: none;
   stroke: var(--color-line-failed);
-  stroke-width: 2;
 }
 
 .cross {
@@ -25,7 +23,12 @@
 
 .dot,
 .end {
-  fill: var(--color-text);
+  fill: var(--color-working);
+}
+
+/* The line that a group hangs from. */
+[data-leading] > .line {
+  stroke: var(--color-working);
 }
 
 [data-status="Stopped"] > .line {
@@ -55,11 +58,16 @@
 }
 
 .loop .line {
-  stroke: #6a6a69;
+  stroke: var(--color-loop);
 }
 
 .loop .working {
-  stroke: #858480;
+  stroke: var(--color-loop-working);
+}
+
+/* On the trunk, where the work went back to it. */
+.loop > .end {
+  fill: var(--color-text);
 }
 
 .loopStart {
@@ -83,7 +91,7 @@
 
 .ring {
   animation: turn 1.1s linear infinite;
-  stroke: var(--color-text);
+  stroke: var(--color-working);
   stroke-dasharray: 30 70;
   stroke-linecap: round;
   transform-box: fill-box;
@@ -91,7 +99,7 @@
 }
 
 .core {
-  fill: var(--color-text);
+  fill: var(--color-working);
 }
 
 /* Claude Code has not answered yet. */
@@ -114,7 +122,7 @@
 .call {
   animation: call 2.4s ease-out infinite;
   fill: none;
-  stroke: var(--color-text);
+  stroke: var(--color-working);
   stroke-width: 2;
   transform-box: fill-box;
   transform-origin: center;
@@ -214,4 +222,9 @@
   .call {
     display: none;
   }
+}
+
+/* The animations stop in `global.css`. */
+:root[data-reduce-motion] .call {
+  display: none;
 }

@@ -35,6 +35,7 @@ struct SessionRow {
     parent_id: Option<String>,
     outcome: Option<String>,
     report: Option<String>,
+    place: u32,
 }
 
 #[derive(FromRow)]
@@ -49,14 +50,33 @@ impl SessionRepository {
         Self { pool }
     }
 
+    /// The project is the same, with its path written in another way.
+    pub async fn move_project(&self, from: &str, to: &str) -> Result<(), AppError> {
+        let mut transaction = self.pool.begin().await?;
+        for statement in [
+            "UPDATE sessions SET repo_path = ?2 WHERE repo_path = ?1",
+            "UPDATE OR REPLACE projects SET path = ?2 WHERE path = ?1",
+        ] {
+            sqlx::query(statement)
+                .bind(from)
+                .bind(to)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    /// It goes after the others of the project, and the removed ones count too.
     pub async fn insert(&self, session: &Session) -> Result<(), AppError> {
         let worktree = session.worktree.as_ref();
         let mut transaction = self.pool.begin().await?;
         sqlx::query(
             "INSERT INTO sessions
                 (id, agent, claude_session_id, repo_path, status, created_at, updated_at,
-                 worktree_path, branch, base_branch, prompt, parent_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 worktree_path, branch, base_branch, prompt, parent_id, place)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12,
+                 (SELECT COALESCE(MAX(place) + 1, 0) FROM sessions WHERE repo_path = ?4))",
         )
         .bind(session.id.to_string())
         .bind(session.agent.as_str())
@@ -89,7 +109,7 @@ impl SessionRepository {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
                     prompt, status, created_at, updated_at, merged_at, parent_id,
-                    outcome, report
+                    outcome, report, place
              FROM sessions WHERE removed_at IS NULL ORDER BY created_at DESC, rowid DESC",
         )
         .fetch_all(&self.pool)
@@ -104,7 +124,7 @@ impl SessionRepository {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
                     prompt, status, created_at, updated_at, merged_at, parent_id,
-                    outcome, report
+                    outcome, report, place
              FROM sessions WHERE worktree_path IS NOT NULL",
         )
         .fetch_all(&self.pool)
@@ -119,7 +139,7 @@ impl SessionRepository {
         sqlx::query_as::<_, SessionRow>(
             "SELECT id, agent, claude_session_id, repo_path, worktree_path, branch, base_branch,
                     prompt, status, created_at, updated_at, merged_at, parent_id,
-                    outcome, report
+                    outcome, report, place
              FROM sessions WHERE id = ?1 AND removed_at IS NULL",
         )
         .bind(id.to_string())
@@ -160,11 +180,13 @@ impl SessionRepository {
     }
 
     /// Does nothing if the session has already stopped: a late notice does not reopen it.
+    /// One that was merged and has more work can be merged again.
     pub async fn change_status(&self, id: SessionId, change: StatusChange) -> Result<(), AppError> {
         self.record(
             id,
             change,
-            "UPDATE sessions SET status = ?2, updated_at = ?3
+            "UPDATE sessions SET status = ?2, updated_at = ?3,
+                    merged_at = CASE WHEN ?2 = 'Working' THEN NULL ELSE merged_at END
              WHERE id = ?1 AND status <> 'Stopped'",
         )
         .await
@@ -337,6 +359,7 @@ impl TryFrom<SessionRow> for Session {
                 .map(|outcome| Outcome::parse(&outcome).ok_or_else(|| invalid("outcome")))
                 .transpose()?,
             report: row.report,
+            place: row.place,
         })
     }
 }

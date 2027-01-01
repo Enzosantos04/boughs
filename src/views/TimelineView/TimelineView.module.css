@@ -60,6 +60,6 @@
 .emptyTitle {
   margin-bottom: 4px;
   color: var(--color-text);
-  font-size: 15px;
+  font-size: var(--text-large);
   font-weight: 600;
 }

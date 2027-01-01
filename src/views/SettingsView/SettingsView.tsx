@@ -1,14 +1,13 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Program } from "../../api/programs";
-import type { Language, Settings, TimelineRange } from "../../api/settings";
+import type { FinishedNotices, Language, Settings, TimelineRange } from "../../api/settings";
 import type { Usage } from "../../api/usage";
-import claudeIcon from "../../assets/claude.svg";
-import codexIcon from "../../assets/codex.svg";
-import logo from "../../assets/logo.svg";
+import { ClaudeIcon, CodexIcon, Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
 import { InstallClaude } from "../../components/InstallClaude/InstallClaude";
 import { Segmented } from "../../components/Segmented/Segmented";
+import { Row, Section, SettingsHeader } from "../../components/SettingsLayout/SettingsLayout";
 import { Switch } from "../../components/Switch/Switch";
 import { UsageBar } from "../../components/UsageMeter/UsageBar";
 import { WorktreesDialog } from "../../components/WorktreesDialog/WorktreesDialog";
@@ -16,6 +15,7 @@ import { errorMessage, formatLimit, formatRemaining, formatSize } from "../../fo
 import { useNow } from "../../hooks/useNow";
 import { useAppVersion, useClaudeAccount, usePrograms } from "../../hooks/usePrograms";
 import { useSaveSettings, useSettings } from "../../hooks/useSettings";
+import { useTheme } from "../../context/ThemeContext";
 import { useUsage } from "../../hooks/useUsage";
 import {
   useOpenWorktreeFolder,
@@ -23,7 +23,11 @@ import {
   useWorktrees,
 } from "../../hooks/useWorktrees";
 import { text } from "../../i18n";
-import { hasOverlayTitleBar, shortcutLabels } from "../../platform";
+import { shortcutLabels } from "../../platform";
+import { newThemeFrom, themeName, type Theme } from "../../theme/themes";
+import { AppearanceView } from "../AppearanceView/AppearanceView";
+import { TerminalLookView } from "../TerminalLookView/TerminalLookView";
+import { ThemeEditorView } from "../ThemeEditorView/ThemeEditorView";
 import styles from "./SettingsView.module.css";
 
 /** Each one in its own language, for whoever does not read the current one. */
@@ -31,15 +35,61 @@ const LANGUAGES: { value: Language; label: string }[] = [
   { value: "english", label: "English" },
   { value: "portuguese", label: "Português" },
 ];
+const FINISHED_NOTICES: FinishedNotices[] = ["never", "allDone", "eachSubagent"];
 const RANGES: TimelineRange[] = ["twoHours", "eightHours", "oneDay"];
 const LEVELS = ["1", "2", "3", "4"];
 
+type Page =
+  | { name: "main" | "appearance" | "terminal" }
+  /** `isNew` until it is saved for the first time. */
+  | { name: "editor"; theme: Theme; isNew: boolean };
+
+/** The settings and the screens that open from them. Going back leads one step up. */
 export function SettingsView({ onClose }: { onClose: () => void }) {
+  const [page, setPage] = useState<Page>({ name: "main" });
+  const openAppearance = () => setPage({ name: "appearance" });
+
+  switch (page.name) {
+    case "appearance":
+      return (
+        <AppearanceView
+          onBack={() => setPage({ name: "main" })}
+          onOpenTerminal={() => setPage({ name: "terminal" })}
+          onCreateTheme={(base) =>
+            setPage({ name: "editor", theme: newThemeFrom(base), isNew: true })
+          }
+          onEditTheme={(theme) => setPage({ name: "editor", theme, isNew: false })}
+        />
+      );
+    case "terminal":
+      return <TerminalLookView onBack={openAppearance} />;
+    case "editor":
+      return (
+        <ThemeEditorView
+          key={page.theme.id}
+          theme={page.theme}
+          isNew={page.isNew}
+          onClose={openAppearance}
+        />
+      );
+    default:
+      return <MainPage onClose={onClose} onOpenAppearance={openAppearance} />;
+  }
+}
+
+function MainPage({
+  onClose,
+  onOpenAppearance,
+}: {
+  onClose: () => void;
+  onOpenAppearance: () => void;
+}) {
   const settings = useSettings();
   const saveSettings = useSaveSettings();
+  const theme = useTheme();
   const { data: version } = useAppVersion();
   const change = (changes: Partial<Settings>) => saveSettings.mutate({ ...settings, ...changes });
-  const toggle = (name: "notifyNeedsYou" | "notifyFinished" | "notifyUsage" | "showUsage") => (
+  const toggle = (name: "notifyNeedsYou" | "notifyUsage" | "showUsage") => (
     <Row label={text[name]}>
       <Switch
         label={text[name]}
@@ -49,39 +99,9 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
     </Row>
   );
 
-  const closeWithEscape = useEffectEvent((event: KeyboardEvent) => {
-    // In a dialog, it closes only the dialog.
-    if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
-    // Or it would also close the dialog that comes back with the other screen.
-    event.preventDefault();
-    onClose();
-  });
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => closeWithEscape(event);
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
-  }, []);
-
   return (
     <div className={styles.view}>
-      <header
-        className={styles.bar}
-        data-overlay={hasOverlayTitleBar || undefined}
-        data-tauri-drag-region
-      >
-        <button
-          type="button"
-          className={styles.back}
-          aria-label={text.back}
-          onClick={onClose}
-        >
-          <svg width="8" height="12" viewBox="0 0 8 12" aria-hidden>
-            <path d="M6.5 1l-5 5 5 5" />
-          </svg>
-        </button>
-        <h1 className={styles.title}>{text.settings}</h1>
-        <span className={styles.close}>{text.escToClose}</span>
-      </header>
+      <SettingsHeader title={text.settings} hint={text.escToClose} onBack={onClose} />
       <main className={styles.main}>
         {saveSettings.error && (
           <p role="alert" className={styles.error}>
@@ -105,6 +125,11 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
             </Section>
           </div>
           <div className={styles.column}>
+            <Section title={text.appearance}>
+              <Row label={text.theme} hint={themeName(theme)}>
+                <Button onClick={onOpenAppearance}>{text.customize}</Button>
+              </Row>
+            </Section>
             <Section title={text.sessions}>
               <Row label={text.orchestration} hint={text.orchestrationHint}>
                 <Switch
@@ -126,7 +151,17 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
             </Section>
             <Section title={text.notifications}>
               {toggle("notifyNeedsYou")}
-              {toggle("notifyFinished")}
+              <Row label={text.finishedNotices} hint={text.finishedNoticesHint} isHintBelow>
+                <Segmented
+                  label={text.finishedNotices}
+                  options={FINISHED_NOTICES.map((value) => ({
+                    value,
+                    label: text.finishedNoticesOptions[value],
+                  }))}
+                  value={settings.finishedNotices}
+                  onChange={(finishedNotices) => change({ finishedNotices })}
+                />
+              </Row>
               {toggle("notifyUsage")}
             </Section>
             <Section title={text.timeline}>
@@ -157,7 +192,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
       <Footer>
         {version && (
           <span className={styles.version}>
-            <img className={styles.logo} src={logo} alt="" />
+            <Logo className={styles.logo} />
             {text.appVersion(version)}
           </span>
         )}
@@ -173,7 +208,7 @@ function UsageSection() {
     <section className={styles.usage}>
       <h2 className={styles.heading}>{text.usage}</h2>
       <div className={styles.columns}>
-        <AgentUsage name="Claude Code" icon={claudeIcon} limits={claude} now={now}>
+        <AgentUsage name="Claude Code" Icon={ClaudeIcon} limits={claude} now={now}>
           {claude.length === 0 && !isClaudePending && (
             <p className={styles.hint}>
               {text.usageLater}. {text.usagePlans}
@@ -183,7 +218,7 @@ function UsageSection() {
         {codex.length > 0 && (
           <AgentUsage
             name="Codex"
-            icon={codexIcon}
+            Icon={CodexIcon}
             note={text.codexSessionsSoon}
             limits={codex}
             now={now}
@@ -196,14 +231,14 @@ function UsageSection() {
 
 function AgentUsage({
   name,
-  icon,
+  Icon,
   note,
   limits,
   now,
   children,
 }: {
   name: string;
-  icon: string;
+  Icon: typeof ClaudeIcon;
   note?: string;
   limits: Usage[];
   now: number;
@@ -212,7 +247,7 @@ function AgentUsage({
   return (
     <div>
       <h3 className={styles.agent}>
-        <img className={styles.icon} src={icon} alt="" />
+        <Icon className={styles.icon} />
         {name}
         {note && <span className={styles.note}>{note}</span>}
       </h3>
@@ -307,48 +342,6 @@ function WorktreesSection() {
         <WorktreesDialog worktrees={worktrees} onClose={() => setChoosing(false)} />
       )}
     </Section>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className={styles.heading}>{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Row({
-  label,
-  hint,
-  isPath = false,
-  failed = false,
-  children,
-}: {
-  label: string;
-  hint?: string | null;
-  isPath?: boolean;
-  failed?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <div className={styles.row} data-hint={hint !== undefined || undefined}>
-      <div className={styles.label}>
-        {label}
-        {hint !== undefined && (
-          <p
-            className={styles.hint}
-            data-path={isPath || undefined}
-            data-failed={failed || undefined}
-            title={isPath ? (hint ?? undefined) : undefined}
-          >
-            {hint}
-          </p>
-        )}
-      </div>
-      {children}
-    </div>
   );
 }
 

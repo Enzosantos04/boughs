@@ -39,14 +39,14 @@
 
 .axis {
   position: relative;
-  height: 30px;
+  height: calc(30px - 2 * var(--squeeze));
   flex-shrink: 0;
   color: var(--color-text-muted);
 }
 
 .axis span {
   position: absolute;
-  top: 9px;
+  top: calc(9px - var(--squeeze));
   white-space: nowrap;
 }
 
@@ -92,6 +92,7 @@
 }
 
 .returning {
+  stroke: var(--color-working);
   stroke-dasharray: 0.01 7;
   stroke-width: 2.5;
 }
@@ -121,11 +122,11 @@
 }
 
 .lane:hover {
-  background: rgb(255 255 255 / 4%);
+  background: var(--color-hover);
 }
 
 .lane[data-open] {
-  background: rgb(255 255 255 / 6%);
+  background: var(--color-active);
 }
 
 .lane:focus-visible {
@@ -146,18 +147,30 @@
 
 .above {
   bottom: calc(50% + 11px);
-  font-size: 13px;
+  font-size: var(--text-title);
 }
 
 .below {
   top: calc(50% + 11px);
   color: var(--color-text-muted);
-  font: 11px/1.4 var(--font-mono);
+  font: var(--text-small)/1.4 var(--font-mono);
 }
 
 .below .fileCount {
   margin-right: 8px;
-  font: 11px/1.4 var(--font-ui);
+  font: var(--text-small)/1.4 var(--font-ui);
+}
+
+/* In the line of the name, for a session that others leave from. */
+.beside {
+  margin-left: 14px;
+  color: var(--color-text-muted);
+  font: var(--text-small)/1.4 var(--font-mono);
+}
+
+.beside .fileCount {
+  margin-right: 8px;
+  font: var(--text-small)/1.4 var(--font-ui);
 }
 
 /* Above the line that shows the way back. */
@@ -186,7 +199,7 @@
 }
 
 .loop:hover:enabled {
-  background: rgb(255 255 255 / 4%);
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
@@ -198,7 +211,7 @@
 
 .mergedAt {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--text-small);
 }
 
 .details,
@@ -232,7 +245,7 @@
 }
 
 .details .title {
-  font-size: 13px;
+  font-size: var(--text-title);
 }
 
 .compactDetails .status,
@@ -248,7 +261,7 @@
   transform: translateY(-50%);
 }
 
-.timeline:not([data-open]) .lane[data-status="Done"] .details,
+.timeline:not([data-open]) .lane[data-status="Done"]:not([data-waiting]) .details,
 .timeline:not([data-open]) .lane[data-status="Stopped"] .details {
   right: 100px;
 }
@@ -278,7 +291,7 @@
 
 .activity,
 .request {
-  font: 11px/1.4 var(--font-mono);
+  font: var(--text-small)/1.4 var(--font-mono);
 }
 
 .activity {
@@ -307,30 +320,35 @@
   flex-shrink: 0;
   align-self: flex-end;
   margin-left: auto;
-  padding: 5px 10px;
+  padding: calc(5px - var(--squeeze)) 10px;
   border-radius: var(--radius);
-  background: var(--color-text);
-  color: var(--color-on-accent);
+  background: var(--color-button);
+  color: var(--color-on-button);
   font-weight: 500;
 }
 
 .lane:hover .action {
-  background: var(--color-accent);
+  background: var(--color-button-hover);
 }
 
-.lane[data-status="Done"] .details .status {
+.lane[data-status="Done"]:not([data-waiting]) .details .status {
   color: var(--color-text-muted);
+}
+
+.lane[data-leading] .above,
+.lane[data-waiting] .details .status {
+  font-weight: 600;
 }
 
 /* Sessions that wait for the user stand out as cards. */
 .lane[data-status="NeedsYou"] .details,
 .lane[data-status="Failed"] .details {
-  padding-block: 9px;
+  padding-block: calc(9px - 1.5 * var(--squeeze));
   background: var(--color-surface);
 }
 
 .lane[data-status="NeedsYou"]:not([data-open]) .compactDetails {
-  padding-block: 8px;
+  padding-block: calc(8px - var(--squeeze));
   background: var(--color-surface);
 }
 
@@ -354,8 +372,92 @@
 
 .lane[data-open] .above,
 .lane[data-open] .title {
-  font-size: 13px;
+  font-size: var(--text-title);
   font-weight: 600;
+}
+
+/* The rows of a group are lower: the button goes next to the texts, not under them. */
+.lane[data-helper] .details {
+  display: grid;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.lane[data-helper] .details > *,
+.lane[data-helper] .ask > * {
+  grid-column: 1 / 3;
+}
+
+.lane[data-helper] .ask {
+  display: contents;
+}
+
+.lane[data-helper] .details .request,
+.lane[data-helper] .details .reason {
+  white-space: nowrap;
+}
+
+.lane[data-helper] .details .action {
+  align-self: center;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+
+.lane[data-helper] .title ~ .ask .action {
+  grid-row: 1 / span 3;
+}
+
+.lane[data-helper]:is([data-status="NeedsYou"], [data-status="Failed"]) .details {
+  padding-block: 4px;
+}
+
+.lane[data-density="dense"][data-helper] .details {
+  align-items: center;
+}
+
+.lane[data-density="dense"][data-helper] .details .status {
+  grid-column: 1;
+}
+
+.lane[data-density="dense"][data-helper] .details :is(.activity, .muted, .request, .reason) {
+  grid-column: 2;
+}
+
+.lane[data-density="dense"][data-helper] .action {
+  grid-row: 1;
+}
+
+.lane[data-density="dense"][data-helper] .title ~ .ask .action {
+  grid-row: 1 / span 2;
+}
+
+.lane[data-density="dense"]:not([data-helper]) .ask {
+  align-items: center;
+  flex-direction: row;
+}
+
+/* With a session open, the tree goes from the end of the line to each name. */
+.timeline[data-open] .lane[data-helper] .details {
+  padding-block: 0;
+  background: transparent;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.timeline[data-open] .lane[data-helper] .details > * {
+  grid-column: 1;
+}
+
+.helperLine {
+  transition: opacity 200ms;
+}
+
+.timeline[data-open] .helperLine {
+  opacity: 0;
+}
+
+.tree {
+  animation: appear 260ms ease-out;
 }
 
 .trunkName {
@@ -436,6 +538,8 @@
   .above,
   .below,
   .details .title,
+  .helperLine,
+  .tree,
   .panel,
   .view {
     animation: none;

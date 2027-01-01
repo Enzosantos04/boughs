@@ -1,7 +1,10 @@
+import type { SessionStatus } from "../../api/sessions";
+import type { LineWidth } from "../../api/settings";
 import { useIsNew } from "../../hooks/useIsNew";
+import { useSettings } from "../../hooks/useSettings";
 import type { Line } from "./layout";
 import styles from "./lines.module.css";
-import { LANE_SIZES, START_DOTS, type LineSize } from "./sizes";
+import { IDLE_THICKNESS, LANE_SIZES, LINE_SCALES, START_DOTS, type LineSize } from "./sizes";
 
 interface LaneDrawingProps {
   lane: Line & { y: number };
@@ -14,6 +17,10 @@ interface LaneDrawingProps {
   highlighted: boolean;
   /** Its turn is over, but it goes on when the sessions that it started finish. */
   waiting?: boolean;
+  /** Others leave its line. */
+  leading?: boolean;
+  /** The choice of the user, if it is not set. */
+  lineWidth?: LineWidth;
 }
 
 export function LaneDrawing({
@@ -23,9 +30,15 @@ export function LaneDrawing({
   size,
   highlighted,
   waiting = false,
+  leading = false,
+  lineWidth,
 }: LaneDrawingProps) {
   const isNew = useIsNew(session.createdAt);
-  const { curve, dot, thickness } = LANE_SIZES[size];
+  const { appearance } = useSettings();
+  const scale = LINE_SCALES[lineWidth ?? appearance.lineWidth];
+  const { curve, dot } = LANE_SIZES[size];
+  const thickness = LANE_SIZES[size].thickness * scale;
+  const idleThickness = IDLE_THICKNESS * scale;
   const radius = Math.min(curve, endX - startX);
   const curveEnd = startVisible ? startX + radius : left;
   // The trunk is below, and the session that started this one, above.
@@ -33,9 +46,7 @@ export function LaneDrawing({
   const path = startVisible
     ? `M${startX} ${originY}V${bend}Q${startX} ${y} ${startX + radius} ${y}H${endX}`
     : `M${left} ${y}H${endX}`;
-  const cross = dot * 0.4;
   const { status } = session;
-  const isTurning = status === "Starting" || status === "Working" || waiting;
   const endRadius = highlighted ? Math.min(10, dot * 1.5) : dot;
 
   return (
@@ -44,11 +55,16 @@ export function LaneDrawing({
       data-merged={session.mergedAt ? true : undefined}
       data-new={isNew || undefined}
       data-waiting={waiting || undefined}
+      data-leading={leading || undefined}
     >
       {/* With a length of 1, so that the animation that draws it does not measure it. */}
-      <path className={styles.line} d={path} pathLength={1} />
+      <path className={styles.line} strokeWidth={idleThickness} d={path} pathLength={1} />
       {status === "Failed" && (
-        <path className={styles.failedLine} d={`M${Math.max(statusX, curveEnd)} ${y}H${endX}`} />
+        <path
+          className={styles.failedLine}
+          strokeWidth={idleThickness}
+          d={`M${Math.max(statusX, curveEnd)} ${y}H${endX}`}
+        />
       )}
       {working.map(({ from, to }, index) => {
         // The round ends go past the points by half the thickness.
@@ -66,21 +82,42 @@ export function LaneDrawing({
       {startVisible && (
         <circle className={styles.dot} cx={startX} cy={originY} r={START_DOTS[size]} />
       )}
-      {status === "NeedsYou" && (
-        <circle className={styles.call} cx={endX} cy={y} r={endRadius} />
-      )}
+      <LineEnd status={status} waiting={waiting} x={endX} y={y} radius={endRadius} />
+    </g>
+  );
+}
+
+/** Tells the status. Its colors come from the attributes of the element around it. */
+export function LineEnd({
+  status,
+  waiting,
+  x,
+  y,
+  radius,
+}: {
+  status: SessionStatus;
+  waiting: boolean;
+  x: number;
+  y: number;
+  radius: number;
+}) {
+  const cross = radius * 0.4;
+  const isTurning = status === "Starting" || status === "Working" || waiting;
+  return (
+    <>
+      {status === "NeedsYou" && <circle className={styles.call} cx={x} cy={y} r={radius} />}
       {isTurning ? (
-        <Spinner x={endX} y={y} radius={endRadius} />
+        <Spinner x={x} y={y} radius={radius} />
       ) : (
-        <circle className={styles.end} cx={endX} cy={y} r={endRadius} />
+        <circle className={styles.end} cx={x} cy={y} r={radius} />
       )}
       {status === "Failed" && (
         <path
           className={styles.cross}
-          d={`M${endX - cross} ${y - cross}l${2 * cross} ${2 * cross}m0 ${-2 * cross}l${-2 * cross} ${2 * cross}`}
+          d={`M${x - cross} ${y - cross}l${2 * cross} ${2 * cross}m0 ${-2 * cross}l${-2 * cross} ${2 * cross}`}
         />
       )}
-    </g>
+    </>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { attachSession } from "../api/sessions";
+import { disposeTerminal } from "../components/Terminal/terminals";
 import { openTerminal } from "./openTerminal";
 import { useSessions } from "./useSessions";
 
@@ -24,4 +25,13 @@ export function useAttachTerminals() {
         .finally(() => attaching.delete(id));
     }
   }, [queryClient, sessions]);
+
+  // The one that started a session may take it off the list.
+  const listed = useRef<string[]>([]);
+  useEffect(() => {
+    if (!sessions) return;
+    const ids = sessions.map(({ id }) => id);
+    for (const id of listed.current) if (!ids.includes(id)) disposeTerminal(id);
+    listed.current = ids;
+  }, [sessions]);
 }

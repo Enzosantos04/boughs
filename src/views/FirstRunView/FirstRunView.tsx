@@ -1,5 +1,5 @@
 import type { Program } from "../../api/programs";
-import logo from "../../assets/logo.svg";
+import { Logo } from "../../components/BrandIcon/BrandIcon";
 import { Button } from "../../components/Button/Button";
 import { Footer } from "../../components/Footer/Footer";
 import { InstallClaude } from "../../components/InstallClaude/InstallClaude";
@@ -16,14 +16,15 @@ import { shortcutLabels } from "../../platform";
 import styles from "./FirstRunView.module.css";
 import { TimelineExample } from "./TimelineExample";
 
-export function FirstRunView() {
+/** `error` is from undoing the removal of the last project. */
+export function FirstRunView({ error: undoError }: { error: Error | null }) {
   const { error: projectsError } = useProjects();
   const { data: suggestions = [], isPending: isLoadingSuggestions } = useSuggestedProjects();
   const now = useNow();
   const { data: programs } = usePrograms();
   const { data: version } = useAppVersion();
   const { mutate: openProject, isPending, error: openError } = useOpenProject();
-  const error = openError ?? projectsError;
+  const error = openError ?? undoError ?? projectsError;
   const isOver = useFolderDrop(openProject);
   useShortcut("o", () => openProject(undefined));
 
@@ -34,7 +35,7 @@ export function FirstRunView() {
         <div className={styles.start}>
           <section>
             <div className={styles.brand}>
-              <img className={styles.logo} src={logo} alt="Boughs" />
+              <Logo className={styles.logo} label="Boughs" />
               {/* Tells it apart from the installed app. */}
               {import.meta.env.DEV && <span className={styles.muted}>dev</span>}
             </div>

@@ -1,0 +1,44 @@
+.stepper {
+  display: flex;
+  height: calc(28px - 2 * var(--squeeze));
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.button {
+  display: grid;
+  width: 28px;
+  height: calc(28px - 2 * var(--squeeze));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  place-items: center;
+}
+
+.button:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.button[aria-disabled="true"] {
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0.5;
+}
+
+.button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+.value {
+  min-width: 36px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}

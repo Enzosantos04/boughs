@@ -135,6 +135,8 @@ pub struct Session {
     /// What it reported to that session. `None` while it works.
     pub outcome: Option<Outcome>,
     pub report: Option<String>,
+    /// Its order in the project, from 0. The repository sets it when it inserts the session.
+    pub place: u32,
 }
 
 impl Session {
@@ -159,6 +161,7 @@ impl Session {
             parent_id: None,
             outcome: None,
             report: None,
+            place: 0,
         }
     }
 
@@ -199,9 +202,23 @@ pub struct SessionOverview {
     pub last_message: Option<String>,
     /// What still runs since its last turn.
     pub background: Vec<String>,
+    /// The agents that Claude Code runs inside it, oldest first.
+    pub subagents: Vec<SubagentOverview>,
     /// Whether its terminal has not been shown yet, because the user did not
     /// start it.
     pub awaiting_terminal: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubagentOverview {
+    pub id: String,
+    /// The subagent that started it. `None` if it was the session.
+    pub parent_id: Option<String>,
+    pub name: String,
+    pub status: SessionStatus,
+    /// Oldest first. The first one is when it started.
+    pub changes: Vec<StatusChange>,
+    pub activity: Option<Activity>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

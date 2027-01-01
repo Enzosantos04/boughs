@@ -1,3 +1,17 @@
+.panel {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The header and the facts go on with the terminal between them. */
+.panel[data-terminal] {
+  --panel-edge: var(--terminal-edge);
+
+  background: var(--terminal-frame);
+}
+
 .viewDiff {
   display: flex;
   align-items: center;
@@ -6,8 +20,8 @@
 
 .notice {
   flex-shrink: 0;
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--color-grid);
+  padding: calc(10px - var(--squeeze)) 20px;
+  border-bottom: 1px solid var(--panel-edge, var(--color-grid));
 }
 
 .muted {
@@ -17,6 +31,13 @@
 .error {
   color: var(--color-danger);
   user-select: text;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
 }
 
 .gone {
@@ -29,13 +50,13 @@
 
 .facts {
   display: flex;
-  height: 32px;
+  height: calc(32px - 2 * var(--squeeze));
   flex-shrink: 0;
   align-items: center;
   gap: 18px;
   padding: 0 20px;
-  border-top: 1px solid var(--color-grid);
-  font-size: 11px;
+  border-top: 1px solid var(--panel-edge, var(--color-grid));
+  font-size: var(--text-small);
 }
 
 .facts div {
@@ -55,6 +76,13 @@
   text-overflow: ellipsis;
   user-select: text;
   white-space: nowrap;
+}
+
+/* With little room, the file covers the terminal, which must not take what is typed. */
+@container (width < 800px) {
+  .content[data-covered] > :first-child {
+    visibility: hidden;
+  }
 }
 
 @container (width < 640px) {

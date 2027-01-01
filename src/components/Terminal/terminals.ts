@@ -1,7 +1,9 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { SerializeAddon } from "@xterm/addon-serialize";
-import { Terminal as Xterm } from "@xterm/xterm";
+import { Terminal as Xterm, type ITerminalOptions } from "@xterm/xterm";
 import { resizeSession, writeSession } from "../../api/sessions";
+import { addImages } from "./images/images";
+import { isPasteKey, pasteImages } from "./images/paste";
 
 /**
  * Terminals live outside React: they keep receiving output and keep their
@@ -13,29 +15,39 @@ export interface TerminalInstance {
   /** Element xterm was opened in. It moves around the page together with xterm. */
   host: HTMLDivElement;
   input: TerminalInput;
+  /** Shows what the process printed, images included. */
+  write: (bytes: Uint8Array) => void;
   /** Call when the process has exited, to bring back the last screen of the conversation. */
   end: () => void;
 }
 
 const terminals = new Map<string, TerminalInstance>();
 
-export function createTerminal(): TerminalInstance {
-  const styles = getComputedStyle(document.documentElement);
-  const color = (name: string) => styles.getPropertyValue(name).trim();
+/** The look of all of them. `useTerminalLook` sets it before the first one is created. */
+let options: ITerminalOptions = {};
 
+export function setTerminalOptions(next: ITerminalOptions) {
+  options = next;
+  for (const terminal of terminals.values()) {
+    if (terminal.host.isConnected) refreshTerminal(terminal);
+  }
+}
+
+/**
+ * Only for one on screen: the others wait until they are shown, because without a size
+ * they cannot fit. xterm ignores what did not change, and so does the process.
+ */
+export function refreshTerminal({ xterm, fit }: TerminalInstance) {
+  xterm.options = options;
+  fit.fit();
+}
+
+export function createTerminal(): TerminalInstance {
   const xterm = new Xterm({
     cols: 100,
     rows: 30,
     scrollback: 10_000,
-    fontFamily: color("--font-mono"),
-    fontSize: 12,
-    lineHeight: 1.2,
-    theme: {
-      background: color("--color-terminal"),
-      foreground: color("--color-text"),
-      cursor: color("--color-accent"),
-      selectionBackground: color("--color-selection"),
-    },
+    ...options,
   });
   const fit = new FitAddon();
   xterm.loadAddon(fit);
@@ -45,7 +57,10 @@ export function createTerminal(): TerminalInstance {
 
   const host = document.createElement("div");
   host.style.height = "100%";
-  return { xterm, fit, host, input, end: keepLastScreen(xterm) };
+  pasteImages(host, input.send);
+  const images = addImages(xterm, input.send);
+  const end = keepLastScreen(xterm, images.keepAll);
+  return { xterm, fit, host, input, write: images.write, end };
 }
 
 export function registerTerminal(sessionId: string, terminal: TerminalInstance) {
@@ -56,6 +71,7 @@ export function registerTerminal(sessionId: string, terminal: TerminalInstance) 
   });
   // xterm sends the same code for Enter and Shift+Enter; Claude reads Esc+Enter as a new line.
   xterm.attachCustomKeyEventHandler((event) => {
+    if (isPasteKey(event)) return false;
     if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return true;
     event.preventDefault();
     if (event.type === "keydown") input.send("\x1b\r");
@@ -85,7 +101,7 @@ const HIDE_CURSOR = "\x1b[?25l";
  * Claude Code draws on the alternate screen, which vanishes when it exits. This
  * keeps a copy and puts it back above what was printed after it.
  */
-function keepLastScreen(xterm: Xterm) {
+function keepLastScreen(xterm: Xterm, keepImages: () => void) {
   const serializer = new SerializeAddon();
   xterm.loadAddon(serializer);
   let lastScreen: string | null = null;
@@ -96,6 +112,7 @@ function keepLastScreen(xterm: Xterm) {
     const after = serializer.serialize({ excludeAltBuffer: true, excludeModes: true });
     const screen = lastScreen;
     lastScreen = null;
+    keepImages();
     xterm.reset();
     xterm.write(`${screen}\x1b[0m${LAST_ROW}\r\n${after}${HIDE_CURSOR}`);
   }

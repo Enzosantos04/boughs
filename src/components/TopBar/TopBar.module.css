@@ -19,14 +19,14 @@
 }
 
 .name {
-  font-size: 13px;
+  font-size: var(--text-title);
   font-weight: 600;
   pointer-events: none;
 }
 
 .home {
   display: flex;
-  height: 28px;
+  height: calc(28px - 2 * var(--squeeze));
   align-items: center;
   padding: 0 6px;
   border: 0;

@@ -31,6 +31,55 @@
   --radius: 6px;
   --radius-large: 12px;
 
+  /* The thick line of a session at work. Each session sets its own if the user wants so. */
+  --color-working: #ecebe7;
+  --color-loop: #6a6a69;
+  --color-loop-working: #858480;
+  --color-button: #ecebe7;
+  --color-button-hover: #ffffff;
+  --color-on-button: #111112;
+  --color-on-button-muted: #6f6e6b;
+  /* Over a line or a row, on any background. */
+  --color-hover: rgb(236 235 231 / 4%);
+  --color-active: rgb(236 235 231 / 6%);
+
+  /* What is behind a dialog, and the shadow of what floats. */
+  --color-backdrop: rgb(0 0 0 / 50%);
+  --color-shadow: rgb(0 0 0 / 50%);
+  --color-claude: #d97757;
+
+  --text-small: 11px;
+  --text-body: 12px;
+  --text-title: 13px;
+  --text-large: 15px;
+  --text-heading: 28px;
+  --text-display: 30px;
+
+  /* What a denser app takes from each side of a row, a bar or a padding. */
+  --squeeze: 0px;
+
   --font-ui: system-ui, sans-serif;
   --font-mono: Menlo, ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+}
+
+:root[data-text-size="smaller"] {
+  --text-small: 10px;
+  --text-body: 11px;
+  --text-title: 12px;
+  --text-large: 14px;
+  --text-heading: 26px;
+  --text-display: 28px;
+}
+
+:root[data-text-size="larger"] {
+  --text-small: 13px;
+  --text-body: 14px;
+  --text-title: 15px;
+  --text-large: 17px;
+  --text-heading: 31px;
+  --text-display: 33px;
+}
+
+:root[data-density="compact"] {
+  --squeeze: 2px;
 }

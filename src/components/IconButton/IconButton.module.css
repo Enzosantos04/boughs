@@ -1,0 +1,10 @@
+.icon {
+  flex-shrink: 0;
+}
+
+.button {
+  display: grid;
+  width: 28px;
+  padding: 0;
+  place-items: center;
+}

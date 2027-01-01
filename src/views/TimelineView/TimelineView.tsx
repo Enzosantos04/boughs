@@ -18,9 +18,10 @@ import { useProject } from "../../hooks/useProject";
 import { useRemoveSession } from "../../hooks/useRemoveSession";
 import { useRestoreSession } from "../../hooks/useRestoreSession";
 import { useResumeSession } from "../../hooks/useResumeSession";
+import { useSessionOnScreen } from "../../hooks/useSessionOnScreen";
 import { useSessions } from "../../hooks/useSessions";
 import { useShortcut } from "../../hooks/useShortcut";
-import { errorMessage } from "../../format";
+import { errorMessage, sessionTitle } from "../../format";
 import { text } from "../../i18n";
 import { shortcutLabels } from "../../platform";
 import styles from "./TimelineView.module.css";
@@ -56,6 +57,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
   const sessions = allSessions.filter(({ repoPath }) => repoPath === projectPath).reverse();
   const unmerged = sessions.filter(({ mergedAt }) => !mergedAt);
   const active = sessions.find(({ id }) => id === openSession?.id);
+  useSessionOnScreen(active?.id ?? null);
   const inPanel = sessions.find(({ id }) => id === shown?.id);
   const error =
     sessionsError ??
@@ -129,6 +131,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
               <SessionPanel
                 key={inPanel.id}
                 session={inPanel}
+                openPath={shown?.openPath ?? null}
                 removing={removeSession.isPending}
                 onRemove={() => removeSession.mutate(inPanel)}
               />
@@ -137,7 +140,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
         {sessions.length === 0 && !composing && (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>{text.noSessions}</p>
-            <p>{isPlain ? text.noSessionsHintPlain : text.noSessionsHint}</p>
+            <p>{isPlain && !project.canStartGit ? text.noSessionsHintPlain : text.noSessionsHint}</p>
           </div>
         )}
       </main>
@@ -147,7 +150,7 @@ export function TimelineView({ projectPath }: { projectPath: string }) {
       {removeSession.isSuccess && (
         <RemovedNotice
           key={removeSession.variables.id}
-          session={removeSession.variables}
+          message={text.removed(sessionTitle(removeSession.variables))}
           onUndo={() => {
             restoreSession.mutate(removeSession.variables.id);
             removeSession.reset();

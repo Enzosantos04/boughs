@@ -24,9 +24,9 @@ async fn remembers_the_settings() {
         language: Language::Portuguese,
         ..Settings::default()
     };
-    service.save(settings).await.unwrap();
+    service.save(settings.clone()).await.unwrap();
     settings.show_usage = false;
-    service.save(settings).await.unwrap();
+    service.save(settings.clone()).await.unwrap();
     assert_eq!(service.current().await, settings);
     assert_eq!(load(&data).await.current().await, settings);
 }

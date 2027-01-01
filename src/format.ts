@@ -94,6 +94,16 @@ export function folderName(path: string) {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
 
+/** `null` for the root of a disk. */
+export function folderAbove(path: string) {
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const end = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  // `C:\`, `/` and the server of `\\server\folder`.
+  if (end < 0 || /^\\\\[^\\]*\\[^\\]*$/.test(trimmed)) return null;
+  const folder = trimmed.slice(0, end);
+  return folder === "" || /^[a-z]:$/i.test(folder) ? path.slice(0, end + 1) : folder;
+}
+
 /** Git always uses `/`. */
 export function fileName(path: string) {
   return path.slice(path.lastIndexOf("/") + 1);
@@ -115,6 +125,34 @@ export function helpersAtWork(id: string, sessions: Session[]): number {
     (session) =>
       session.parentId === id && (isBusy(session) || helpersAtWork(session.id, sessions) > 0),
   ).length;
+}
+
+/** How the sessions that one started are, such as "2 working, 1 finished". */
+export function groupSummary(started: Session[], sessions: Session[]) {
+  const count = (matches: (session: Session) => boolean) => started.filter(matches).length;
+  const hasHelpers = ({ id }: Session) => helpersAtWork(id, sessions) > 0;
+  const counts: [number, (count: number) => string][] = [
+    [
+      count(
+        (session) =>
+          session.status === "Starting" ||
+          session.status === "Working" ||
+          (session.status === "Done" && hasHelpers(session)),
+      ),
+      text.workingCount,
+    ],
+    [count(({ status }) => status === "NeedsYou"), text.needsYouCount],
+    [count(({ status }) => status === "Failed"), text.failedCount],
+    [
+      count(
+        (session) => session.status === "Done" && !session.mergedAt && !hasHelpers(session),
+      ),
+      text.finishedCount,
+    ],
+    [count(({ status, mergedAt }) => status === "Stopped" && !mergedAt), text.endedCount],
+    [count(({ mergedAt }) => mergedAt !== null), text.mergedInGroup],
+  ];
+  return counts.flatMap(([total, label]) => (total > 0 ? label(total) : [])).join(", ");
 }
 
 /** The first line of the prompt names the session. */

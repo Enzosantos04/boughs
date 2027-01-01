@@ -1,0 +1,39 @@
+.slider {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.input {
+  /* Where the center of the handle is. */
+  --center: calc(7px + (100% - 14px) * var(--filled));
+
+  width: 148px;
+  min-width: 0;
+  height: calc(28px - 2 * var(--squeeze));
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(
+      to right,
+      var(--color-text) var(--center),
+      var(--color-border) var(--center)
+    )
+    center / 100% 2px no-repeat;
+}
+
+.input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--color-text);
+}
+
+.value {
+  /* Room for `100%`. */
+  width: calc(var(--text-body) * 3);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

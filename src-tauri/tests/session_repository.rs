@@ -9,8 +9,9 @@ use boughs_lib::{
     error::AppError,
     infra::database,
     repositories::{
-        session_repository::SessionRepository, settings_repository::SettingsRepository,
-        task_repository::TaskRepository, usage_repository::UsageRepository,
+        project_repository::ProjectRepository, session_repository::SessionRepository,
+        settings_repository::SettingsRepository, task_repository::TaskRepository,
+        usage_repository::UsageRepository,
     },
     services::{
         notification_service::NotificationService, session_service::SessionService,
@@ -164,6 +165,29 @@ async fn records_the_history_until_the_session_stops() {
 }
 
 #[tokio::test]
+async fn moves_the_sessions_and_the_project_together() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let pool = database::open(&dir.path().join("data").join("boughs.db"))
+        .await
+        .unwrap();
+    let projects = ProjectRepository::new(pool);
+    for path in ["/a", "/b"] {
+        repository.insert(&session(path)).await.unwrap();
+        projects.mark_opened(path, Utc::now()).await.unwrap();
+    }
+    repository.move_project("/a", "/c").await.unwrap();
+    let sessions = repository.list().await.unwrap();
+    let mut paths: Vec<_> = sessions.iter().map(|session| &session.repo_path).collect();
+    paths.sort();
+    assert_eq!(paths, ["/b", "/c"]);
+    let projects = projects.list().await.unwrap();
+    let mut paths: Vec<_> = projects.iter().map(|(path, _)| path).collect();
+    paths.sort();
+    assert_eq!(paths, ["/b", "/c"]);
+}
+
+#[tokio::test]
 async fn follows_the_conversation_after_a_clear() {
     let dir = TempDir::new().unwrap();
     let repository = open(&dir).await;
@@ -256,6 +280,42 @@ async fn forgets_the_merge_when_the_session_goes_on() {
     let done = StatusChange::now(SessionStatus::Done);
     repository.reopen(merged.id, done).await.unwrap();
     assert_eq!(merged_at(merged.id).await, None);
+
+    // One that stays open after the merge.
+    repository.mark_merged(merged.id, now).await.unwrap();
+    repository.change_status(merged.id, done).await.unwrap();
+    assert_eq!(merged_at(merged.id).await, Some(now));
+    let working = StatusChange::now(SessionStatus::Working);
+    repository.change_status(merged.id, working).await.unwrap();
+    assert_eq!(merged_at(merged.id).await, None);
+}
+
+#[tokio::test]
+async fn closes_a_session_along_with_the_ones_it_started() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let started_by = |parent: &Session, path| Session {
+        parent_id: Some(parent.id),
+        ..session(path)
+    };
+    let parent = session("/a");
+    let child = started_by(&parent, "/b");
+    let grandchild = started_by(&child, "/c");
+    let other = started_by(&parent, "/d");
+    for session in [&parent, &child, &grandchild, &other] {
+        repository.insert(session).await.unwrap();
+    }
+    let service = start(&dir, &repository).await;
+    // Only the ones that it started itself.
+    assert!(service.close_child(parent.id, grandchild.id).await.is_err());
+    assert!(service.close_child(child.id, other.id).await.is_err());
+    service.close_child(parent.id, child.id).await.unwrap();
+    let left = repository.list().await.unwrap();
+    let left: Vec<_> = left.iter().map(|session| session.id).collect();
+    assert_eq!(left, [other.id, parent.id]);
+    // The plan still knows how it ended.
+    assert_eq!(service.every_child(parent.id).await.unwrap().len(), 2);
+    assert!(service.close_child(parent.id, child.id).await.is_err());
 }
 
 #[tokio::test]
@@ -306,4 +366,52 @@ async fn keeps_the_report_and_the_plan_of_the_sessions() {
     assert_eq!(tasks.list(child.id).await.unwrap(), []);
     tasks.delete(first).await.unwrap();
     assert_eq!(tasks.list(parent.id).await.unwrap(), plan[1..]);
+}
+
+/// Without a worktree, so that a project can have several.
+fn plain_session(path: &str) -> Session {
+    Session::new(AgentKind::Claude, None, path.into(), None)
+}
+
+#[tokio::test]
+async fn keeps_the_place_of_each_session_in_its_project() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let [first, second, other, third] = ["/a", "/a", "/b", "/a"].map(plain_session);
+    for session in [&first, &second, &other] {
+        repository.insert(session).await.unwrap();
+    }
+    repository.remove(second.id, Utc::now()).await.unwrap();
+    repository.insert(&third).await.unwrap();
+    repository.remove(first.id, Utc::now()).await.unwrap();
+
+    let place = async |id| repository.find(id).await.unwrap().unwrap().place;
+    assert_eq!(place(other.id).await, 0);
+    assert_eq!(place(third.id).await, 2);
+    repository.restore(second.id).await.unwrap();
+    assert_eq!(place(second.id).await, 1);
+}
+
+#[tokio::test]
+async fn gives_a_place_to_the_sessions_from_before() {
+    let dir = TempDir::new().unwrap();
+    let repository = open(&dir).await;
+    let [first, other, second] = ["/a", "/b", "/a"].map(plain_session);
+    for session in [&first, &other, &second] {
+        repository.insert(session).await.unwrap();
+    }
+    repository.remove(first.id, Utc::now()).await.unwrap();
+
+    // As it was before the migration.
+    let path = dir.path().join("data").join("boughs.db");
+    let pool = database::open(&path).await.unwrap();
+    for change in [
+        "ALTER TABLE sessions DROP COLUMN place",
+        "DELETE FROM _sqlx_migrations WHERE version = 14",
+    ] {
+        sqlx::query(change).execute(&pool).await.unwrap();
+    }
+    let sessions = open(&dir).await.list().await.unwrap();
+    let places: Vec<_> = sessions.iter().map(|one| (one.id, one.place)).collect();
+    assert_eq!(places, [(second.id, 1), (other.id, 0)]);
 }

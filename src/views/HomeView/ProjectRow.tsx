@@ -1,8 +1,10 @@
+import type { PointerEvent } from "react";
 import type { RecentProject } from "../../api/projects";
 import type { Session, SessionStatus } from "../../api/sessions";
 import { LaneDrawing } from "../../components/Timeline/LaneDrawing";
 import { byOrigin, origins, placeLines, placeLoops, type Scale } from "../../components/Timeline/layout";
 import { LoopDrawing } from "../../components/Timeline/LoopDrawing";
+import { withSubagents } from "../../components/Timeline/subagents";
 import {
   folderName,
   formatMoment,
@@ -11,18 +13,20 @@ import {
   sessionTitle,
   statusSentence,
 } from "../../format";
+import { useSessionColors } from "../../hooks/useSessionColors";
+import { useSettings } from "../../hooks/useSettings";
 import { text } from "../../i18n";
 import styles from "./ProjectRow.module.css";
 
-const FIRST_LANE = 24;
-const LANE_PITCH = 20;
 /** Lanes get closer together when they would take more than this. */
 const MAX_LANES_HEIGHT = 200;
-const TRUNK_GAP = 28;
-/** Leaves room for the name and the path of the project. */
-const MIN_TRUNK_Y = 68;
+const ROWS = {
+  standard: { first: 24, pitch: 20, trunkGap: 28, minTrunkY: 68, bottom: 32 },
+  compact: { first: 20, pitch: 17, trunkGap: 24, minTrunkY: 60, bottom: 26 },
+};
+/** For the name and the path of the project, over the trunk, and the summary. */
+const LARGER_TEXT = 6;
 const LOOPS = { first: 18, pitch: 12, bottom: 18 };
-const BOTTOM = 32;
 
 const COUNTS: [SessionStatus, (count: number) => string][] = [
   ["NeedsYou", (count) => text.needsYouCount(count)],
@@ -40,10 +44,17 @@ interface ProjectRowProps {
   width: number;
   now: number;
   selected: boolean;
+  dragged: boolean;
+  /** How far it is from its place, while one of them is dragged. */
+  offset: number;
+  /** Shows a line above it. */
+  divided: boolean;
   autoFocus: boolean;
   disabled: boolean;
   onSelect: () => void;
   onOpen: () => void;
+  onRemove: () => void;
+  onGrab: (event: PointerEvent<HTMLElement>) => void;
 }
 
 export function ProjectRow({
@@ -53,31 +64,44 @@ export function ProjectRow({
   width,
   now,
   selected,
+  dragged,
+  offset,
+  divided,
   autoFocus,
   disabled,
   onSelect,
   onOpen,
+  onRemove,
+  onGrab,
 }: ProjectRowProps) {
   const { nowX, left } = scale;
+  const colorOf = useSessionColors();
+  const { density, textSize } = useSettings().appearance;
+  const { first, trunkGap, ...sizes } = ROWS[density];
+  const extra = textSize === "larger" ? LARGER_TEXT : 0;
+  const minTrunkY = sizes.minTrunkY + extra;
+  const name = folderName(project.path);
   const waiting = waitingFirst(sessions);
+  const rows = withSubagents(sessions.filter(({ mergedAt }) => !mergedAt));
 
   // Sessions that ended before the visible range are only counted.
   const visible = byOrigin(
-    sessions.filter(
+    rows.filter(
       ({ mergedAt, endedAt }) =>
         !mergedAt && (!endedAt || scale.toX(Date.parse(endedAt)) >= left),
     ),
+    scale,
   );
   const gaps = Math.max(visible.length - 1, 0);
-  const pitch = Math.min(LANE_PITCH, MAX_LANES_HEIGHT / Math.max(gaps, 1));
+  const pitch = Math.min(sizes.pitch, MAX_LANES_HEIGHT / Math.max(gaps, 1));
   const lanes = placeLines(visible, scale, "mini").map((line, index) => ({
     ...line,
-    y: FIRST_LANE + index * pitch,
+    y: first + index * pitch,
   }));
   const trunkY =
     lanes.length > 0
-      ? Math.max(MIN_TRUNK_Y, FIRST_LANE + gaps * pitch + TRUNK_GAP)
-      : MIN_TRUNK_Y;
+      ? Math.max(minTrunkY, first + gaps * pitch + trunkGap)
+      : minTrunkY;
   const originY = origins(
     visible,
     lanes.map(({ y }) => y),
@@ -88,17 +112,25 @@ export function ProjectRow({
     y: trunkY + LOOPS.first + row * LOOPS.pitch,
   }));
   const lowest = Math.max(...loops.map(({ y }) => y));
-  const height = loops.length > 0 ? lowest + LOOPS.bottom : trunkY + BOTTOM;
+  const height = loops.length > 0 ? lowest + LOOPS.bottom : trunkY + sizes.bottom + extra;
 
   return (
-    <li className={styles.item} data-selected={selected || undefined}>
+    <li
+      className={styles.item}
+      data-selected={selected || undefined}
+      data-dragged={dragged || undefined}
+      data-divided={divided || undefined}
+      style={offset ? { translate: `0 ${offset}px` } : undefined}
+    >
       <button
         type="button"
         className={styles.row}
+        data-project
         style={{ height }}
         autoFocus={autoFocus}
         disabled={disabled}
         title={project.path}
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete"
         // The pointer and the arrow keys move the same selection.
         onPointerMove={(event) => {
           if (!selected) event.currentTarget.focus({ preventScroll: true });
@@ -117,17 +149,18 @@ export function ProjectRow({
         </span>
         <svg className={styles.drawing} width={width} height={height} aria-hidden>
           {lanes.map((lane, index) => (
-            <LaneDrawing
-              key={lane.session.id}
-              lane={lane}
-              originY={originY[index]}
-              left={left}
-              size="mini"
-              highlighted={lane.session === waiting[0]}
-              waiting={
-                lane.session.status === "Done" && helpersAtWork(lane.session.id, sessions) > 0
-              }
-            />
+            <g key={lane.session.id} style={colorOf(lane.session)}>
+              <LaneDrawing
+                lane={lane}
+                originY={originY[index]}
+                left={left}
+                size="mini"
+                highlighted={lane.session === waiting[0]}
+                waiting={
+                  lane.session.status === "Done" && helpersAtWork(lane.session.id, rows) > 0
+                }
+              />
+            </g>
           ))}
           {loops.map((loop) => (
             <LoopDrawing
@@ -140,16 +173,51 @@ export function ProjectRow({
           ))}
         </svg>
         <span className={styles.project} style={{ width: left - 24 }}>
-          <span className={styles.name}>{folderName(project.path)}</span>
+          <span className={styles.name}>{name}</span>
           <span className={styles.path}>{project.shortPath}</span>
         </span>
         <span className={styles.summary} style={{ left: nowX + 24 }}>
           <Summary project={project} sessions={sessions} waiting={waiting} now={now} />
         </span>
-        {selected && (
-          <span className={styles.open}>
+      </button>
+      {selected && (
+        <button
+          type="button"
+          className={styles.handle}
+          // The arrow keys move the row too.
+          tabIndex={-1}
+          disabled={disabled}
+          title={dragged ? undefined : text.moveProject}
+          aria-label={`${text.moveProject}: ${name}`}
+          // The focus stays in the row.
+          onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={onGrab}
+        >
+          <svg width="6" height="10" viewBox="0 0 6 10" aria-hidden>
+            {[1, 5, 9].map((y) => (
+              <path key={y} d={`M1 ${y}h0M5 ${y}h0`} />
+            ))}
+          </svg>
+        </button>
+      )}
+      {selected && !dragged && (
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.remove}
+            disabled={disabled}
+            title={text.removeProject}
+            aria-label={`${text.removeProject}: ${name}`}
+            onClick={onRemove}
+          >
+            <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden>
+              <path d="M.5.5l8 8M8.5.5l-8 8" />
+            </svg>
+          </button>
+          {/* Part of the row, which opens with a click anywhere. */}
+          <span className={styles.open} aria-hidden>
             {text.open}
-            <svg width="13" height="10" viewBox="0 0 13 10" aria-hidden>
+            <svg width="13" height="10" viewBox="0 0 13 10">
               <path
                 d="M4 3.5L1 6.5l3 3M1.5 6.5H9a3 3 0 0 0 0-6H7"
                 fill="none"
@@ -158,8 +226,8 @@ export function ProjectRow({
               />
             </svg>
           </span>
-        )}
-      </button>
+        </div>
+      )}
     </li>
   );
 }

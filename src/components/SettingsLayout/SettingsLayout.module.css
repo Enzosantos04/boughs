@@ -1,0 +1,108 @@
+.bar {
+  display: flex;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 20px 0 14px;
+}
+
+/* Room for the macOS window buttons. */
+.bar[data-overlay] {
+  padding-left: 76px;
+}
+
+.back {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  margin-right: 4px;
+  background: transparent;
+  color: var(--color-text);
+}
+
+.back:hover {
+  background: var(--color-surface);
+}
+
+.back svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+.title {
+  font-size: var(--text-title);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.close {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  pointer-events: none;
+}
+
+.heading {
+  margin-bottom: 4px;
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  min-height: calc(31px - 2 * var(--squeeze));
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(5px - var(--squeeze)) 0;
+  gap: 16px;
+}
+
+.row[data-hint] {
+  min-height: calc(52px - 2 * var(--squeeze));
+  padding: calc(7px - var(--squeeze)) 0;
+}
+
+.row[data-hint-below] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.row[data-hint-below] > .hint {
+  flex-basis: 100%;
+}
+
+.section > :not(.heading) + .row {
+  border-top: 1px solid var(--color-surface-hover);
+}
+
+.label {
+  min-width: 0;
+}
+
+.hint {
+  overflow: hidden;
+  /* Keeps the height while it is being read. */
+  min-height: 16px;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+}
+
+.hint[data-path] {
+  font-family: var(--font-mono);
+  user-select: text;
+  white-space: nowrap;
+}
+
+.hint[data-failed] {
+  color: var(--color-danger);
+  user-select: text;
+}

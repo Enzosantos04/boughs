@@ -2,6 +2,10 @@
 export interface ErrorDetails {
   InvalidDirectory: string;
   AgentUnavailable: string;
+  ProjectNotFound: undefined;
+  /** How many sessions are open. */
+  ProjectInUse: number;
+  SessionsNotEnded: undefined;
   SessionNotFound: undefined;
   SessionClosed: undefined;
   SessionRunning: undefined;
@@ -26,10 +30,17 @@ export interface ErrorDetails {
   MergeConflict: { base: string; files: string[] };
   WorktreeHasChanges: undefined;
   WorktreeOnOtherBranch: undefined;
+  PathMissing: string;
+  PathRefused: string;
+  PathUnreadable: string;
+  ProgramRefused: string;
+  NotAnImage: string;
   Git: string;
   Pty: string;
   Database: string;
   Update: string;
+  ThemeFile: string;
+  TerminalSettings: string;
   Internal: string;
 }
 

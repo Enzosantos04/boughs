@@ -174,7 +174,7 @@ async fn runs_two_real_claudes_side_by_side() {
     exit_code(&mut second_events).await;
 }
 
-/// Like the one above, in a folder that is not a repository.
+/// Like the one above, in a folder without git, which gets it.
 #[tokio::test]
 #[ignore = "needs Claude Code installed"]
 async fn runs_a_real_claude_in_a_folder_without_git() {
@@ -185,18 +185,13 @@ async fn runs_a_real_claude_in_a_folder_without_git() {
         .create(AgentKind::Claude, None, path.clone(), true, SIZE)
         .await
         .unwrap();
-    assert_eq!(session.worktree, None);
-    assert_eq!(session.working_dir(), path);
+    assert!(session.worktree.is_some());
+    assert!(plain.path().join(".git").exists());
     read_until(&mut events, "rust").await;
-    assert!(matches!(
-        service.diff(session.id).await,
-        Err(AppError::NoWorktree)
-    ));
+    assert_eq!(service.diff(session.id).await.unwrap().files, []);
 
     service.stop(session.id).unwrap();
     exit_code(&mut events).await;
-    assert!(!dir.path().join("worktrees").exists());
-    assert_eq!(std::fs::read_dir(plain.path()).unwrap().count(), 0);
 }
 
 /// Sends two short prompts to the real Claude Code. The repository must be one

@@ -77,11 +77,56 @@ async fn a_folder_without_git_is_a_project_without_a_branch() {
     let project = project.unwrap();
     assert_eq!(project.path, text(plain.path()));
     assert_eq!(project.branch, None);
+    assert!(project.can_start_git);
 
     // Broken, but not outside git: it must not lose the isolation in silence.
     fs::create_dir(plain.path().join(".git")).unwrap();
     let result = service.project(text(plain.path())).await;
     assert!(matches!(result, Err(AppError::NotARepository(_))));
+}
+
+#[tokio::test]
+async fn starts_git_in_a_folder_without_it() {
+    let (plain, data) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    fs::create_dir(plain.path().join("node_modules")).unwrap();
+    for file in ["a.txt", ".env", ".env.example", "node_modules/b.js"] {
+        fs::write(plain.path().join(file), "text").unwrap();
+    }
+    let service = service(&data);
+    let folder = text(plain.path());
+    let (from, to) = service.start_git(&folder).await.unwrap().unwrap();
+    assert_eq!(from, folder);
+    let project = service.project(folder.clone()).await.unwrap();
+    assert_eq!(project.path, to);
+    assert!(project.branch.is_some() && !project.can_start_git);
+    let files = git(plain.path(), &["ls-tree", "-r", "--name-only", "HEAD"]);
+    assert_eq!(files, ".env.example\na.txt");
+    assert_eq!(git(plain.path(), &["status", "--porcelain"]), "");
+
+    let (_, worktree) = service.create(folder.clone(), Some("Go")).await.unwrap();
+    assert!(Path::new(&worktree.path).join("a.txt").exists());
+    // Only once.
+    assert_eq!(service.start_git(&folder).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn starts_git_in_an_empty_folder() {
+    let (plain, data) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let service = service(&data);
+    let folder = text(plain.path());
+    assert!(service.start_git(&folder).await.unwrap().is_some());
+    service.create(folder, None).await.unwrap();
+}
+
+#[tokio::test]
+async fn does_not_start_git_in_a_folder_of_projects() {
+    let (folder, data) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let inner = folder.path().join("project");
+    fs::create_dir(&inner).unwrap();
+    git(&inner, &["init", "--quiet"]);
+    let service = service(&data);
+    assert_eq!(service.start_git(&text(folder.path())).await.unwrap(), None);
+    assert!(!folder.path().join(".git").exists());
 }
 
 #[tokio::test]

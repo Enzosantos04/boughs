@@ -8,6 +8,9 @@
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
-    "dialog:allow-open"
+    "core:window:allow-set-background-color",
+    "core:window:allow-show",
+    "dialog:allow-open",
+    "dialog:allow-save"
   ]
 }

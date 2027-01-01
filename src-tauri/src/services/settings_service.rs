@@ -20,7 +20,7 @@ impl SettingsService {
     }
 
     pub async fn current(&self) -> Settings {
-        *self.current.read().await
+        self.current.read().await.clone()
     }
 
     pub async fn save(&self, settings: Settings) -> Result<(), AppError> {

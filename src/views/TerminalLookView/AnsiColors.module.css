@@ -1,0 +1,32 @@
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 18px 0 10px;
+  gap: 16px;
+}
+
+.title {
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.colors {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.color {
+  height: 34px;
+  padding: 0;
+  /* Shows where the ones close to the background are. */
+  border: 1px solid var(--color-active);
+  border-radius: var(--radius);
+  background-clip: border-box;
+}
