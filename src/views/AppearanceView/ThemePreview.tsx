@@ -2,15 +2,15 @@ import type { CSSProperties } from "react";
 import { sessionVariables, themeVariables, type Theme } from "../../theme/themes";
 import styles from "./ThemePreview.module.css";
 
-const TRUNK_Y = 92;
+const TRUNK_Y = 107;
 const NOW_X = 172;
 const CURVE = 12;
 
 /** `working` has where each thick part starts and ends. */
 const LANES = [
-  { startX: 22, y: 20, working: [[36, 82], [90, 132]] },
-  { startX: 58, y: 42, working: [[72, 112], [120, NOW_X]] },
-  { startX: 98, y: 64, working: [[112, NOW_X]] },
+  { startX: 22, y: 24, working: [[37, 88], [95, 142]] },
+  { startX: 58, y: 51, working: [[74, 116], [123, NOW_X]] },
+  { startX: 98, y: 78, working: [[113, NOW_X]] },
 ];
 
 /** A small timeline, in the colors of the theme and not in the ones of the app. */
@@ -19,11 +19,11 @@ export function ThemePreview({ theme }: { theme: Theme }) {
     <div className={styles.preview} style={themeVariables(theme)}>
       <svg
         className={styles.drawing}
-        viewBox="0 0 238 112"
+        viewBox="0 0 238 126"
         preserveAspectRatio="xMidYMid slice"
         aria-hidden
       >
-        <path className={styles.now} d={`M${NOW_X} 0V112`} />
+        <path className={styles.now} d={`M${NOW_X} 0V126`} />
         <path className={styles.trunk} d={`M0 ${TRUNK_Y}H${NOW_X}`} />
         {LANES.map(({ startX, y, working }, index) => (
           <g
@@ -40,16 +40,16 @@ export function ThemePreview({ theme }: { theme: Theme }) {
             />
             {working.map(([from, to]) => (
               // The round ends go past the points by half the thickness.
-              <path key={from} className={styles.working} d={`M${from + 2.5} ${y}H${to - 2.5}`} />
+              <path key={from} className={styles.working} d={`M${from + 3} ${y}H${to - 3}`} />
             ))}
-            <circle className={styles.dot} cx={startX} cy={TRUNK_Y} r="3.5" />
-            <circle className={styles.dot} cx={NOW_X} cy={y} r="4.5" />
+            <circle className={styles.dot} cx={startX} cy={TRUNK_Y} r="4" />
+            <circle className={styles.dot} cx={NOW_X} cy={y} r="5.5" />
           </g>
         ))}
-        <rect className={styles.panel} x="182" y="32" width="48" height="38" rx="4" />
-        <path className={styles.title} d="M189 42H218" />
-        <path className={styles.detail} d="M189 50H212" />
-        <rect className={styles.button} x="206" y="57" width="18" height="8" rx="2" />
+        <rect className={styles.panel} x="186" y="39" width="40" height="48" rx="5" />
+        <path className={styles.title} d="M193 51H217" />
+        <path className={styles.detail} d="M193 60H210" />
+        <rect className={styles.button} x="204" y="69" width="16" height="10" rx="3" />
       </svg>
     </div>
   );
