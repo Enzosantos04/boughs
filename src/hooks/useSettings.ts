@@ -31,3 +31,17 @@ export function useSaveSettings() {
     },
   });
 }
+
+/** For the screens that change them one by one. */
+export function useChangeSettings() {
+  const queryClient = useQueryClient();
+  const settings = useSettings();
+  const { mutate, error } = useSaveSettings();
+
+  function change(changes: Partial<Settings>) {
+    // Not the ones of this render: what was chosen in a dialog may come much later.
+    const current = queryClient.getQueryData<Settings>(settingsKey);
+    if (current) mutate({ ...current, ...changes });
+  }
+  return { settings, change, error };
+}
