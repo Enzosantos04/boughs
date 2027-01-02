@@ -31,5 +31,21 @@ export const fileManager = isMac
     : "other";
 
 export const shortcutLabels = isMac
-  ? { newSession: "⌘N", openFolder: "⌘O", up: "⌘↑", settings: "⌘," }
-  : { newSession: "Ctrl+Shift+N", openFolder: "Ctrl+Shift+O", up: "Ctrl+Shift+↑", settings: "Ctrl+Shift+," };
+  ? {
+      newSession: "⌘N",
+      startSession: "⌘↩",
+      openFolder: "⌘O",
+      moveProject: "⌥+↑/↓",
+      removeProject: "fn+⌦",
+      up: "⌘↑",
+      settings: "⌘,",
+    }
+  : {
+      newSession: "Ctrl+Shift+N",
+      startSession: "Ctrl+Enter",
+      openFolder: "Ctrl+Shift+O",
+      moveProject: "Alt+↑/↓",
+      removeProject: "Delete",
+      up: "Ctrl+Shift+↑",
+      settings: "Ctrl+Shift+,",
+    };
