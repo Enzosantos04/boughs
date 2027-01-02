@@ -361,6 +361,7 @@ dependencies = [
  "chrono",
  "fontdb",
  "libc",
+ "memchr",
  "portable-pty",
  "serde",
  "serde_json",
