@@ -8,8 +8,32 @@ const timeFormat = new Intl.DateTimeFormat("en", {
   hourCycle: "h23",
 });
 /** In the language of the app, not of the system. */
-function formatDay(date: Date) {
+export function formatDay(date: Date) {
   return date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+}
+
+/** With the year. */
+export function formatDate(date: Date) {
+  return date.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function formatMonth(date: Date) {
+  return date.toLocaleDateString(locale, { month: "short" });
+}
+
+export function formatCount(count: number) {
+  return count.toLocaleString(locale);
+}
+
+/** Short, such as "49.4M". */
+export function formatTokens(tokens: number) {
+  return tokens.toLocaleString(locale, { notation: "compact", maximumFractionDigits: 1 });
+}
+
+/** In dollars, which is how the agents charge. */
+export function formatCost(dollars: number): string {
+  if (dollars > 0 && dollars < 0.01) return `< ${formatCost(0.01)}`;
+  return dollars.toLocaleString(locale, { style: "currency", currency: "USD" });
 }
 
 /** In the units of the system, where 1 GB has 1000 MB. */
