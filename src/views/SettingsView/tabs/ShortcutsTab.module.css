@@ -1,0 +1,19 @@
+.shortcut {
+  display: flex;
+  flex-shrink: 0;
+  font: inherit;
+  gap: 4px;
+}
+
+.key {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-small);
+}
