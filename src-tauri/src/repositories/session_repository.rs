@@ -8,6 +8,7 @@ use crate::{
     domain::{
         agent::AgentKind,
         session::{Outcome, Session, SessionId, SessionStatus, StatusChange},
+        tokens::SessionTotals,
         worktree::Worktree,
     },
     error::AppError,
@@ -147,6 +148,32 @@ impl SessionRepository {
         .await?
         .map(Session::try_from)
         .transpose()
+    }
+
+    /// Of every session, even the removed ones.
+    pub async fn totals(&self) -> Result<SessionTotals, AppError> {
+        let (sessions, merged, since) =
+            sqlx::query_as("SELECT COUNT(*), COUNT(merged_at), MIN(created_at) FROM sessions")
+                .fetch_one(&self.pool)
+                .await?;
+        // One that is at work now has no next change.
+        let worked_seconds = sqlx::query_scalar(
+            "SELECT CAST(COALESCE(SUM(MAX(0, julianday(until) - julianday(changed_at))), 0)
+                    * 86400 AS INTEGER)
+             FROM (SELECT status, changed_at,
+                          LEAD(changed_at, 1, ?1) OVER (PARTITION BY session_id ORDER BY id) AS until
+                   FROM status_changes)
+             WHERE status = 'Working'",
+        )
+        .bind(Utc::now())
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(SessionTotals {
+            sessions,
+            worked_seconds,
+            merged,
+            since,
+        })
     }
 
     /// Whether the session was ever in this status.
