@@ -1,0 +1,19 @@
+.install {
+  padding: 2px 18px 14px;
+}
+
+.seeUsage {
+  display: flex;
+  align-items: center;
+  /* The arrow lines up with the controls of the other rows. */
+  margin-right: -10px;
+  gap: 12px;
+}
+
+.seeUsage svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.3;
+}
