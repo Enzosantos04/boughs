@@ -1,0 +1,56 @@
+.icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.limit {
+  padding: calc(13px - var(--squeeze)) 0 calc(14px - var(--squeeze));
+  margin: 0 18px;
+}
+
+.limit + .limit {
+  border-top: 1px solid var(--color-surface-hover);
+}
+
+.words {
+  display: flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  margin-right: auto;
+  font-weight: 500;
+}
+
+.resets {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.percent {
+  min-width: 44px;
+  font-weight: 500;
+  text-align: right;
+}
+
+.bar {
+  position: relative;
+  height: 9px;
+  margin-top: 10px;
+}
+
+.bar svg {
+  display: block;
+}
+
+/* Same as `HIGH_PERCENT` in Rust. */
+.bar::after {
+  position: absolute;
+  left: 80%;
+  width: 1px;
+  background: var(--color-text-muted);
+  content: "";
+  inset-block: 0;
+}
