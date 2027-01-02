@@ -1,0 +1,36 @@
+.preview {
+  position: relative;
+  height: 190px;
+  overflow: hidden;
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+}
+
+.grid {
+  stroke: var(--color-grid);
+}
+
+.nowLine {
+  stroke: var(--color-now);
+}
+
+.trunk {
+  stroke: var(--color-text);
+  stroke-width: 3;
+}
+
+.time {
+  position: absolute;
+  top: 11px;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.time[data-now] {
+  color: var(--color-text);
+  font-weight: 500;
+}
