@@ -10,20 +10,20 @@
 
 .choice:hover {
   box-shadow:
-    0 0 0 2px var(--color-bg),
+    0 0 0 2px var(--color-terminal),
     0 0 0 4px var(--color-border);
 }
 
 /* The choice of the group that is not in use is still kept, but calls less attention. */
 .choice:has(:checked) {
   box-shadow:
-    0 0 0 2px var(--color-bg),
+    0 0 0 2px var(--color-terminal),
     0 0 0 4px var(--color-now);
 }
 
 .choice[data-in-use]:has(:checked) {
   box-shadow:
-    0 0 0 2px var(--color-bg),
+    0 0 0 2px var(--color-terminal),
     0 0 0 4px var(--color-text);
 }
 
