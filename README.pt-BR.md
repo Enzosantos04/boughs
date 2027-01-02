@@ -156,17 +156,25 @@ Com o Boughs na sua frente, ele só avisa sobre sessões que não estão na tela
 
 ### Configurações
 
-Abra pela engrenagem ou com `Cmd+,`. Você escolhe o idioma, inglês ou português, os avisos, se as sessões podem criar outras, quanto tempo a linha do tempo mostra e se o uso aparece no rodapé. Também vê qual Claude Code e qual Git estão em uso e quanto espaço os worktrees ocupam.
+Abra pela engrenagem ou com `Cmd+,`. Elas ficam em abas, à esquerda, e a busca acha uma opção pelo nome.
+
+- **Geral:** a versão do Boughs, o idioma, inglês ou português, e onde as sessões novas trabalham.
+- **Avisos** e **Atalhos:** quando avisar você, e todos os atalhos do teclado.
+- **Agentes** e **Orquestração:** qual Claude Code e qual Git estão em uso, a sua conta, e se as sessões podem criar outras.
+- **Projetos** e **Worktrees:** adicionar, ordenar e remover projetos, e ver quanto espaço os worktrees ocupam e apagá-los.
+- **Linha do tempo:** quanto tempo ela mostra, e a cor e a espessura das linhas.
+- **Uso:** os tokens que os seus agentes usaram e quanto custariam, os limites dos seus planos, e se eles aparecem no rodapé.
 
 Em **Aparência**, você escolhe um tema para quando o sistema está claro e outro para quando está escuro, ou sempre o mesmo. Também dá para:
 
 - Criar um tema a partir de qualquer outro, com uma prévia ao vivo e um aviso quando uma cor é difícil de ler. Exporte para um arquivo, para compartilhar, ou importe um.
-- Dar uma cor para a linha de cada sessão e escolher a espessura das linhas, a cor dos botões principais, a fonte, o tamanho do texto e a densidade.
-- Ajustar o terminal: cores, fonte, cursor e margem. O Boughs pode copiar tudo isso do Ghostty ou do Warp, e só lê os arquivos deles. Os temas que já vêm com o Warp não podem ser copiados, só os que você adicionou a ele.
+- Escolher a cor dos botões principais, a fonte, o tamanho do texto e a densidade.
+
+Em **Terminal**, você ajusta as cores, a fonte, o cursor e a margem dele. O Boughs pode copiar tudo isso do Ghostty ou do Warp, e só lê os arquivos deles. Os temas que já vêm com o Warp não podem ser copiados, só os que você adicionou a ele.
 
 ### Atualizações
 
-Uma cópia que veio de um release avisa no rodapé quando há uma versão nova e só instala quando você pede. As suas sessões, worktrees e configurações ficam. As sessões abertas são encerradas, e você pode retomá-las. Se a versão nova mudar o banco de dados, o Boughs antes salva uma cópia dele na pasta `backups`. Por enquanto, os releases são só para Macs com Apple silicon e para Windows. Uma cópia compilada a partir do código não os acompanha bem: a versão dela é sempre 0.1.0.
+Uma cópia que veio de um release avisa no rodapé e nas configurações quando há uma versão nova e só instala quando você pede. As suas sessões, worktrees e configurações ficam. As sessões abertas são encerradas, e você pode retomá-las. Se a versão nova mudar o banco de dados, o Boughs antes salva uma cópia dele na pasta `backups`. Por enquanto, os releases são só para Macs com Apple silicon e para Windows. Uma cópia compilada a partir do código não os acompanha bem: a versão dela é sempre 0.1.0.
 
 ### Uso dos seus planos
 
@@ -176,6 +184,13 @@ O rodapé mostra quanto você já usou de cada limite e quanto falta para ele re
 - **Codex:** só aparece se você tiver o Codex instalado e com o login feito, em qualquer plano com limite de uso. O Boughs pergunta ao comando `codex`, e isso não gasta tokens.
 
 O Boughs nunca lê as suas credenciais.
+
+### Tokens e custo
+
+**Uso**, nas configurações, soma os tokens dos últimos 30 dias, 90 dias ou do último ano: por dia, por modelo, por projeto e por agente. Conta tudo o que o Claude Code e o Codex usaram no seu computador, também fora do Boughs.
+
+- **De onde vem:** das conversas que os dois salvam no seu computador. O Boughs só guarda os números, o modelo, o horário e a pasta, e não envia nada a lugar nenhum. Os números ficam mesmo depois que o Claude Code apaga uma conversa antiga. O que ele apagou antes de você abrir esta tela pela primeira vez não entra na conta.
+- **O custo é uma estimativa:** quanto os mesmos tokens custariam nos preços normais da API. Uma assinatura não cobra por token. Os preços vêm com cada versão do Boughs, e um modelo sem preço conhecido fica fora do custo. Buscas na web não entram, nem o modo rápido do Codex, que o Boughs não consegue distinguir.
 
 ### Atalhos de teclado
 
@@ -211,6 +226,7 @@ O `npm run tauri dev` usa uma pasta separada, `dev.boughs.desktop.dev`. Assim, d
 - [x] Status ao vivo: trabalhando, esperando você, terminou
 - [x] Tela inicial com todos os projetos
 - [x] Uso dos planos do Claude e do Codex
+- [x] Tokens e custo estimado, por dia, modelo e projeto
 - [x] Diff e merge
 - [x] Retomar sessões, mesmo depois de reabrir o app
 - [x] Configurações e interface em português
