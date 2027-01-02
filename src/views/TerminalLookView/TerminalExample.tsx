@@ -67,17 +67,11 @@ const gray = paint("90");
 const NORMAL_SCREEN = "\x1b[?47l";
 
 function conversation() {
-  const { request, reply, changed, tests, done } = text.terminalConversation;
+  const { changed, tests, done } = text.terminalConversation;
   const file = "src/services/checkout.ts";
   return (
     NORMAL_SCREEN +
     [
-      `${gray("$")} claude`,
-      "",
-      `${gray(">")} ${bold(request)}`,
-      "",
-      `● ${reply}`,
-      "",
       `${green("●")} ${bold("Update")}(${file})`,
       `  ${gray("⎿")}  ${changed}`,
       `     ${gray("42")}   ${magenta("const")} cart = ${magenta("await")} getCart(id);`,
