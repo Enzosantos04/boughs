@@ -15,6 +15,7 @@ use crate::{
             Activity, SessionId, SessionOverview, SessionStatus, StatusChange, SubagentOverview,
             TerminalSize,
         },
+        tokens::{AgentUse, Amount, ModelUse, SessionTotals, TokenReport},
         usage::Usage,
         worktree::{KeepReason, StoredWorktree, Worktree},
     },
@@ -438,6 +439,139 @@ impl From<Usage> for UsageDto {
             used_percent: window.used_percent,
             resets_at: window.resets_at.to_rfc3339(),
             updated_at: updated_at.to_rfc3339(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AmountDto {
+    tokens: i64,
+    /// In dollars.
+    cost: f64,
+}
+
+impl From<Amount> for AmountDto {
+    fn from(Amount { tokens, cost }: Amount) -> Self {
+        Self { tokens, cost }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenReportDto {
+    total: AmountDto,
+    mix: TokenMixDto,
+    days: Vec<DayUseDto>,
+    agents: Vec<AgentUseDto>,
+    models: Vec<ModelUseDto>,
+    projects: Vec<ProjectUseDto>,
+    /// The ones that ever used any, whatever the report is about.
+    known_agents: Vec<AgentKind>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TokenMixDto {
+    input: AmountDto,
+    cache_write: AmountDto,
+    cache_read: AmountDto,
+    output: AmountDto,
+}
+
+#[derive(Debug, Serialize)]
+struct DayUseDto {
+    /// Such as 2027-01-31.
+    day: String,
+    #[serde(flatten)]
+    amount: AmountDto,
+}
+
+#[derive(Debug, Serialize)]
+struct AgentUseDto {
+    agent: AgentKind,
+    conversations: usize,
+    #[serde(flatten)]
+    amount: AmountDto,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ModelUseDto {
+    agent: AgentKind,
+    model: String,
+    has_price: bool,
+    #[serde(flatten)]
+    amount: AmountDto,
+}
+
+#[derive(Debug, Serialize)]
+struct ProjectUseDto {
+    path: String,
+    #[serde(flatten)]
+    amount: AmountDto,
+}
+
+impl TokenReportDto {
+    pub fn new(report: TokenReport, known_agents: Vec<AgentKind>) -> Self {
+        let agent = |used: AgentUse| AgentUseDto {
+            agent: used.agent,
+            conversations: used.conversations,
+            amount: used.amount.into(),
+        };
+        let model = |used: ModelUse| ModelUseDto {
+            agent: used.agent,
+            model: used.model,
+            has_price: used.has_price,
+            amount: used.amount.into(),
+        };
+        Self {
+            total: report.total.into(),
+            mix: TokenMixDto {
+                input: report.mix.input.into(),
+                cache_write: report.mix.cache_write.into(),
+                cache_read: report.mix.cache_read.into(),
+                output: report.mix.output.into(),
+            },
+            days: report
+                .days
+                .into_iter()
+                .map(|(day, amount)| DayUseDto {
+                    day: day.to_string(),
+                    amount: amount.into(),
+                })
+                .collect(),
+            agents: report.agents.into_iter().map(agent).collect(),
+            models: report.models.into_iter().map(model).collect(),
+            projects: report
+                .projects
+                .into_iter()
+                .map(|(path, amount)| ProjectUseDto {
+                    path,
+                    amount: amount.into(),
+                })
+                .collect(),
+            known_agents,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionTotalsDto {
+    sessions: u32,
+    worked_seconds: i64,
+    merged: u32,
+    since: Option<String>,
+}
+
+impl From<SessionTotals> for SessionTotalsDto {
+    fn from(totals: SessionTotals) -> Self {
+        Self {
+            sessions: totals.sessions,
+            worked_seconds: totals.worked_seconds,
+            merged: totals.merged,
+            since: totals.since.map(|since| since.to_rfc3339()),
         }
     }
 }
