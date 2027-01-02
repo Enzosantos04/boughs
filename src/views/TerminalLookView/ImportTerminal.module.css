@@ -1,19 +1,26 @@
 .buttons {
   display: flex;
   flex-shrink: 0;
-  gap: 12px;
+  gap: 8px;
 }
 
 /* Always there, or a screen reader would not read what appears in it. */
 .done {
+  margin: 0 18px;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+}
+
+.done:not(:empty) {
+  padding-bottom: 12px;
 }
 
 .failed {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding-bottom: 12px;
+  margin: 0 18px;
   gap: 16px;
 }
 
