@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { errorMessage } from "../../format";
 import { useEscape } from "../../hooks/useEscape";
 import { text } from "../../i18n";
 import { hasOverlayTitleBar } from "../../platform";
 import styles from "./SettingsLayout.module.css";
 
-/** The top of a settings screen. Escape does the same as the button. */
+/** The top of a screen that opens from the settings. Escape does the same as the button. */
 export function SettingsHeader({
   title,
   hint,
@@ -35,11 +36,59 @@ export function SettingsHeader({
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** What a tab shows: its name and then its sections. */
+export function SettingsPage({
+  title,
+  error,
+  children,
+}: {
+  title: string;
+  /** From the last thing the user did in the tab. */
+  error?: unknown;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.page}>
+      <h1 className={styles.pageTitle}>{title}</h1>
+      {error != null && (
+        <p role="alert" className={styles.error}>
+          {errorMessage(error)}
+        </p>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** A group of settings, in a card under its title. */
+export function Section({
+  title,
+  icon,
+  aside,
+  note,
+  isBare = false,
+  children,
+}: {
+  title: string;
+  /** Goes before the title. */
+  icon?: ReactNode;
+  /** Goes at the right of the title. */
+  aside?: ReactNode;
+  /** Goes under the card. */
+  note?: ReactNode;
+  /** Without the card. */
+  isBare?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section className={styles.section}>
-      <h2 className={styles.heading}>{title}</h2>
-      {children}
+      <div className={styles.top}>
+        {icon}
+        <h2 className={styles.heading}>{title}</h2>
+        {aside && <div className={styles.aside}>{aside}</div>}
+      </div>
+      {isBare ? children : <div className={styles.card}>{children}</div>}
+      {note && <p className={styles.note}>{note}</p>}
     </section>
   );
 }
@@ -47,41 +96,51 @@ export function Section({ title, children }: { title: string; children: ReactNod
 export function Row({
   label,
   hint,
-  isHintBelow = false,
+  icon,
   isPath = false,
   failed = false,
   children,
 }: {
   label: string;
   hint?: string | null;
-  /** Under the control too, with the whole width. */
-  isHintBelow?: boolean;
+  /** Goes in a small box before the label. */
+  icon?: ReactNode;
+  /** The hint is a path. */
   isPath?: boolean;
+  /** The hint is an error. */
   failed?: boolean;
+  /** The control, at the right. */
   children?: ReactNode;
 }) {
-  const details = hint !== undefined && (
-    <p
-      className={styles.hint}
-      data-path={isPath || undefined}
-      data-failed={failed || undefined}
-      title={isPath ? (hint ?? undefined) : undefined}
-    >
-      {hint}
-    </p>
-  );
   return (
-    <div
-      className={styles.row}
-      data-hint={hint !== undefined || undefined}
-      data-hint-below={isHintBelow || undefined}
-    >
+    <div className={styles.row} data-hint={hint !== undefined || undefined}>
+      {icon && <span className={styles.rowIcon}>{icon}</span>}
       <div className={styles.label}>
         {label}
-        {!isHintBelow && details}
+        {hint !== undefined && (
+          <p
+            className={styles.hint}
+            data-path={isPath || undefined}
+            data-failed={failed || undefined}
+            title={isPath ? (hint ?? undefined) : undefined}
+          >
+            {hint}
+          </p>
+        )}
       </div>
       {children}
-      {isHintBelow && details}
     </div>
+  );
+}
+
+/** Says that something is there, with a check mark. */
+export function Found({ children }: { children: ReactNode }) {
+  return (
+    <span className={styles.found}>
+      <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden>
+        <path d="M1 6l3 3 6-7" />
+      </svg>
+      {children}
+    </span>
   );
 }
