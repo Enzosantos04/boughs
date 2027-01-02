@@ -92,7 +92,7 @@ pub fn has_conversation(id: Uuid) -> bool {
     config_dir().is_some_and(|folder| is_saved_in(&folder, id))
 }
 
-fn config_dir() -> Option<PathBuf> {
+pub fn config_dir() -> Option<PathBuf> {
     env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
         .or_else(|| env::home_dir().map(|home| home.join(".claude")))
