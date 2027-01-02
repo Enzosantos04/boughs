@@ -156,17 +156,25 @@ With Boughs in front of you, it only tells you about sessions that are not on th
 
 ### Settings
 
-Open them with the gear or `Cmd+,`. You choose the language, English or Portuguese, the notifications, whether sessions can start others, how much time the timeline shows and whether the footer shows your usage. You also see which Claude Code and Git are in use and how much space the worktrees take.
+Open them with the gear or `Cmd+,`. They are in tabs at the left, and the search finds an option by its name.
+
+- **General:** the version of Boughs, the language, English or Portuguese, and where new sessions work.
+- **Notifications** and **Shortcuts:** when to tell you, and every keyboard shortcut.
+- **Agents** and **Orchestration:** which Claude Code and Git are in use, your account, and whether sessions can start others.
+- **Projects** and **Worktrees:** add, sort and remove projects, and see how much space the worktrees take and delete them.
+- **Timeline:** how much time it shows, and the color and thickness of the lines.
+- **Usage:** the tokens your agents used and what they would cost, the limits of your plans, and whether the footer shows them.
 
 In **Appearance**, you choose a theme for when the system is light and another for when it is dark, or always the same one. You can also:
 
 - Create a theme from any other, with a live preview and a warning when a color is hard to read. Export it to a file to share it, or import one.
-- Give each session its own line color, and choose the thickness of the lines, the color of the main buttons, the font, the text size and the density.
-- Adjust the terminal: its colors, font, cursor and margin. Boughs can copy them from Ghostty or Warp, and only reads their files. The themes that come with Warp cannot be copied, only the ones you added to it.
+- Choose the color of the main buttons, the font, the text size and the density.
+
+In **Terminal**, you adjust its colors, font, cursor and margin. Boughs can copy them from Ghostty or Warp, and only reads their files. The themes that come with Warp cannot be copied, only the ones you added to it.
 
 ### Updates
 
-A copy that came from a release tells you in the footer when there is a new version, and only installs it when you ask. Your sessions, worktrees and settings stay. Open sessions end, and you can resume them. If the new version changes the database, Boughs first saves a copy of it in the `backups` folder. For now, releases are only for Macs with Apple silicon and for Windows. A copy built from source does not follow them well: its version is always 0.1.0.
+A copy that came from a release tells you in the footer and in the settings when there is a new version, and only installs it when you ask. Your sessions, worktrees and settings stay. Open sessions end, and you can resume them. If the new version changes the database, Boughs first saves a copy of it in the `backups` folder. For now, releases are only for Macs with Apple silicon and for Windows. A copy built from source does not follow them well: its version is always 0.1.0.
 
 ### Usage of your plans
 
@@ -176,6 +184,13 @@ The footer shows how much of each limit you used and how long until it resets.
 - **Codex:** it only appears if you have Codex installed and signed in, with any plan that has usage limits. Boughs asks the `codex` command, which uses no tokens.
 
 Boughs never reads your credentials.
+
+### Tokens and cost
+
+**Usage**, in the settings, adds up the tokens of the last 30 days, 90 days or year: by day, by model, by project and by agent. It counts everything Claude Code and Codex used on your computer, also outside Boughs.
+
+- **Where it comes from:** the conversations that both save on your computer. Boughs only keeps the numbers, the model, the time and the folder, and sends nothing anywhere. The numbers stay even after Claude Code deletes an old conversation. What it deleted before you first opened this screen is not counted.
+- **The cost is an estimate:** what the same tokens would cost at the standard prices of the API. A subscription does not charge by token. The prices come with each version of Boughs, and a model without a known price is left out of the cost. Web searches are not counted, nor is the fast mode of Codex, which Boughs cannot tell apart.
 
 ### Keyboard shortcuts
 
@@ -211,6 +226,7 @@ Boughs never reads your credentials.
 - [x] Live status: working, waiting on you, finished
 - [x] Home screen with every project
 - [x] Usage of the Claude and Codex plans
+- [x] Tokens and estimated cost, by day, model and project
 - [x] Diff and merge
 - [x] Resume sessions, even after reopening the app
 - [x] Settings and interface in Portuguese
