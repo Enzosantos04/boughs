@@ -1,0 +1,172 @@
+.top {
+  display: flex;
+  align-items: center;
+  padding: calc(12px - var(--squeeze)) 18px;
+  gap: 12px;
+}
+
+.summary {
+  min-width: 0;
+  flex: 1;
+}
+
+.total {
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.summary .muted {
+  margin-top: 2px;
+}
+
+.top > .muted {
+  flex-shrink: 0;
+}
+
+.error {
+  padding: 0 18px 12px;
+  color: var(--color-danger);
+  user-select: text;
+}
+
+.bar {
+  display: flex;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 4px;
+  margin: 2px 18px 12px;
+  gap: 2px;
+}
+
+.bar span {
+  min-width: 2px;
+  flex-basis: 0;
+  background: var(--color-surface-hover);
+}
+
+.bar span[data-selected] {
+  background: var(--color-text);
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+}
+
+.item,
+.more {
+  position: relative;
+}
+
+.item::before,
+.more::before {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 1px;
+  background: var(--color-surface-hover);
+  content: "";
+}
+
+.item:focus-visible,
+.more:focus-visible {
+  border-radius: 9px;
+  outline-offset: -2px;
+}
+
+.row {
+  display: grid;
+  min-height: calc(38px - 2 * var(--squeeze));
+  align-items: center;
+  padding: 6px 18px;
+  column-gap: 12px;
+  /* The same in every row, for the columns to line up. */
+  grid-template-columns: 14px minmax(0, 184px) minmax(0, 1fr) auto;
+}
+
+.row[data-kept] .name,
+.row[data-kept] .size {
+  color: var(--color-text-muted);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Says why it cannot be deleted, so it is never cut. */
+.state {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.size {
+  font-variant-numeric: tabular-nums;
+}
+
+.checkbox {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 3px;
+  margin: 0;
+  appearance: none;
+  place-items: center;
+}
+
+.checkbox:disabled {
+  border-color: var(--color-border);
+}
+
+.checkbox:checked {
+  border-color: var(--color-text);
+  background: var(--color-text);
+}
+
+.checkbox:checked:disabled {
+  opacity: 0.5;
+}
+
+.checkbox:checked::before {
+  width: 4px;
+  height: 7px;
+  border: solid var(--color-bg);
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.more {
+  display: flex;
+  width: 100%;
+  min-height: calc(38px - 2 * var(--squeeze));
+  align-items: center;
+  padding: 6px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  gap: 12px;
+}
+
+.more:hover {
+  color: var(--color-text);
+}
+
+.more svg {
+  flex-shrink: 0;
+  margin: 0 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
