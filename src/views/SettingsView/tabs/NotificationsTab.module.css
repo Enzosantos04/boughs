@@ -1,0 +1,47 @@
+.stage {
+  display: grid;
+  place-items: center;
+  padding: 22px 18px;
+}
+
+.notice {
+  display: flex;
+  width: min(340px, 100%);
+  align-items: center;
+  padding: 11px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  gap: 12px;
+}
+
+.icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-terminal);
+}
+
+.icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.words {
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.when {
+  align-self: flex-start;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
