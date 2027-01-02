@@ -90,6 +90,7 @@ src-tauri/migrations/
   0012_add_order_to_projects.sql
   0013_create_themes.sql
   0014_add_place_to_sessions.sql
+  0015_create_responses.sql
 src-tauri/src/
   main.rs                     só chama o lib.rs
   lib.rs                      monta as dependências e inicia o Tauri
@@ -108,6 +109,7 @@ src-tauri/src/
     update_controller.rs      procurar e instalar a versão nova
     notification_controller.rs  mostrar os avisos, abrir a sessão com o clique
     usage_controller.rs       uso dos planos do Claude e do Codex
+    token_controller.rs       tokens e custo dos agentes, totais das sessões
     dto.rs
   services/
     session_service.rs        ciclo de vida das sessões
@@ -119,12 +121,14 @@ src-tauri/src/
     look_service.rs           fontes do sistema e aparência do Ghostty e do Warp
     notification_service.rs   decide quais avisos do sistema enviar
     usage_service.rs          guarda o uso do Claude, pergunta o do Codex
+    token_service.rs          lê o que há de novo nas conversas e soma os tokens
     worktree_service.rs       criar, comparar, fazer merge e remover
     orchestration_service.rs  atende as ferramentas do Boughs e acorda quem criou outras sessões
   repositories/
     session_repository.rs
     project_repository.rs
     usage_repository.rs
+    token_repository.rs
     task_repository.rs
     settings_repository.rs
     theme_repository.rs
@@ -132,6 +136,8 @@ src-tauri/src/
     agent.rs                  AgentKind
     session.rs                Session, SessionId, SessionStatus, StatusChange
     usage.rs                  UsageWindow e a leitura do que cada agente informa
+    tokens.rs                 Tokens, Response e a soma por dia, modelo, projeto e agente
+    prices.rs                 quanto cada modelo custa na API
     hook.rs                   SessionReport, HookNotice, HookEvent, ToolUse
     status_tracker.rs         calcula o status a partir dos avisos
     worktree.rs               Worktree
@@ -160,6 +166,7 @@ src-tauri/src/
     warp.rs                   lê as configurações e os temas do Warp
     git.rs                    executa o comando git
     codex.rs                  pergunta o uso ao `codex app-server`
+    token_files.rs            lê os tokens nas conversas salvas pelo Claude Code e pelo Codex
     status_line.rs            entra na linha de status do Claude Code e mantém a do usuário
     executables.rs            localiza `claude` e `git` e confere a versão
     installer.rs              instala e atualiza o Claude Code
@@ -175,7 +182,7 @@ src-tauri/src/
 - **Ordem dos projetos:** muda arrastando a alça da linha ou com `Alt+↑/↓`. O arraste usa eventos de ponteiro (`useRowDrag`), porque no Windows o Tauri fica com os do HTML, para receber as pastas soltas na janela. A ordem nova aparece antes de ser salva e volta se der erro.
 - **Remover um projeto:** pelo X da linha ou com `Delete`. Sem sessões abertas, ele sai na hora, com "Undo" por 10 segundos, que também aparece no primeiro uso, se era o último. Com sessões abertas, a tela pede confirmação antes de encerrá-las, e não há "Undo".
 - **Primeiro uso:** aparece enquanto não há nenhum projeto. Mostra se o Claude Code e o git foram encontrados, com um botão para instalar ou atualizar o Claude Code e outro para entrar na conta, a área para soltar a pasta e um exemplo da linha do tempo, desenhado com os mesmos componentes da real. Lista também os três últimos repositórios em que o usuário rodou o Claude Code. Para isso, lê só a pasta e a data de cada conversa no histórico local, e deixa de fora pastas temporárias e worktrees.
-- **Configurações:** abrem pela engrenagem ou com `⌘,`, por cima da tela atual, que continua montada e não perde o que o usuário estava escrevendo.
+- **Configurações:** abrem pela engrenagem ou com `⌘,`, por cima da tela atual, que continua montada e não perde o que o usuário estava escrevendo. Ficam em abas, uma por arquivo, em `views/SettingsView/tabs/`; Aparência e Terminal têm a própria pasta. A busca procura nos nomes das opções, listados em `tabs.ts`: uma opção nova precisa entrar lá. O editor de temas ocupa o lugar delas enquanto está aberto.
 - **Temas:** sete vêm com o app, em `src/theme/builtIn.ts`, e o usuário pode criar outros. Ele escolhe um claro e um escuro, e usa um deles sempre ou segue o sistema. O tema em uso vira variáveis de CSS no `<html>`; uma prévia usa as mesmas variáveis no próprio elemento. O `ThemeProvider` descobre o tema uma vez para o app todo, a partir das configurações, do sistema e dos temas do usuário, sem guardar uma cópia. Só quem precisa das cores no JavaScript, como o xterm, chama `useTheme`; o resto usa as variáveis e não renderiza de novo quando o tema muda. As cores que o usuário não escolhe, como o fundo de uma linha adicionada, são calculadas das outras. O editor avisa quando o contraste fica abaixo de 4,5:1. Para quem não mexe em nada, o app continua com o tema Boughs, escuro.
 - **Abertura:** a janela nasce escondida e a interface a mostra com a primeira tela pronta, já no tema, para um tema claro não piscar escuro. Se a interface falhar, o Rust mostra a janela depois de 5 segundos.
 - **Cor das linhas:** uma só ou uma por sessão, na ordem em que foram criadas. Essa ordem fica no banco (`place`) e nunca muda, então remover uma sessão ou reabrir o app não troca a cor das outras. Um subagente tem a cor da sessão dele. A cor nunca é o único sinal do status: a espessura e a ponta continuam dizendo o que acontece.
@@ -195,7 +202,8 @@ src-tauri/src/
 - **Redimensionar:** o terminal só muda de tamanho quando o arraste para, porque cada mudança faz o Claude redesenhar a tela.
 - **TanStack Query:** cuida de sessões e diffs. Quando algo muda, o Rust emite `sessions-changed` e o React busca a lista de novo. Nada avisa que um arquivo mudou, então o diff é lido de novo quando o status muda, quando a janela ganha o foco e a cada 10 segundos enquanto o agente trabalha.
 - **Saída do terminal:** os bytes vão direto para o xterm.js, sem passar pelo Query nem pelo estado do React. No caminho, só saem os comandos de imagem (decisão 14).
-- **Uso dos planos:** fica no rodapé de todas as telas, se o usuário não desligar, e nas configurações. O do Claude chega pela linha de status, só depois de uma resposta, e o Rust emite `usage-changed`. No Windows, ela roda no Git Bash ou, sem ele, no PowerShell, então o comando só usa o que vale nos dois: o app é achado pelo PATH da sessão, e a linha de status do usuário recebe os dados por um pipe. Se ela juntar vários comandos, o Boughs não mexe nela. O do Codex é perguntado ao abrir, ao focar a janela e a cada 5 minutos.
+- **Uso dos planos:** fica no rodapé, se o usuário não desligar, e na barra lateral e na aba Uso das configurações. O do Claude chega pela linha de status, só depois de uma resposta, e o Rust emite `usage-changed`. No Windows, ela roda no Git Bash ou, sem ele, no PowerShell, então o comando só usa o que vale nos dois: o app é achado pelo PATH da sessão, e a linha de status do usuário recebe os dados por um pipe. Se ela juntar vários comandos, o Boughs não mexe nela. O do Codex é perguntado ao abrir, ao focar a janela e a cada 5 minutos.
+- **Tokens e custo:** vêm das conversas que o Claude Code e o Codex salvam no computador, lidas só com a aba Uso aberta, e a cada minuto enquanto ela está. De cada arquivo, só se lê o que é novo desde a última vez. Cada resposta entra uma vez, pelo ID: o Claude Code repete a mesma em várias linhas, e uma conversa pode ter a cópia de outra. O Codex não dá um ID, então vale o arquivo com o total acumulado. O que rodou em um worktree conta para o projeto dele. O custo é calculado na hora, com a tabela de `domain/prices.rs`, então corrigir um preço corrige o histórico. **Ao lançar uma versão, confira a tabela**: um modelo que não está nela aparece sem preço.
 - **Context:** só estado de UI. Dado que vem do Rust fica no Query.
 - **CSS:** cada componente tem seu `.module.css`. Cores, espaços e fontes vêm das variáveis em `styles/`.
 
@@ -474,7 +482,7 @@ Guarda cada mudança de status, com horário. É dela que sai o traço grosso (`
 ### O que não vai para o banco
 
 - **Saída do terminal:** fica só em memória, até fechar o app. O Claude Code apaga a tela dele ao sair, então a interface guarda a última e a mostra de volta.
-- **Histórico da conversa:** o Claude Code já guarda, e o `--resume` recupera.
+- **Histórico da conversa:** o Claude Code já guarda, e o `--resume` recupera. Dele, o banco só tem os tokens, o modelo, o horário e a pasta de cada resposta (`responses` e `token_files`), que ficam quando o Claude Code apaga a conversa.
 - **Diff:** é calculado pelo git na hora.
 - **Token ou credencial:** nunca.
 
@@ -508,7 +516,7 @@ O app não é notarizado pela Apple, então o macOS bloqueia a primeira abertura
 
 A versão não fica em um commit: os arquivos do projeto continuam em 0.1.0. A chave de assinatura fica no ambiente `release` do GitHub, que só a `main` acessa, e na máquina do desenvolvedor, em `~/.tauri/boughs.key`. Sem ela, os apps já instalados não aceitam mais atualizações.
 
-O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a cada 10 minutos. O aviso aparece no rodapé, e nada é instalado sem o usuário mandar. A atualização confere a assinatura, troca o app e abre de novo. No Windows, quem troca é o próprio instalador: o app fecha na hora em que o abre, então encerra as sessões antes. As sessões abertas são encerradas e podem ser retomadas. O banco e os worktrees ficam fora do app e não são tocados. Rodando do código-fonte, o Boughs não procura atualizações.
+O app procura uma versão nova ao abrir, ao trocar de tela, ao ganhar o foco e a cada 10 minutos. O aviso aparece no rodapé e na aba Geral das configurações, e nada é instalado sem o usuário mandar. A atualização confere a assinatura, troca o app e abre de novo. No Windows, quem troca é o próprio instalador: o app fecha na hora em que o abre, então encerra as sessões antes. As sessões abertas são encerradas e podem ser retomadas. O banco e os worktrees ficam fora do app e não são tocados. Rodando do código-fonte, o Boughs não procura atualizações.
 
 ## Ordem de implementação
 
