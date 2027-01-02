@@ -1,5 +1,5 @@
 .preview {
-  aspect-ratio: 238 / 112;
+  aspect-ratio: 238 / 126;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -19,18 +19,18 @@
 
 .trunk {
   stroke: var(--color-text);
-  stroke-width: 2.5;
+  stroke-width: 3.5;
 }
 
 .line {
   stroke: var(--color-line);
-  stroke-width: 1.25;
+  stroke-width: 1.5;
 }
 
 .working {
   stroke: var(--color-working);
   stroke-linecap: round;
-  stroke-width: 5;
+  stroke-width: 6;
 }
 
 .dot {
