@@ -1,10 +1,16 @@
 .example {
   display: flex;
   overflow: hidden;
-  /* In a low window, it leaves room for the colors under it. */
-  height: clamp(200px, 100vh - 255px, 456px);
+  /* Fits the whole conversation with the default look. With any other it stays the same, or the
+     options under it would move away from the pointer. */
+  height: 268px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-large);
+  border-radius: 10px;
+}
+
+/* Nobody can scroll it. With a large font, it stays at the end, where the cursor is. */
+.example :global(.xterm-scrollable-element > .scrollbar) {
+  display: none;
 }
 
 /* xterm only blinks with the focus. */
