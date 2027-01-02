@@ -9,6 +9,7 @@ pub mod project_controller;
 pub mod session_controller;
 pub mod settings_controller;
 pub mod theme_controller;
+pub mod token_controller;
 pub mod update_controller;
 pub mod usage_controller;
 pub mod worktree_controller;
