@@ -1,0 +1,93 @@
+.list {
+  position: relative;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+}
+
+.item[data-dragged] {
+  z-index: 2;
+}
+
+/* The others make room for the one being dragged. */
+[data-dragging] > .item:not([data-dragged]) {
+  transition: translate 0.15s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-dragging] > .item:not([data-dragged]) {
+    transition: none;
+  }
+}
+
+.item[data-divided]:not([data-dragged])::before {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 1px;
+  background: var(--color-surface-hover);
+  content: "";
+  pointer-events: none;
+}
+
+.handle {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  /* Inside the corners of the card. */
+  border-radius: 9px;
+  background: transparent;
+  cursor: grab;
+  inset: 0;
+  touch-action: none;
+}
+
+.handle:focus-visible {
+  outline-offset: -2px;
+}
+
+.item[data-dragged] .handle {
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 8px 24px var(--color-shadow);
+  cursor: grabbing;
+  outline: none;
+}
+
+/* Over the handle, which takes the pointer. */
+.handle + * {
+  position: relative;
+  pointer-events: none;
+}
+
+.summary {
+  overflow: hidden;
+  /* A path gives way first. */
+  flex-shrink: 0;
+  max-width: 60%;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The icon ends where the line between the rows does. */
+.remove {
+  flex-shrink: 0;
+  margin: 0 -8px 0 -10px;
+  pointer-events: auto;
+}
+
+/* Where the dragged project lands. */
+.slot {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border: 1px dashed var(--color-line);
+  border-radius: 9px;
+  pointer-events: none;
+}
