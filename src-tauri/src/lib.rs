@@ -8,21 +8,22 @@ pub mod services;
 use controllers::{
     agent_controller, diff_controller, file_controller, look_controller, notification_controller,
     program_controller, project_controller, session_controller, settings_controller,
-    theme_controller, update_controller, usage_controller, worktree_controller,
+    theme_controller, token_controller, update_controller, usage_controller, worktree_controller,
 };
 use error::AppError;
 use infra::database;
 use repositories::{
     project_repository::ProjectRepository, session_repository::SessionRepository,
     settings_repository::SettingsRepository, task_repository::TaskRepository,
-    theme_repository::ThemeRepository, usage_repository::UsageRepository,
+    theme_repository::ThemeRepository, token_repository::TokenRepository,
+    usage_repository::UsageRepository,
 };
 use services::{
     claude_service::ClaudeService, file_service::FileService,
     notification_service::NotificationService, orchestration_service,
     project_service::ProjectService, session_service::SessionService,
-    settings_service::SettingsService, theme_service::ThemeService, usage_service::UsageService,
-    worktree_service::WorktreeService,
+    settings_service::SettingsService, theme_service::ThemeService, token_service::TokenService,
+    usage_service::UsageService, worktree_service::WorktreeService,
 };
 use std::{fs, sync::Arc, time::Duration};
 use tauri::{
@@ -99,6 +100,8 @@ pub fn run() {
             file_controller::read_image,
             file_controller::open_path,
             file_controller::reveal_path,
+            token_controller::get_token_report,
+            token_controller::get_session_totals,
             usage_controller::get_claude_usage,
             usage_controller::get_codex_usage,
             notification_controller::set_session_on_screen,
@@ -138,41 +141,55 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     let worktrees = Arc::new(WorktreeService::new(data_dir.join("worktrees")));
     let claude = Arc::new(ClaudeService::default());
-    let (projects, settings, themes, notifier, notifications, usage, sessions, tasks, inbox) =
-        tauri::async_runtime::block_on(async {
-            let pool = database::open(&data_dir.join("boughs.db")).await?;
-            let projects =
-                ProjectService::new(ProjectRepository::new(pool.clone()), worktrees.clone());
-            let settings = SettingsService::load(SettingsRepository::new(pool.clone())).await?;
-            let settings = Arc::new(settings);
-            let themes = ThemeService::new(ThemeRepository::new(pool.clone()));
-            let (notifier, notifications) = NotificationService::new(settings.clone());
-            let notifier = Arc::new(notifier);
-            let usage = UsageService::new(UsageRepository::new(pool.clone()), notifier.clone());
-            let usage = Arc::new(usage);
-            let tasks = TaskRepository::new(pool.clone());
-            let (sessions, inbox) = SessionService::start(
-                SessionRepository::new(pool),
-                worktrees,
-                claude.clone(),
-                settings.clone(),
-                usage.clone(),
-                notifier.clone(),
-            )
-            .await?;
-            Ok((
-                projects,
-                settings,
-                themes,
-                notifier,
-                notifications,
-                usage,
-                sessions,
-                tasks,
-                inbox,
-            ))
-        })
-        .map_err(|error: AppError| error.to_string())?;
+    let (
+        projects,
+        settings,
+        themes,
+        notifier,
+        notifications,
+        usage,
+        tokens,
+        sessions,
+        tasks,
+        inbox,
+    ) = tauri::async_runtime::block_on(async {
+        let pool = database::open(&data_dir.join("boughs.db")).await?;
+        let projects = ProjectService::new(ProjectRepository::new(pool.clone()), worktrees.clone());
+        let settings = SettingsService::load(SettingsRepository::new(pool.clone())).await?;
+        let settings = Arc::new(settings);
+        let themes = ThemeService::new(ThemeRepository::new(pool.clone()));
+        let (notifier, notifications) = NotificationService::new(settings.clone());
+        let notifier = Arc::new(notifier);
+        let usage = UsageService::new(UsageRepository::new(pool.clone()), notifier.clone());
+        let usage = Arc::new(usage);
+        let tokens = TokenService::new(
+            TokenRepository::new(pool.clone()),
+            SessionRepository::new(pool.clone()),
+        );
+        let tasks = TaskRepository::new(pool.clone());
+        let (sessions, inbox) = SessionService::start(
+            SessionRepository::new(pool),
+            worktrees,
+            claude.clone(),
+            settings.clone(),
+            usage.clone(),
+            notifier.clone(),
+        )
+        .await?;
+        Ok((
+            projects,
+            settings,
+            themes,
+            notifier,
+            notifications,
+            usage,
+            tokens,
+            sessions,
+            tasks,
+            inbox,
+        ))
+    })
+    .map_err(|error: AppError| error.to_string())?;
     app.manage(claude);
     app.manage(projects);
     app.manage(settings);
@@ -183,6 +200,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     forward(app, sessions.changes(), SESSIONS_CHANGED);
     forward(app, usage.changes(), USAGE_CHANGED);
     app.manage(usage);
+    app.manage(tokens);
     let sessions = Arc::new(sessions);
     tauri::async_runtime::spawn(orchestration_service::serve(sessions.clone(), tasks, inbox));
     app.manage(sessions);
