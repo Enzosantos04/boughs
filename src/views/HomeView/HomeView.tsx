@@ -11,7 +11,7 @@ import { useFolderDrop } from "../../hooks/useFolderDrop";
 import { useNow } from "../../hooks/useNow";
 import { useOpenProject } from "../../hooks/useOpenProject";
 import { useReorderProjects } from "../../hooks/useReorderProjects";
-import { shiftOf, useRowDrag } from "../../hooks/useRowDrag";
+import { moved, shiftOf, useRowDrag } from "../../hooks/useRowDrag";
 import { useSessions } from "../../hooks/useSessions";
 import { useSettings } from "../../hooks/useSettings";
 import { useShortcut } from "../../hooks/useShortcut";
@@ -180,11 +180,6 @@ export function HomeView({ projects, error: removeError, onRemove }: HomeViewPro
       </Footer>
     </div>
   );
-}
-
-function moved<T>(items: T[], from: number, to: number) {
-  const rest = items.filter((_, index) => index !== from);
-  return [...rest.slice(0, to), items[from], ...rest.slice(to)];
 }
 
 function before(paths: string[], path: string): string | undefined {
