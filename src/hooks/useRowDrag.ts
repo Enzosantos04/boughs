@@ -126,6 +126,12 @@ export function shiftOf(index: number, { from, to, height }: Drag) {
   return 0;
 }
 
+/** The items in the order they have after the drag. */
+export function moved<T>(items: T[], from: number, to: number) {
+  const rest = items.filter((_, index) => index !== from);
+  return [...rest.slice(0, to), items[from], ...rest.slice(to)];
+}
+
 /** `top` is where the pointer takes the row. It never leaves the list. */
 function measure(list: HTMLElement, ids: string[], id: string, top: number): Drag | null {
   const from = ids.indexOf(id);
