@@ -7,6 +7,7 @@ pub mod project_service;
 pub mod session_service;
 pub mod settings_service;
 pub mod theme_service;
+pub mod token_service;
 pub mod usage_service;
 pub mod worktree_service;
 
