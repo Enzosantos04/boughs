@@ -1,0 +1,28 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+
+.card {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+}
+
+.error {
+  padding: 14px 18px;
+  color: var(--color-danger);
+  user-select: text;
+}
+
+/* Side by side if both fit. */
+.charts {
+  display: flex;
+  flex-wrap: wrap;
+  padding: calc(18px - var(--squeeze)) 18px;
+  border-top: 1px solid var(--color-surface-hover);
+  gap: 24px 36px;
+}
