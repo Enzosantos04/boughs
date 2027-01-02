@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { ColorPicker } from "../../components/ColorPicker/ColorPicker";
 import { text } from "../../i18n";
 import { SESSION_COLORS, type Theme } from "../../theme/themes";
@@ -21,12 +21,15 @@ export function AnsiColors({
   onChange: (colors: string[]) => void;
 }) {
   const [picking, setPicking] = useState<Picking | null>(null);
+  const titleId = useId();
   const suggestions = [...new Set(SESSION_COLORS.map((name) => theme.colors[name]))];
 
   return (
-    <section>
+    <div className={styles.group} role="group" aria-labelledby={titleId}>
       <div className={styles.top}>
-        <h2 className={styles.title}>{text.ansiColors}</h2>
+        <span id={titleId} className={styles.title}>
+          {text.ansiColors}
+        </span>
         <span className={styles.hint}>{text.ansiColorsHint}</span>
       </div>
       <div className={styles.colors}>
@@ -59,6 +62,6 @@ export function AnsiColors({
           </Fragment>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
